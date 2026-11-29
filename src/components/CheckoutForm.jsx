@@ -178,6 +178,8 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
         if(!result){setRzpBusy(false);setOrderError('⚠️ Order save nahi hua. Kripya dobara try karein.');return;}
         if(result.migrationRequired){setRzpBusy(false);setOrderError('⚠️ Payment system update pending — thodi der baad try karein ya COD chunein.');return;}
         if(result.blocked){setRzpBusy(false);setOrderError('⚠️ Aapka account blocked hai — admin se sampark karein.');return;}
+        // S-M4: server validation error (jaise "Minimum order ₹499 hai") user ko dikhao.
+        if(result.error){setRzpBusy(false);setOrderError('⚠️ '+result.error);return;}
         // Razorpay ka amount HAMESHA server ke final_amount se (client display
         // se nahi) — 1-rupee rounding mismatch par payment reject na ho.
         const serverPaise=Math.round(Number(result.finalAmount)*100);
@@ -329,6 +331,12 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
           showToast('Order place nahi ho saka, dobara try karein');
           return;
         }
+        // S-M4: blocked user ko kabhi success mat dikhao (pehle yahan blocked
+        // check hi nahi tha — blocked user ko undefined order number ke saath
+        // success screen milta). Server validation error bhi yahin dikhao
+        // (jaise "Minimum order ₹499 hai").
+        if(result.blocked){setPlacing(false);setOrderError('⚠️ Aapka account blocked hai — admin se sampark karein.');return;}
+        if(result.error){setPlacing(false);setOrderError('⚠️ '+result.error);return;}
         const orderNumber=result.orderNumber;
         setPlacing(false);
         if(window.RKCart)window.RKCart.clearCart();

@@ -10,174 +10,45 @@
  *  [High #4]     Order number collision fix — 6-digit random + timestamp component.
  *  [High #5]     Reorder fresh prices fetch karta hai DB se, purane saved prices nahi.
  *  [Medium #10]  Coupon used_count increment — order place hone par coupon use count badhta hai.
+ *  [S-M4, 2026-11-29] Legacy direct-insert path HATA DIYA — order SIRF create_order()
+ *                RPC se banta hai (server-side prices/coupon/stock/min-order check);
+ *                blocked-check fail-closed hai; stock/coupon sirf server-side badalte hain.
  */
 (function () {
   'use strict';
 
   const getDB = () => window.sb;
 
-  // BUG FIX (High #4): Pehle sirf 4-digit random tha = 9000 combinations per year.
-  // Ab 6-digit + timestamp ke last 3 chars = practically unique.
-  function _genOrderNumber() {
-    const yr = new Date().getFullYear();
-    const rnd = Math.floor(100000 + Math.random() * 900000); // 6 digits
-    return `RK-${yr}-${rnd}`;
-  }
+  // S-M4: _genOrderNumber hata diya — order number ab SIRF server-side
+  // create_order() RPC banata hai (legacy path ke saath ye helper bhi gaya).
 
   // BUG FIX (Critical #3): Check if user is blocked before allowing order.
+  // S-M4 FAIL-CLOSED: DB read fail ho (network/RLS) to throw karo — caller
+  // (createOrder/createDraft) is error ko pakad kar order rok deta hai.
+  // Sirf 'no rows' (PGRST116 = profile nahi) not-blocked hai.
   async function _checkUserBlocked(userId) {
     if (!userId) return false; // guest orders allowed
-    try {
-      const { data } = await getDB()
-        .from('profiles')
-        .select('is_blocked')
-        .eq('id', userId)
-        .single();
-      return data?.is_blocked === true;
-    } catch (_) {
-      return false; // fail open (don't block on DB error)
-    }
-  }
-
-  // BUG FIX (Medium #10): Increment coupon used_count after successful order.
-  // BUG FIX (security tightening): pehle yahan seedha .from('coupons').update(...)
-  // call hota tha, jiske liye DB mein ek broad "customer update" RLS policy
-  // chahiye thi — jisse customer technically coupon ki koi bhi column (jaise
-  // discount_value) edit kar sakta tha. Ab sirf ek tightly-scoped Postgres
-  // function (increment_coupon_usage) call karte hain RPC se, jo sirf
-  // used_count +1 karta hai aur kuch nahi chhedta. Is function ke liye
-  // supabase/admin-wiring-migration.sql run hona zaroori hai.
-  async function _incrementCouponUsage(promoCode) {
-    if (!promoCode) return;
-    try {
-      const { error } = await getDB().rpc('increment_coupon_usage', { p_code: promoCode });
-      if (error) console.error('[RKOrders] _incrementCouponUsage (rpc):', error.message);
-    } catch (e) {
-      console.error('[RKOrders] _incrementCouponUsage:', e.message);
-    }
-  }
-
-  // BUG FIX (Critical #4): Order place hone par stock_quantity kam hota hai
-  // (overselling se bachne ke liye).
-  // BUG FIX (SECURITY — CRITICAL, 2026-08-09): stock decrement pehle direct
-  // products.update() se hota tha — jiske liye RLS me authenticated users ko
-  // products par broad UPDATE/DELETE policy chahiye thi → LIVE VERIFIED: koi bhi
-  // normal customer product ki price change / product delete kar sakta tha.
-  // Ab tightly-scoped Postgres function (decrement_stock) call karte hain jo
-  // SIRF stock_quantity kam karta hai. SQL: supabase/security-fix-migration.sql
-  // run karna zaroori hai. Jab tak SQL na chala ho, fallback (direct update)
-  // chalega taaki orders na tootein — SQL run karte hi broad policy hat jaati hai.
-  async function _decrementStock(cartItems) {
-    for (const item of cartItems) {
-      if (!item?.id || !item?.qty) continue;
-      try {
-        const { error } = await getDB().rpc('decrement_stock', { p_product_id: item.id, p_qty: item.qty });
-        if (error) {
-          // Function missing = PostgREST PGRST202 deta hai (andar Postgres 42883),
-          // dono check karo taaki migration run hone tak fallback chale.
-          if (String(error.code) === '42883' || String(error.code) === 'PGRST202') {
-            // Function abhi DB me nahi hai (migration run nahi hua) → fallback
-            const { data: prod, error: fetchErr } = await getDB()
-              .from('products')
-              .select('id,stock_quantity')
-              .eq('id', item.id)
-              .single();
-            if (fetchErr || !prod) continue;
-            const newQty = Math.max(0, (prod.stock_quantity || 0) - item.qty);
-            await getDB()
-              .from('products')
-              .update({ stock_quantity: newQty, updated_at: new Date().toISOString() })
-              .eq('id', item.id);
-          } else {
-            console.error('[RKOrders] _decrementStock (rpc):', error.message);
-          }
-        }
-      } catch (e) {
-        console.error('[RKOrders] _decrementStock:', item.id, e.message);
-      }
-    }
-  }
-
-  /**
-   * LEGACY direct-insert path (sirf tab jab create_order RPC DB me maujood na ho).
-   * RLS hardening part-2 migration ke baad direct INSERT policies orders/
-   * order_items par hata di gayi hain — isliye ye path sirf pre-migration
-   * environment ke liye fallback hai.
-   */
-  async function _legacyCreateOrder(userId, opts) {
-    const { cart, total, address, paymentMethod, promoCode = null, discount = 0, rewardsPoints = 0 } = opts;
-    const rewardsDiscount = Math.floor(rewardsPoints / 10); // 100 pts = ₹10
-    // NOTE: legacy path sirf tab chalta hai jab create_order RPC DB me na ho.
-    // Is path mein reward_redemptions ledger nahi banta (RPC ke andar banta hai) —
-    // production me RPC hamesha hai, isliye points reuse possible nahi.
-    const orderNumber = _genOrderNumber();
-
-    const locationFields = opts.latitude != null ? {
-      latitude          : opts.latitude,
-      longitude         : opts.longitude,
-      distance_km       : opts.distance_km ?? null,
-      delivery_charge   : opts.delivery_charge || 0,
-      delivery_status   : opts.delivery_status || 'unknown',
-      maps_link         : opts.maps_link || null,
-      maps_nav_link     : opts.maps_nav_link || null,
-      location_accuracy : opts.location_accuracy ?? null,
-    } : {
-      delivery_charge : 0,
-      delivery_status : 'unknown',
-    };
-
-    const finalAmount = Math.max(0, total - discount - rewardsDiscount + (locationFields.delivery_charge || 0));
-
-    const { data: order, error: oErr } = await getDB()
-      .from('orders')
-      .insert({
-        user_id        : userId || null,
-        order_number   : orderNumber,
-        status         : 'pending',
-        payment_method : paymentMethod,
-        payment_status : 'pending',
-        subtotal       : total,
-        discount       : discount + rewardsDiscount,
-        promo_code     : promoCode,
-        final_amount   : finalAmount,
-        rewards_points : rewardsPoints,
-        rewards_discount: rewardsDiscount,
-        delivery_name  : address.name,
-        delivery_phone : address.phone,
-        delivery_line1 : address.line1,
-        delivery_line2 : address.line2 || '',
-        delivery_city  : address.city || 'Prayagraj',
-        delivery_pincode: address.pincode || '',
-        ...locationFields,
-        created_at     : new Date().toISOString(),
-        updated_at     : new Date().toISOString(),
-      })
-      .select()
+    const { data, error } = await getDB()
+      .from('profiles')
+      .select('is_blocked')
+      .eq('id', userId)
       .single();
-
-    if (oErr) { console.error('[RKOrders] _legacyCreateOrder (header):', oErr.message); return null; }
-
-    const items = cart.map(item => ({
-      order_id  : order.id,
-      product_id: item.id,
-      name      : item.name,
-      unit      : item.unit,
-      emoji     : item.e,
-      category  : item.cat || 'General',
-      price     : item.price,
-      old_price : item.old || null,
-      qty       : item.qty,
-      line_total: item.price * item.qty,
-    }));
-
-    const { error: iErr } = await getDB().from('order_items').insert(items);
-    if (iErr) { console.error('[RKOrders] _legacyCreateOrder (items):', iErr.message); }
-
-    _decrementStock(cart);
-    if (promoCode) _incrementCouponUsage(promoCode);
-
-    return { orderId: order.id, orderNumber };
+    if (error && error.code !== 'PGRST116') throw new Error('blocked-check failed');
+    return data?.is_blocked === true;
   }
+
+  // S-M4: _incrementCouponUsage hata diya — coupon used_count ab SIRF server-side
+  // create_order() RPC badhata hai (legacy path ke saath ye client helper bhi gaya).
+
+  // S-M4: _decrementStock hata diya — stock ab SIRF server-side create_order()
+  // RPC (ya finalize_paid_order) kam karta hai. Client-side read-then-write
+  // fallback race-prone tha (do orders ek saath stock negative kar sakte the).
+
+  // S-M4: _legacyCreateOrder HATA DIYA (2026-11-29) — ye direct-insert path
+  // client ke total/discount se order banata tha, bina server-side
+  // price-recompute / coupon-validate / stock-check / min-order-check ke.
+  // Ab create_order RPC missing ho to order FAIL hota hai (saaf error ke saath)
+  // — bina check ke order kabhi nahi banta.
 
   /**
    * createOrder — REAL order (COD / Razorpay).
@@ -203,7 +74,14 @@
     if (!cart?.length) { console.error('[RKOrders] createOrder: empty cart'); return null; }
 
     // BUG FIX (Critical #3): Block check before anything else.
-    const isBlocked = await _checkUserBlocked(userId);
+    // S-M4 fail-closed: blocked-check error par order roko (null = generic error).
+    let isBlocked = false;
+    try {
+      isBlocked = await _checkUserBlocked(userId);
+    } catch (e) {
+      console.error('[RKOrders] createOrder: blocked check failed:', e.message);
+      return null;
+    }
     if (isBlocked) {
       console.warn('[RKOrders] createOrder: user is blocked');
       return { blocked: true }; // caller should show error to user
@@ -236,14 +114,16 @@
       });
 
       if (error) {
-        // RPC abhi DB me deploy nahi hua (migration pending) → legacy path
+        // S-M4: RPC missing hone par bhi legacy path NAHI chalega — bina server
+        // validation ke order kabhi na bane. Saaf error wapas do.
         if (String(error.code) === '42883' || String(error.code) === 'PGRST202') {
-          console.warn('[RKOrders] create_order RPC missing — legacy path fallback');
-          return _legacyCreateOrder(userId, opts);
+          console.error('[RKOrders] create_order RPC missing — order blocked, run migration');
+          return { error: 'Order system update pending hai — thodi der baad try karein.' };
         }
-        // Server-side validation failed (price tamper, coupon invalid, stock...)
+        // Server-side validation failed (price tamper, coupon invalid, stock,
+        // minimum order...) — server ka message user ko dikhao (prefix hata kar).
         console.error('[RKOrders] createOrder (rpc):', error.message);
-        return null;
+        return { error: String(error.message || '').replace(/^create_order:\s*/, '') || 'Order place nahi ho paya.' };
       }
 
       // Server-side computed amounts bhi return karo — caller (CheckoutForm)
@@ -281,7 +161,14 @@
     if (!cart?.length) { console.error('[RKOrders] createDraft: empty cart'); return null; }
     if (!userId) { console.error('[RKOrders] createDraft: login required'); return null; }
 
-    const isBlocked = await _checkUserBlocked(userId);
+    // S-M4 fail-closed: blocked-check error par draft roko (null = generic error).
+    let isBlocked = false;
+    try {
+      isBlocked = await _checkUserBlocked(userId);
+    } catch (e) {
+      console.error('[RKOrders] createDraft: blocked check failed:', e.message);
+      return null;
+    }
     if (isBlocked) { console.warn('[RKOrders] createDraft: user is blocked'); return { blocked: true }; }
 
     try {
@@ -317,7 +204,7 @@
           return { migrationRequired: true };
         }
         console.error('[RKOrders] createDraft (rpc):', error.message);
-        return null;
+        return { error: String(error.message || '').replace(/^create_order_draft:\s*/, '').replace(/^create_order:\s*/, '') || 'Order save nahi hua.' };
       }
 
       return {
