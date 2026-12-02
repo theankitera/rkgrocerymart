@@ -312,10 +312,18 @@ async function searchProducts(keywords, priceCeiling) {
     const path = `products?select=name,selling_price,original_price,is_active,stock_quantity,unit_value,categories(name)&is_active=eq.true&order=created_at.desc&limit=500`;
     const data = await supabaseSelect(path, { signal: controller.signal });
     const list = Array.isArray(data) ? data : [];
-    const hits = list.filter(p => {
+    const priced = list.filter(p => priceCeiling == null || (p.selling_price != null && p.selling_price <= priceCeiling));
+    // Exact-word match ko prathmikta: "aalu" (→"alu") par "Aluminium Foil"
+    // sirf substring ki wajah se aa jata tha. Exact hits milen to wahi,
+    // warna purana substring fallback (website search jaisa hi niyam).
+    const exact = priced.filter(p => {
+      const hw = normalizeSearchText(`${p.name || ''} ${p.categories?.name || ''}`).split(' ');
+      return keywords.every(w => hw.includes(w));
+    });
+    const hits = exact.length ? exact : priced.filter(p => {
       const hay = normalizeSearchText(`${p.name || ''} ${p.categories?.name || ''}`);
       return keywords.every(w => hay.includes(w));
-    }).filter(p => priceCeiling == null || (p.selling_price != null && p.selling_price <= priceCeiling));
+    });
     return hits.slice(0, 8);
   } catch (e) {
     console.warn(`[ananya] searchProducts FAILED: ${e?.message || e}`);

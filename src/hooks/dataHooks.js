@@ -410,7 +410,12 @@ export function useSearch(query,active){
       const index=await getSearchIndex();
       // Har query-word haystack mein substring hona chahiye ("lal aloo" →
       // "Lal Aloo" milega, "Haldiram Aloo Bhujia" bhi; "aalu" → "Aloo" milega).
-      const hits=index.filter(p=>words.every(w=>p._hay.includes(w))).slice(0,40);
+      // Lekin pehle exact-word match ko prathmikta do: "aalu" (→"alu") par
+      // "Aluminium Foil" sirf substring ki wajah se aa jata tha. Exact-word
+      // hits milen to wahi dikhao; na milen (aadha type kiya shabd) to
+      // purana substring fallback chale.
+      const exact=index.filter(p=>{const hw=p._hay.split(' ');return words.every(w=>hw.includes(w));});
+      const hits=(exact.length?exact:index.filter(p=>words.every(w=>p._hay.includes(w)))).slice(0,40);
       setResults(hits.map(({_hay,...p})=>p));
       setLoading(false);
     },350);
