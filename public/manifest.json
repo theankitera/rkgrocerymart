@@ -1,7 +1,7 @@
 {
   "name": "RK Grocery Mart – Online Grocery",
   "short_name": "RK Mart",
-  "description": "हर घर की पसंद — grocery, kirana aur daily essentials — fast delivery.",
+  "description": "Delivery in 5 minutes — grocery, kirana aur daily essentials.",
   "id": "/",
   "start_url": "/index.html?source=pwa",
   "scope": "/",
