@@ -1,7 +1,7 @@
 /*!
  * RK MART ASSISTANT - Smart Shopping Assistant
  * RK Grocery Mart
- * Version: 5.1 — Groq free-models AI + Supabase Product Search Backend
+ * Version: 5.2 — Groq free-models AI + Supabase Product Search Backend
  * UI untouched. Local intents stay instant; unmatched queries now route
  * through /api/chat (Groq free models, with Supabase product lookups first).
  * Coupons kabhi hardcode nahi hote — Admin jo coupon set karta hai, RK Mart Assistant
@@ -93,6 +93,10 @@
       },
       {
         keys: ['order','track','status','kahan hai','mera order','my order','order id'],
+        // Order STATUS poochha (mera order / status / order id) to backend (API)
+        // ko jaane do — wahi asli order status batata hai. Sirf "order track
+        // kaise karein" jaisa how-to sawaal local reply se jawaab paaye.
+        skipWhen: msg => /mera order|my order|order id|kahan hai|status|rk-\d/i.test(msg),
         reply: () =>
           `🛒 *Order Track Kaise Karein:*\n\n1️⃣ Website pe login karein\n2️⃣ Account → "My Orders" mein jaayein\n3️⃣ Order ID click karein\n\nYa WhatsApp par order ID bhejein — hum status batayenge! 📦`,
       },
@@ -112,7 +116,13 @@
           `🌿 *Organic Products:*\n\nHaan, hamare paas available hain:\n• Organic Fruits & Vegetables\n• Organic Dal, Atta, Chawal\n• Natural Spices & Masale\n\nWebsite par "Organic" category mein dekho! 🛒`,
       },
       {
+        keys: ['tum kaun','tumhara naam','tera naam','aap kaun','who are you','your name','apna naam','tum ho kaun','naam kya hai'],
+        reply: () =>
+          `Mera naam RK Mart Assistant hai! 🌸\n\nMain RK Grocery Mart ki AI shopping assistant hoon — products, prices, orders aur delivery ke baare mein madad kar sakti hoon.\n\nKya poochna chahte hain? 😊`,
+      },
+      {
         keys: ['price','rate','cost','kitne ka','kitna','mahenga','sasta','cheap'],
+        genericOnly: true, // product ka naam ho to sawaal backend (API) ko jaaye — generic pricing reply nahi
         reply: () =>
           `💰 *Pricing:*\n\nHamare prices market rate par hain — kabhi kabhi usse bhi saste!\n\n🛒 Products browse karne ke liye home page par jaayein.\n\n💡 Offers check karo — aur bhi savings milegi! 🎉`,
       },
@@ -552,10 +562,36 @@
   /* ══════════════════════════════════════════
      SMART FREE AI
   ══════════════════════════════════════════ */
+  // Chhote keys ('hi','ok','pay','upi','app','map','off','bye') sirf poore
+  // shabd ke roop mein match karo — warna "chahiye"/"nahi"/"bhi" mein
+  // chhupa 'hi' greeting chala deta hai, aur "apple" mein chhupa 'app'
+  // app-install reply. Lambe keys pehle jaise substring se match karte hain.
+  function keyMatches(msg, k) {
+    if (k.length <= 3) {
+      return new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(msg);
+    }
+    return msg.includes(k);
+  }
+
+  // Pricing intent sirf GENERIC sawaal par chale ("price kya hai"). Product
+  // ka naam ho ("aalu ka price") to sawaal backend ko jaaye, wahi exact
+  // price batata hai. Price-words + filler hatane ke baad koi matlab ka
+  // shabd bache to product-specific samjho.
+  const PRICE_WORDS = ['price', 'rate', 'cost', 'kitne ka', 'kitna', 'mahenga', 'sasta', 'cheap'];
+  const FILLER_WORDS = new Set(['kya', 'hai', 'ka', 'ki', 'ke', 'mein', 'me', 'ko', 'kaun', 'batao', 'bataiye', 'bata', 'mujhe', 'chahiye', 'hain', 'ho', 'tum', 'aap', 'kaisa', 'se', 'aur', 'ya', 'please', 'the', 'is']);
+  function hasExtraWord(msg) {
+    let m = msg;
+    for (const w of PRICE_WORDS) m = m.split(w).join(' ');
+    return m.replace(/[^a-z\s]/g, ' ').split(/\s+/)
+      .filter(w => w.length >= 3 && !FILLER_WORDS.has(w)).length > 0;
+  }
+
   function getSmartReply(userMsg) {
     const msg = userMsg.toLowerCase().trim();
     for (const intent of CONFIG.intents) {
-      if (intent.keys.some(k => msg.includes(k))) {
+      if (intent.keys.some(k => keyMatches(msg, k))) {
+        if (intent.genericOnly && hasExtraWord(msg)) continue; // product-specific — backend ko jaane do
+        if (intent.skipWhen && intent.skipWhen(msg)) continue; // e.g. order status — backend ko jaane do
         return intent.reply(CONFIG);
       }
     }

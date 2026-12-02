@@ -233,18 +233,33 @@ function isPlainObject(v) {
   return v && typeof v === 'object' && !Array.isArray(v);
 }
 
+// ── Search normalisation (website ke useSearch jaisi — dataHooks.js) ─────
+// "aalu" likhne par "Aloo" milna chahiye: lambe vowels chhote (aa→a, ee→i,
+// oo→u), double letters single. "aalu" aur "aloo" dono "alu" ban jate hain;
+// "pyaaz"/"pyaz" dono "pyaz". Query aur product naam DONO ko normalize
+// karo — ek taraf normalize karne se ilike kabhi match nahi karta.
+function normalizeSearchText(t) {
+  return String(t || '').toLowerCase()
+    .replace(/aa/g, 'a').replace(/ee/g, 'i').replace(/oo/g, 'u')
+    .replace(/(.)\1+/g, '$1')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
 const STOP_WORDS = new Set([
-  'the','is','are','a','an','of','for','to','do','you','have','has','i','want','need','please',
-  'kya','hai','ka','ki','ke','mein','me','aap','kaun','kaunsa','available','price','rate','cost',
-  'best','under','please','mujhe','chahiye','batao','batain','bata','dijiye',
-]);
+  'the', 'is', 'are', 'a', 'an', 'of', 'for', 'to', 'do', 'you', 'have', 'has', 'i', 'want', 'need', 'please',
+  'kya', 'hai', 'ka', 'ki', 'ke', 'mein', 'me', 'ap', 'kaun', 'kaunsa', 'available', 'price', 'rate', 'cost',
+  'best', 'under', 'please', 'mujhe', 'chahiye', 'batao', 'batain', 'bata', 'dijiye',
+  'kitna', 'kitne', 'kahan', 'mera', 'meri', 'mere', 'kaise', 'kab', 'kis', 'kisko', 'kiska', 'kiske',
+  'konsa', 'konsi', 'wala', 'wali', 'wale', 'bhi', 'nahi', 'nahin', 'toh',
+].map(normalizeSearchText));
 
 function extractKeywords(message) {
-  return message
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s₹]/gu, ' ')
+  // Pehle normalize karo (aalu→alu), phir 3+ akshar wale matlab ke shabd
+  // rakho. 2-akshar wale tukde ("ho", "ka") hatane se "Tum kaun ho?" jaise
+  // sawaal galat products se match nahi karte (pehle "ho" → Chole/Chocolate).
+  return normalizeSearchText(message)
     .split(/\s+/)
-    .filter(w => w.length > 1 && !STOP_WORDS.has(w))
+    .filter(w => w.length >= 3 && !STOP_WORDS.has(w))
     .slice(0, 6);
 }
 
@@ -289,19 +304,19 @@ async function searchProducts(keywords, priceCeiling) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), SUPABASE_TIMEOUT_MS);
   try {
-    // BUG FIX (2026-08-09): multi-word search toota hua tha — keyword ke ANDAR
-    // bhi encodeURIComponent lagta tha (double-encoding), isliye "Adrak (Ginger)"
-    // ya "Hari Mirch" jaise naam decode ke baad %20/%28 literal text ban jaate
-    // the → multi-word products search me kabhi nahi aate the (0 results, hamesha
-    // Gemini fallback). Fix: value ko double-quote me wrap karo (PostgREST official
-    // — ( ) , sab literal safe) aur pura or(...) sirf EK baar encode karo taaki
-    // % wildcards + spaces dono intact pahunchein.
-    const orFilter = keywords.map(k => `name.ilike."%${String(k).replace(/["\\]/g, '')}%"`).join(',');
-    const orParam = encodeURIComponent(`(${orFilter})`);
-    let path = `products?select=name,selling_price,original_price,is_active,stock_quantity,unit_value,categories(name)&is_active=eq.true&or=${orParam}&limit=8`;
-    if (priceCeiling) path += `&selling_price=lte.${priceCeiling}`;
+    // Website search (useSearch) jaisi client-side normalized matching:
+    // saare active products ek baar lao, naam + category ko normalize karke
+    // har keyword se match karo. Server-side ilike se nahi hota — "aalu"
+    // (normalized "alu") DB ke "Aloo" se ilike mein kabhi match nahi karta,
+    // kyunki DB side normalize nahi hota. ~153 products — ek query, halka hai.
+    const path = `products?select=name,selling_price,original_price,is_active,stock_quantity,unit_value,categories(name)&is_active=eq.true&order=created_at.desc&limit=500`;
     const data = await supabaseSelect(path, { signal: controller.signal });
-    return Array.isArray(data) ? data : [];
+    const list = Array.isArray(data) ? data : [];
+    const hits = list.filter(p => {
+      const hay = normalizeSearchText(`${p.name || ''} ${p.categories?.name || ''}`);
+      return keywords.every(w => hay.includes(w));
+    }).filter(p => priceCeiling == null || (p.selling_price != null && p.selling_price <= priceCeiling));
+    return hits.slice(0, 8);
   } catch (e) {
     console.warn(`[ananya] searchProducts FAILED: ${e?.message || e}`);
     return [];
