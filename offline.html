@@ -36,6 +36,45 @@
   .status { margin-top:14px; font-size:0.78rem; color:var(--muted); }
   .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#E63946; margin-right:6px; }
   .dot.online { background:#1BA672; }
+  /* pwa.js yahan bhi update/install banner inject karta hai, lekin ye page
+     pwa.css load nahi karta (self-contained rehna hai) — isliye banner ki
+     minimal style inline hai, warna banner bina style ke text par overlap
+     karta tha. Fixed top: body flex-centered hai, in-flow banner layout
+     bigaad deta. */
+  .rk-pwa-update-banner {
+    position:fixed; top:0; left:0; right:0; z-index:1300;
+    background:var(--primary); color:#fff; padding:11px 16px;
+    display:flex; align-items:center; justify-content:center; gap:12px;
+    font-size:0.84rem; font-weight:600; text-align:center;
+    transform:translateY(-110%); transition:transform 0.3s cubic-bezier(.22,1,.36,1);
+  }
+  .rk-pwa-update-banner.rk-pwa-show { transform:translateY(0); }
+  .rk-pwa-install-banner {
+    position:fixed; top:12px; left:12px; right:12px; z-index:1300;
+    background:#111827; color:#fff; border-radius:14px; padding:12px 14px;
+    display:flex; align-items:center; gap:12px; text-align:left;
+    box-shadow:0 6px 20px rgba(0,0,0,0.28); max-width:540px; margin:0 auto;
+    opacity:0; pointer-events:none; transform:translateY(-10px);
+    transition:opacity 0.28s ease, transform 0.28s cubic-bezier(.22,1,.36,1);
+  }
+  .rk-pwa-install-banner.rk-pwa-show { opacity:1; pointer-events:auto; transform:translateY(0); }
+  .rk-pwa-install-icon {
+    width:38px; height:38px; border-radius:10px; flex-shrink:0;
+    background:var(--primary); display:flex; align-items:center; justify-content:center; font-size:1.15rem;
+  }
+  .rk-pwa-install-text { flex:1; min-width:0; }
+  .rk-pwa-install-title { font-size:0.86rem; font-weight:700; margin:0 0 2px; color:#fff; }
+  .rk-pwa-install-sub { font-size:0.73rem; color:#9CA3AF; margin:0; }
+  .rk-pwa-install-actions { display:flex; gap:8px; flex-shrink:0; }
+  .rk-pwa-btn {
+    border:none; border-radius:9px; padding:8px 13px; font-size:0.8rem; font-weight:700;
+    cursor:pointer; font-family:inherit; background:#fff; color:var(--primary);
+  }
+  .rk-pwa-btn-primary { background:var(--primary); color:#fff; }
+  .rk-pwa-btn-ghost { background:transparent; color:#9CA3AF; padding:8px 6px; }
+  @media (prefers-reduced-motion: reduce) {
+    .rk-pwa-update-banner, .rk-pwa-install-banner { transition:none; }
+  }
 </style>
 </head>
 <body>
