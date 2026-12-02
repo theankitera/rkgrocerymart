@@ -107,8 +107,11 @@ const SHOP_SETTINGS_DEFAULTS = {
   min_order: 499,
   base_city: '',
   base_pincode: '',
-  open_time: '08:00',
-  close_time: '21:00',
+  // Timing sirf Admin/Supabase se — hardcoded default se DB load se pehle
+  // galat hours (8 AM–9 PM) flash hote the, asal timing 5:30 AM–12:00 AM hai.
+  // Khali rakho; UI timing tabhi dikhata hai jab settings aa jayein.
+  open_time: '',
+  close_time: '',
   logo_url: '',
   favicon_url: '',
   theme_color: '',
@@ -144,8 +147,8 @@ export function useShopSettings(){
         min_order:data.min_order??SHOP_SETTINGS_DEFAULTS.min_order,
         base_city:data.base_city||'',
         base_pincode:data.base_pincode||'',
-        open_time:data.open_time||SHOP_SETTINGS_DEFAULTS.open_time,
-        close_time:data.close_time||SHOP_SETTINGS_DEFAULTS.close_time,
+        open_time:data.open_time||'',
+        close_time:data.close_time||'',
         logo_url:data.logo_url||'',
         favicon_url:data.favicon_url||'',
         theme_color:data.theme_color||'',

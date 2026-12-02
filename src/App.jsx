@@ -475,7 +475,7 @@ function Footer({shopSettings,onNav}){
         <span className="flex items-center gap-1"><span>🌿</span><span className="text-xs">Aapke mohalle ki dukaan</span></span>
       </div>
       {s.contact&&<div>📞 Call/WhatsApp: {s.contact}</div>}
-      <div>⏰ {fmtT(s.open_time)||'7:00 AM'} – {fmtT(s.close_time)||'10:00 PM'}</div>
+      {(s.open_time&&s.close_time)&&<div>⏰ {fmtT(s.open_time)} – {fmtT(s.close_time)}</div>}
       {socials.length>0&&(
         <div className="flex items-center justify-center gap-3" style={{margin:'6px 0'}}>
           {socials.map(x=>(
@@ -950,7 +950,7 @@ function AboutBody({s,pc}){
       <IFeatures items={[
         {e:'🌿',t:'100% Fresh Promise',d:'Vegetables, fruits and dairy refreshed daily — a spoiled item replaced free within 24 hours.'},
         {e:'🏷️',t:'Fair & Transparent Pricing',d:'You pay exactly what you see — no hidden charges, no last-minute surprises.'},
-        {e:'⚡',t:'Lightning-Fast Delivery',d:`From ${fmtT(s?.open_time)||'8:00 AM'} to ${fmtT(s?.close_time)||'9:00 PM'} — your order reaches your door in 20–55 minutes.`},
+        {e:'⚡',t:'Lightning-Fast Delivery',d:(s?.open_time&&s?.close_time)?`From ${fmtT(s.open_time)} to ${fmtT(s.close_time)} — your order reaches your door in 20–55 minutes.`:'Your order reaches your door in 20–55 minutes.'},
       ]}/>
 
       <IHead icon={Users}>Why Families Love Us</IHead>
@@ -1149,7 +1149,7 @@ function ShippingBody({s}){
       <ITable
         head={['Service','Details','Charges']}
         rows={[
-          ['⏱️ Standard Delivery',`20–55 minute (avg.), ${fmtT(s?.open_time)||'8:00 AM'} – ${fmtT(s?.close_time)||'9:00 PM'}`,'0–5 km FREE, 5–8 km ₹30'],
+          ['⏱️ Standard Delivery',(s?.open_time&&s?.close_time)?`20–55 minute (avg.), ${fmtT(s.open_time)} – ${fmtT(s.close_time)}`:'20–55 minute (avg.)','0–5 km FREE, 5–8 km ₹30'],
           ['🛒 Minimum order','₹499 se kam ka order nahi liya jaata','₹499'],
           ['📍 Delivery area','Dukaan se 8 km ke andar (shop settings se)','Distance ke hisaab se'],
           ['⏰ Delivery time','Usually 20–55 minutes after placing the order','Same-day delivery'],
