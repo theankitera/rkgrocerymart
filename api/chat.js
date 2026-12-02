@@ -19,36 +19,37 @@ if (!SUPABASE_ANON_KEY) {
   console.error('[ananya] SUPABASE_ANON_KEY environment variable set nahi hai. Vercel dashboard mein set karein.');
 }
 
-// ── Groq Qwen (FREE tier) — Gemini ki jagah ─────────────────────────────
-// RK Mart Assistant ab Groq ke FREE Qwen model se chalti hai.
-// Model: qwen/qwen3.8-27b — Groq Free plan (free API key, koi card nahi):
-// 30 requests/min, 1,000 requests/day, 200,000 tokens/day (Nov 2026).
+// ── Groq (FREE tier) — Gemini ki jagah ─────────────────────────────
+// RK Mart Assistant ab Groq ke FREE tier se chalti hai.
+// FREE CHAT MODELS — live verify 2026-12-02, signed-in Groq console
+// (console.groq.com/settings/limits):
+//   1. qwen/qwen3.8-27b     — primary, 30 RPM / 1K RPD / 200K tokens/day
+//   2. openai/gpt-oss-120b  — fallback 1, 30 RPM / 1K RPD / 200K tokens/day
+//   3. openai/gpt-oss-20b   — fallback 2, 30 RPM / 1K RPD / 200K tokens/day
+//   4. allam-2-7b           — fallback 3 (last), 30 RPM / 7K RPD / 500K tokens/day
+// Ye 4 hi free CHAT models hain. Baaki free models chat ke nahi hain aur
+// chain mein NAHI hain: llama-prompt-guard-2-22m/86m + gpt-oss-safeguard-20b
+// (safety classifier), whisper-large-v3/turbo (speech-to-text),
+// orpheus-v1-english/arabic-saudi (text-to-speech).
+// HATAYE GAYE purane models (ab free tier mein NAHI hain):
+// llama-3.1-8b-instant, llama-3.3-70b-versatile, qwen/qwen3-32b.
 // Vercel mein GROQ_API_KEY environment variable set karein (console.groq.com
-// se free key). OpenRouter ke free Qwen models Nov 2026 mein rotate hokar
-// khatm ho gaye (live check: 0 free Qwen), isliye Groq hi free Qwen ka
-// rasta hai. Model "preview" hai — Groq ise kabhi bhi hata sakta hai,
-// isliye neeche auto-discovery live models list se best Qwen chunti hai
-// (cached ~6h), aur hardcoded fallback bhi hai.
+// se free key, koi card nahi). Auto-discovery neeche live /models list se
+// sirf in 4 free chat models ko chunti hai (cached ~6h); list na mile to
+// hardcoded chain use hoti hai.
 const GROQ_API_URL = 'https://api.groq.com/openai/v1';
-const GROQ_PRIMARY_MODEL = 'qwen/qwen3.8-27b'; // free tier
-const GROQ_FALLBACK_MODEL = 'llama-3.1-8b-instant'; // S-M2: primary se ALAG stable free model (fallback bekaar na ho)
+const GROQ_CHAT_MODELS = [
+  'qwen/qwen3.8-27b',
+  'openai/gpt-oss-120b',
+  'openai/gpt-oss-20b',
+  'allam-2-7b',
+];
 
-let _qwenModelCache = null; // { primary, fallback, expiresAt }
+let _groqModelCache = null; // { chain, expiresAt }
 const MODEL_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6h per serverless instance
 
-function qwenModelScore(name) {
-  if (!/^qwen\//.test(name)) return -1;
-  if (/vl|vision|coder|embedding|tts|audio|guard/.test(name)) return -1;
-  const verMatch = name.match(/qwen(\d+)(?:\.(\d+))?/);
-  const major = verMatch ? parseInt(verMatch[1], 10) : 0;
-  const minor = verMatch && verMatch[2] ? parseInt(verMatch[2], 10) : 0;
-  const sizeMatch = name.match(/-(\d+)b/i);
-  const size = sizeMatch ? parseInt(sizeMatch[1], 10) : 0;
-  return major * 10000 + minor * 100 + Math.min(size, 100);
-}
-
-async function discoverQwenModels(apiKey) {
-  if (_qwenModelCache && Date.now() < _qwenModelCache.expiresAt) return _qwenModelCache;
+async function discoverGroqModels(apiKey) {
+  if (_groqModelCache && Date.now() < _groqModelCache.expiresAt) return _groqModelCache.chain;
   try {
     const res = await fetch(`${GROQ_API_URL}/models`, {
       headers: { Authorization: `Bearer ${apiKey}` },
@@ -56,20 +57,15 @@ async function discoverQwenModels(apiKey) {
     });
     if (!res.ok) throw new Error(`models list ${res.status}`);
     const data = await res.json();
-    const ranked = (data.data || [])
-      .map(m => m.id)
-      .map(n => ({ n, s: qwenModelScore(n) }))
-      .filter(x => x.s >= 0)
-      .sort((a, b) => b.s - a.s)
-      .map(x => x.n);
-    const primary = ranked[0];
-    if (primary) {
-      _qwenModelCache = { primary, fallback: GROQ_FALLBACK_MODEL, expiresAt: Date.now() + MODEL_CACHE_TTL_MS };
-      console.log(`[ananya] Groq Qwen models auto-discovered: primary=${primary}`);
-      return _qwenModelCache;
+    const live = new Set((data.data || []).map(m => m.id));
+    const chain = GROQ_CHAT_MODELS.filter(id => live.has(id));
+    if (chain.length) {
+      _groqModelCache = { chain, expiresAt: Date.now() + MODEL_CACHE_TTL_MS };
+      console.log(`[ananya] Groq free chat models live: ${chain.join(', ')}`);
+      return chain;
     }
   } catch (err) {
-    console.warn(`[ananya] Groq Qwen model discovery failed (${err?.message || err}) — using hardcoded default`);
+    console.warn(`[ananya] Groq model discovery failed (${err?.message || err}) — using hardcoded chain`);
   }
   return null;
 }
@@ -415,17 +411,13 @@ async function getGroqReply(systemPrompt, historyContents) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), GROQ_TIMEOUT_MS);
   try {
-    const discovered = await discoverQwenModels(apiKey);
-    const primary = discovered?.primary || GROQ_PRIMARY_MODEL;
-    const fallback = discovered?.fallback || GROQ_FALLBACK_MODEL;
-    try { return await callGroq(primary, apiKey, systemPrompt, historyContents, controller.signal); }
-    catch (primaryErr) {
-      if (fallback === primary) throw primaryErr;
-      try { return await callGroq(fallback, apiKey, systemPrompt, historyContents, controller.signal); }
-      catch (fallbackErr) {
-        throw new Error(`Groq primary(${primary}) + fallback(${fallback}) failed: ${String(fallbackErr?.message || fallbackErr).slice(0, 300)}`);
-      }
+    const chain = (await discoverGroqModels(apiKey)) || GROQ_CHAT_MODELS;
+    const errors = [];
+    for (const model of chain) {
+      try { return await callGroq(model, apiKey, systemPrompt, historyContents, controller.signal); }
+      catch (err) { errors.push(`${model}: ${String(err?.message || err).slice(0, 150)}`); }
     }
+    throw new Error(`Groq all ${chain.length} free models failed: ${errors.join(' | ').slice(0, 400)}`);
   } finally { clearTimeout(timer); }
 }
 

@@ -1,9 +1,9 @@
 /*!
  * RK MART ASSISTANT - Smart Shopping Assistant
  * RK Grocery Mart
- * Version: 5.0 — Groq Qwen AI + Supabase Product Search Backend
+ * Version: 5.1 — Groq free-models AI + Supabase Product Search Backend
  * UI untouched. Local intents stay instant; unmatched queries now route
- * through /api/chat (Qwen via Groq, with Supabase product lookups first).
+ * through /api/chat (Groq free models, with Supabase product lookups first).
  * Coupons kabhi hardcode nahi hote — Admin jo coupon set karta hai, RK Mart Assistant
  * live database se wahi dikhati hai (loadLiveCoupons).
  */
@@ -571,10 +571,10 @@
   }
 
   /* ══════════════════════════════════════════
-     BACKEND AI — /api/chat (Qwen via Groq + Supabase)
+     BACKEND AI — /api/chat (Groq free models + Supabase)
      Only called when no local intent matches,
      so store-policy FAQs stay instant & free —
-     this keeps Qwen usage to the queries that
+     this keeps Groq usage to the queries that
      actually need it (products, open-ended Qs).
   ══════════════════════════════════════════ */
   async function fetchBackendReply(text) {
