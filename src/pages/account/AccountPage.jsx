@@ -409,24 +409,24 @@ function AddressesTab({ state, setState, showToast }) {
         <Card title={f.id?'✏️ Edit Address':'➕ New Address'}>
           <div className="mb-3">
             <label className={labelCls} style={{color:'var(--gray)'}}>Label</label>
-            <input className={inputCls} style={inputStyle} placeholder="e.g. Home / Office" value={f.label||''} onChange={e=>upd({label:e.target.value})}/>
+            <input className={inputCls} style={inputStyle} name="address-label" autoComplete="off" placeholder="e.g. Home / Office" value={f.label||''} onChange={e=>upd({label:e.target.value})}/>
           </div>
           <div className="mb-3">
             <label className={labelCls} style={{color:'var(--gray)'}}>Address Line 1 *</label>
-            <input className={inputCls} style={inputStyle} placeholder="House no., Street name" value={f.line1||''} onChange={e=>upd({line1:e.target.value})}/>
+            <input className={inputCls} style={inputStyle} name="address-line1" autoComplete="address-line1" placeholder="House no., Street name" value={f.line1||''} onChange={e=>upd({line1:e.target.value})}/>
           </div>
           <div className="mb-3">
             <label className={labelCls} style={{color:'var(--gray)'}}>Address Line 2 (Landmark) *</label>
-            <input className={inputCls} style={inputStyle} placeholder="Mohalla, Landmark" value={f.line2||''} onChange={e=>upd({line2:e.target.value})}/>
+            <input className={inputCls} style={inputStyle} name="address-line2" autoComplete="address-line2" placeholder="Mohalla, Landmark" value={f.line2||''} onChange={e=>upd({line2:e.target.value})}/>
           </div>
           <div className="grid grid-cols-2 gap-2.5 mb-3">
             <div>
               <label className={labelCls} style={{color:'var(--gray)'}}>City *</label>
-              <input className={inputCls} style={inputStyle} value={f.city||''} onChange={e=>upd({city:e.target.value})}/>
+              <input className={inputCls} style={inputStyle} name="city" autoComplete="address-level2" autoCapitalize="words" value={f.city||''} onChange={e=>upd({city:e.target.value})}/>
             </div>
             <div>
               <label className={labelCls} style={{color:'var(--gray)'}}>Pincode *</label>
-              <input className={inputCls} style={inputStyle} placeholder="6-digit pincode" type="tel" value={f.pincode||''} maxLength={6} onChange={e=>upd({pincode:e.target.value.replace(/\D/g,'').slice(0,6)})}/>
+              <input className={inputCls} style={inputStyle} name="postal-code" autoComplete="postal-code" inputMode="numeric" placeholder="6-digit pincode" type="tel" value={f.pincode||''} maxLength={6} onChange={e=>upd({pincode:e.target.value.replace(/\D/g,'').slice(0,6)})}/>
             </div>
           </div>
           <div className="flex items-center gap-2.5 mb-4">
@@ -501,15 +501,15 @@ function ProfileTab({ state, setState, showToast }) {
 
       <div className="mb-3">
         <label className={labelCls} style={{color:'var(--gray)'}}>Full Name *</label>
-        <input className={inputCls} style={inputStyle} value={name} onChange={e=>setName(e.target.value)} placeholder="Aapka naam"/>
+        <input className={inputCls} style={inputStyle} name="name" autoComplete="name" autoCapitalize="words" value={name} onChange={e=>setName(e.target.value)} placeholder="Aapka naam"/>
       </div>
       <div className="mb-3">
         <label className={labelCls} style={{color:'var(--gray)'}}>Email</label>
-        <input className={inputCls} style={{...inputStyle, background:'var(--light)', color:'var(--gray)', cursor:'not-allowed'}} value={p.email||''} readOnly placeholder="Email"/>
+        <input className={inputCls} style={{...inputStyle, background:'var(--light)', color:'var(--gray)', cursor:'not-allowed'}} name="email" autoComplete="email" type="email" value={p.email||''} readOnly placeholder="Email"/>
       </div>
       <div className="mb-3">
         <label className={labelCls} style={{color:'var(--gray)'}}>Phone Number</label>
-        <input className={inputCls} style={inputStyle} value={phone} onChange={e=>setPhone(e.target.value.replace(/\D/g,'').slice(0,10))} placeholder="10-digit mobile" type="tel" maxLength={10}/>
+        <input className={inputCls} style={inputStyle} name="phone" autoComplete="tel-national" inputMode="numeric" value={phone} onChange={e=>setPhone(e.target.value.replace(/\D/g,'').slice(0,10))} placeholder="10-digit mobile" type="tel" maxLength={10}/>
       </div>
       <div className="rounded-xl px-3.5 py-3 text-[12px] font-poppins leading-relaxed mb-3.5" style={{background:'var(--tint-neutral-bg)', border:'1.5px solid var(--tint-neutral-border)', color:'var(--tint-neutral-text)'}}>
         📅 Member since: <b>{memberSince(p.created_at||state.user?.created_at)}</b>

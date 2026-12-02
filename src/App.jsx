@@ -848,7 +848,7 @@ function Newsletter({showToast}){
       <h2 className="font-extrabold font-poppins text-base md:text-xl" style={{color:'var(--primary-dark)'}}>Weekly Offers &amp; Deals 📬</h2>
       <p className="text-xs md:text-sm font-poppins mt-1" style={{color:'var(--gray)'}}>Register karein — har hafte naye coupons aur flash sale alerts seedha inbox mein.</p>
       <form onSubmit={submit} className="mt-4 flex flex-col sm:flex-row gap-2.5 max-w-md mx-auto">
-        <input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="aapka@email.com" aria-label="Newsletter email"
+        <input type="email" name="email" autoComplete="email" inputMode="email" enterKeyHint="send" value={email} onChange={e=>setEmail(e.target.value)} placeholder="aapka@email.com" aria-label="Newsletter email"
           className="flex-1 rounded-xl px-4 py-3 text-sm font-poppins outline-none"
           style={{border:'1.5px solid var(--border)',background:'var(--card-bg)',color:'var(--dark)'}}/>
         <button type="submit" className="text-white font-bold font-poppins text-sm rounded-xl px-5 py-3 flex items-center justify-center gap-2"
@@ -1884,7 +1884,7 @@ export default function App(){
               <div className="search-box w-full flex items-center gap-3 rounded-2xl p-2.5"
                 style={{background:'var(--light)',border:'1.5px solid var(--border)',opacity:searchDisabled?0.5:1}}>
                 <Search size={18} style={{color:'var(--gray)'}} className="flex-shrink-0"/>
-                <input placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
+                <input name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
                   spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
                   onClick={()=>{if(searchDisabled)showToast('Pehle yeh kaam poora karein 🙏');}}
                   onChange={e=>{setSearch(e.target.value);setPage('shop');setShopPage(1);}}
@@ -1931,7 +1931,7 @@ export default function App(){
             <div className="search-box w-full flex items-center gap-3 rounded-2xl p-3"
               style={{background:'var(--light)',border:'1.5px solid var(--border)',opacity:searchDisabled?0.5:1}}>
               <Search size={16} style={{color:'var(--gray)'}} className="flex-shrink-0"/>
-              <input placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
+              <input name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
                 spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
                 onClick={()=>{if(searchDisabled)showToast('Pehle yeh kaam poora karein 🙏');}}
                 onChange={e=>{setSearch(e.target.value);setPage('shop');setShopPage(1);}}
