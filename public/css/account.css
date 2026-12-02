@@ -59,7 +59,7 @@ a{text-decoration:none;color:inherit;}
 
 .field-label{font-size:.7rem;font-weight:700;color:var(--gray);margin-bottom:5px;display:block;letter-spacing:.3px;text-transform:uppercase;}
 
-.inp{width:100%;background:var(--light);border:1.5px solid var(--border);border-radius:var(--radius);padding:11px 13px;font-size:15px;color:var(--dark);transition:all .2s;}
+.inp{width:100%;background:var(--light);border:1.5px solid var(--border);border-radius:var(--radius);padding:11px 13px;font-size:16px;color:var(--dark);transition:all .2s;}
 
 .inp:focus{border-color:var(--primary);background:#fff;box-shadow:0 0 0 3px rgba(211,47,47,0.08);}
 

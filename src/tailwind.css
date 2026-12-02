@@ -65,3 +65,15 @@
   .product-card{transition:none;}
   .product-card:hover{transform:none;}
 }
+
+/* Mobile inputs: iPhone Safari 16px se chhote input font par page auto-zoom
+   kar deta hai (checkout/auth modal/coupon/search sab par jhatka lagta tha).
+   Tailwind text-xs/text-sm classes global 16px rule ko hara deti hain, isliye
+   mobile par !important ke saath 16px fix. Desktop design bilkul same. */
+@media (max-width:767px){
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
+  textarea{
+    font-size:16px !important;
+  }
+}

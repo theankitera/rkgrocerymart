@@ -334,7 +334,7 @@ body {
   border-radius: var(--radius-sm);
   padding: 13px 44px 13px 42px;
   font-family: 'Poppins', sans-serif;
-  font-size: 15px;
+  font-size: 16px; /* iPhone Safari auto-zoom rokne ke liye */
   font-weight: 500;
   color: var(--dark);
   transition: all 0.2s;
