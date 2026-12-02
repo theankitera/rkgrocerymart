@@ -763,3 +763,14 @@ body {
 .strength-bar-wrap{display:flex;gap:4px;}
 .strength-seg{flex:1;height:4px;border-radius:2px;background:#E2E8F0;transition:background .3s;}
 .strength-label{font-size:.68rem;font-weight:600;margin-top:4px;min-height:16px;}
+
+/* Keyboard focus ring: buttons/links par outline kahin set nahi tha, Tab se
+   ghumne par focus dikhai hi nahi deta tha (field-input ka apna :focus hai). */
+button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px solid var(--primary);outline-offset:2px;}
+/* Reduced-motion: floating orbs/items aur page-in animation band (spinner
+   loading ka ishara hai, woh chalta rahega). Homepage par ye pehle se tha,
+   auth pages par gayab tha. */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important;}
+  .spinner{animation-duration:.7s!important;animation-iteration-count:infinite!important;}
+}

@@ -164,3 +164,9 @@ html.has-touch[data-theme="dark"] .acct-side-btn:hover{color:var(--gray);}
 /* outline:none (account.css global) ke baad keyboard users ke liye focus ring */
 .acct-side-btn:focus-visible{outline:2px solid var(--primary);outline-offset:1px;}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[role="button"]:focus-visible,[role="switch"]:focus-visible{outline:2px solid var(--primary);outline-offset:2px;}
+
+/* Reduced-motion: toast/transition animation band. Homepage par ye pehle se
+   tha, account page par gayab tha. */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important;}
+}
