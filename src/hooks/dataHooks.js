@@ -368,6 +368,24 @@ export const normalizeSearchText=t=>String(t||'').toLowerCase()
   .replace(/(.)\1+/g,'$1')
   .replace(/[^a-z0-9]+/g,' ').trim();
 
+// Hindi naam → English product naam. Catalogue mein "Amul Taaza Milk" hai,
+// customer "doodh" likhta hai — bina synonym ke 0 results aata tha (live
+// bug 2026-12-02; empty-state hint khud 'doodh' suggest karta tha).
+// Keys normalizeSearchText ke baad wali form mein hain (doodh→dudh,
+// cheeni→chini, aata→ata). Assistant (api/chat.js) mein bhi yahi map hai.
+const SEARCH_SYNONYMS={
+  dudh:['milk'],namak:['salt'],chini:['sugar'],chawal:['rice'],
+  tel:['oil'],ata:['flour'],maida:['flour'],dal:['lentil','pulses'],
+  sabzi:['vegetable'],phal:['fruit'],fal:['fruit'],anda:['egg'],
+  murgi:['chicken'],machli:['fish'],dahi:['curd','yogurt'],
+  makhan:['butter'],adrak:['ginger'],lahsun:['garlic'],lehsun:['garlic'],
+  mirchi:['chilli','chili'],mirch:['chilli','chili'],haldi:['turmeric'],
+  chai:['tea'],sabun:['soap'],pyaz:['onion'],alu:['potato'],
+  tamatar:['tomato'],kela:['banana'],seb:['apple'],angur:['grapes'],
+  nimbu:['lemon'],dhaniya:['coriander'],jeera:['cumin'],
+};
+const expandSearchWords=words=>words.map(w=>[w,...(SEARCH_SYNONYMS[w]||[])]);
+
 function enrichSearchProduct(p){
   return{
     ...p,
@@ -457,8 +475,9 @@ export function useSearch(query,active){
       // "Aluminium Foil" sirf substring ki wajah se aa jata tha. Exact-word
       // hits milen to wahi dikhao; na milen (aadha type kiya shabd) to
       // purana substring fallback chale.
-      const exact=index.filter(p=>{const hw=p._hay.split(' ');return words.every(w=>hw.includes(w));});
-      const hits=(exact.length?exact:index.filter(p=>words.every(w=>p._hay.includes(w)))).slice(0,40);
+      const groups=expandSearchWords(words);
+      const exact=index.filter(p=>{const hw=p._hay.split(' ');return groups.every(g=>g.some(w=>hw.includes(w)));});
+      const hits=(exact.length?exact:index.filter(p=>groups.every(g=>g.some(w=>p._hay.includes(w))))).slice(0,40);
       setResults(hits.map(({_hay,...p})=>p));
       setLoading(false);
     },350);

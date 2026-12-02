@@ -245,6 +245,25 @@ function normalizeSearchText(t) {
     .replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
+// Hindi naam → English product naam (website search jaisa hi map —
+// src/hooks/dataHooks.js). "doodh hai?" par catalogue ka "Amul Taaza Milk"
+// milna chahiye; bina synonym ke Assistant bhi 0 result deta tha.
+// Keys normalizeSearchText ke baad wali form mein hain (doodh→dudh).
+const SEARCH_SYNONYMS = {
+  dudh: ['milk'], namak: ['salt'], chini: ['sugar'], chawal: ['rice'],
+  tel: ['oil'], ata: ['flour'], maida: ['flour'], dal: ['lentil', 'pulses'],
+  sabzi: ['vegetable'], phal: ['fruit'], fal: ['fruit'], anda: ['egg'],
+  murgi: ['chicken'], machli: ['fish'], dahi: ['curd', 'yogurt'],
+  makhan: ['butter'], adrak: ['ginger'], lahsun: ['garlic'], lehsun: ['garlic'],
+  mirchi: ['chilli', 'chili'], mirch: ['chilli', 'chili'], haldi: ['turmeric'],
+  chai: ['tea'], sabun: ['soap'], pyaz: ['onion'], alu: ['potato'],
+  tamatar: ['tomato'], kela: ['banana'], seb: ['apple'], angur: ['grapes'],
+  nimbu: ['lemon'], dhaniya: ['coriander'], jeera: ['cumin'],
+};
+function expandSearchWords(words) {
+  return words.map(w => [w, ...(SEARCH_SYNONYMS[w] || [])]);
+}
+
 const STOP_WORDS = new Set([
   'the', 'is', 'are', 'a', 'an', 'of', 'for', 'to', 'do', 'you', 'have', 'has', 'i', 'want', 'need', 'please',
   'kya', 'hai', 'ka', 'ki', 'ke', 'mein', 'me', 'ap', 'kaun', 'kaunsa', 'available', 'price', 'rate', 'cost',
@@ -314,13 +333,14 @@ function matchProducts(list, keywords, priceCeiling) {
   // Exact-word match ko prathmikta: "aalu" (→"alu") par "Aluminium Foil"
   // sirf substring ki wajah se aa jata tha. Exact hits milen to wahi,
   // warna purana substring fallback (website search jaisa hi niyam).
+  const groups = expandSearchWords(keywords);
   const exact = priced.filter(p => {
     const hw = normalizeSearchText(`${p.name || ''} ${p.categories?.name || ''}`).split(' ');
-    return keywords.every(w => hw.includes(w));
+    return groups.every(g => g.some(w => hw.includes(w)));
   });
   return exact.length ? exact : priced.filter(p => {
     const hay = normalizeSearchText(`${p.name || ''} ${p.categories?.name || ''}`);
-    return keywords.every(w => hay.includes(w));
+    return groups.every(g => g.some(w => hay.includes(w)));
   });
 }
 
