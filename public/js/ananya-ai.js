@@ -1,7 +1,7 @@
 /*!
  * RK MART ASSISTANT - Smart Shopping Assistant
  * RK Grocery Mart
- * Version: 5.2 — Groq free-models AI + Supabase Product Search Backend
+ * Version: 5.3 — Groq free-models AI + Supabase Product Search Backend
  * UI untouched. Local intents stay instant; unmatched queries now route
  * through /api/chat (Groq free models, with Supabase product lookups first).
  * Coupons kabhi hardcode nahi hote — Admin jo coupon set karta hai, RK Mart Assistant
@@ -148,16 +148,21 @@
       },
       {
         keys: ['namaste','hello','hi','hey','helo','namaskar','good morning','good evening','salam'],
+        shortOnly: true, // lambi shopping list mein greeting nahi — backend ko jaane do
         reply: () =>
           `Namaste! 🙏😊\n\nMain RK Mart Assistant hoon — RK Grocery Mart ki smart assistant.\n\nMain in topics mein help kar sakti hoon:\n🚚 Delivery · 💳 Payment · ↩️ Returns\n🎁 Offers · 📞 Contact · 🛒 Orders\n\nKya poochna chahte hain? 😊`,
       },
       {
         keys: ['thanks','thank you','shukriya','dhanyawad','theek hai','ok','okay','achha'],
+        shortOnly: true,
         reply: () =>
           `Bahut bahut shukriya! 🙏😊\n\nKoi aur sawaal ho toh zaroor poochein.\n\nRK Grocery Mart mein aapka swagat hai! 🌸`,
       },
       {
-        keys: ['bye','goodbye','alvida','baad mein','later','tata'],
+        // 'tata' HATAYA: Tata Salt/Tata Tea jaise brand naam par goodbye
+        // chala jata tha ("tata salt chahiye" par "Alvida!" jawab aata tha).
+        keys: ['bye','goodbye','alvida','baad mein','later'],
+        shortOnly: true,
         reply: () =>
           `Alvida! 👋😊\n\nRK Grocery Mart par aate rahein.\n\nKoi zaroorat ho toh main hamesha yahaan hoon! 🌸`,
       },
@@ -588,10 +593,16 @@
 
   function getSmartReply(userMsg) {
     const msg = userMsg.toLowerCase().trim();
+    // Social intents (greeting/thanks/goodbye) sirf CHHOTE message par.
+    // Lambi shopping list ("i need fortune oil and tata salt 1 kg...")
+    // mein ye galti se chal jate the — aisi list backend (API) ko jaaye.
+    const wordCount = msg.split(/\s+/).filter(Boolean).length;
+    const shoppingSignal = /\d|\b(need|chahiye|kg|gram|litre|liter|packet|price|rate|bhej|dedo)\b/.test(msg);
     for (const intent of CONFIG.intents) {
       if (intent.keys.some(k => keyMatches(msg, k))) {
         if (intent.genericOnly && hasExtraWord(msg)) continue; // product-specific — backend ko jaane do
         if (intent.skipWhen && intent.skipWhen(msg)) continue; // e.g. order status — backend ko jaane do
+        if (intent.shortOnly && (wordCount > 6 || shoppingSignal)) continue; // shopping list — backend ko jaane do
         return intent.reply(CONFIG);
       }
     }

@@ -250,8 +250,18 @@ const STOP_WORDS = new Set([
   'kya', 'hai', 'ka', 'ki', 'ke', 'mein', 'me', 'ap', 'kaun', 'kaunsa', 'available', 'price', 'rate', 'cost',
   'best', 'under', 'please', 'mujhe', 'chahiye', 'batao', 'batain', 'bata', 'dijiye',
   'kitna', 'kitne', 'kahan', 'mera', 'meri', 'mere', 'kaise', 'kab', 'kis', 'kisko', 'kiska', 'kiske',
-  'konsa', 'konsi', 'wala', 'wali', 'wale', 'bhi', 'nahi', 'nahin', 'toh',
+  'konsa', 'konsi', 'wala', 'wali', 'wale', 'bhi', 'nahi', 'nahin', 'toh', 'and', 'aur',
 ].map(normalizeSearchText));
+
+// Quantity/unit wale shabd product naam mein nahi hote — keyword ban gaye
+// to match toot jata hai ("5kg potato" mein "5kg" kisi naam mein nahi hai).
+const UNIT_WORDS = new Set(
+  ['kg', 'gm', 'gram', 'ml', 'litre', 'liter', 'packet', 'pack', 'pcs', 'piece', 'dozen', 'bottle', 'box']
+    .map(normalizeSearchText)
+);
+function isQuantityToken(w) {
+  return /^\d+(kg|g|gm|gram|ml|l|litre|liter|pc|pcs|packet|pack)?$/.test(w) || UNIT_WORDS.has(w);
+}
 
 function extractKeywords(message) {
   // Pehle normalize karo (aalu→alu), phir 3+ akshar wale matlab ke shabd
@@ -259,7 +269,7 @@ function extractKeywords(message) {
   // sawaal galat products se match nahi karte (pehle "ho" → Chole/Chocolate).
   return normalizeSearchText(message)
     .split(/\s+/)
-    .filter(w => w.length >= 3 && !STOP_WORDS.has(w))
+    .filter(w => w.length >= 3 && !STOP_WORDS.has(w) && !isQuantityToken(w))
     .slice(0, 6);
 }
 
@@ -299,8 +309,31 @@ async function resolveUserIdFromToken(accessToken) {
   finally { clearTimeout(timer); }
 }
 
-async function searchProducts(keywords, priceCeiling) {
-  if (!keywords.length) return [];
+function matchProducts(list, keywords, priceCeiling) {
+  const priced = list.filter(p => priceCeiling == null || (p.selling_price != null && p.selling_price <= priceCeiling));
+  // Exact-word match ko prathmikta: "aalu" (→"alu") par "Aluminium Foil"
+  // sirf substring ki wajah se aa jata tha. Exact hits milen to wahi,
+  // warna purana substring fallback (website search jaisa hi niyam).
+  const exact = priced.filter(p => {
+    const hw = normalizeSearchText(`${p.name || ''} ${p.categories?.name || ''}`).split(' ');
+    return keywords.every(w => hw.includes(w));
+  });
+  return exact.length ? exact : priced.filter(p => {
+    const hay = normalizeSearchText(`${p.name || ''} ${p.categories?.name || ''}`);
+    return keywords.every(w => hay.includes(w));
+  });
+}
+
+async function searchProducts(message, priceCeiling) {
+  // Shopping list ko item-wise todo: "fortune oil and tata salt 1 kg,
+  // 5kg potato" — har item alag search ho, warna saare keywords ek hi
+  // product mein dhoondhne se kuch nahi milta tha.
+  const segments = String(message || '')
+    .split(/\s+(?:and|aur)\s+|[,+&]/i)
+    .map(s => extractKeywords(s))
+    .filter(k => k.length)
+    .slice(0, 6);
+  if (!segments.length) return [];
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), SUPABASE_TIMEOUT_MS);
   try {
@@ -312,19 +345,19 @@ async function searchProducts(keywords, priceCeiling) {
     const path = `products?select=name,selling_price,original_price,is_active,stock_quantity,unit_value,categories(name)&is_active=eq.true&order=created_at.desc&limit=500`;
     const data = await supabaseSelect(path, { signal: controller.signal });
     const list = Array.isArray(data) ? data : [];
-    const priced = list.filter(p => priceCeiling == null || (p.selling_price != null && p.selling_price <= priceCeiling));
-    // Exact-word match ko prathmikta: "aalu" (→"alu") par "Aluminium Foil"
-    // sirf substring ki wajah se aa jata tha. Exact hits milen to wahi,
-    // warna purana substring fallback (website search jaisa hi niyam).
-    const exact = priced.filter(p => {
-      const hw = normalizeSearchText(`${p.name || ''} ${p.categories?.name || ''}`).split(' ');
-      return keywords.every(w => hw.includes(w));
-    });
-    const hits = exact.length ? exact : priced.filter(p => {
-      const hay = normalizeSearchText(`${p.name || ''} ${p.categories?.name || ''}`);
-      return keywords.every(w => hay.includes(w));
-    });
-    return hits.slice(0, 8);
+    const perSegmentCap = segments.length > 1 ? 3 : 8;
+    const seen = new Set();
+    const hits = [];
+    for (const keywords of segments) {
+      for (const p of matchProducts(list, keywords, priceCeiling).slice(0, perSegmentCap)) {
+        const key = (p.name || '').toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        hits.push(p);
+        if (hits.length >= 10) return hits;
+      }
+    }
+    return hits;
   } catch (e) {
     console.warn(`[ananya] searchProducts FAILED: ${e?.message || e}`);
     return [];
@@ -398,7 +431,7 @@ function formatProductLine(p) {
 }
 
 function buildDbAnswer(products) {
-  const lines = products.slice(0, 6).map(formatProductLine).join('\n');
+  const lines = products.slice(0, 10).map(formatProductLine).join('\n');
   return `🛒 Yeh raha hamare store ka exact data:\n\n${lines}\n\nOrder karne ke liye website par product page par jaayein!`;
 }
 
@@ -522,7 +555,7 @@ module.exports = async (req, res) => {
     const priceCeiling = extractPriceCeiling(message);
 
     const [products, categories] = await withTimeout(
-      Promise.all([searchProducts(keywords, priceCeiling), searchCategories(keywords)]),
+      Promise.all([searchProducts(message, priceCeiling), searchCategories(keywords)]),
       SUPABASE_TIMEOUT_MS + 1000, 'Supabase lookup'
     ).catch(() => [[], []]);
 
