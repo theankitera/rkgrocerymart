@@ -330,10 +330,10 @@ async function searchProducts(message, priceCeiling) {
   // product mein dhoondhne se kuch nahi milta tha.
   const segments = String(message || '')
     .split(/\s+(?:and|aur)\s+|[,+&]/i)
-    .map(s => extractKeywords(s))
-    .filter(k => k.length)
+    .map(s => ({ raw: s.trim(), keywords: extractKeywords(s) }))
+    .filter(s => s.keywords.length)
     .slice(0, 6);
-  if (!segments.length) return [];
+  if (!segments.length) return { hits: [], fallbacks: [] };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), SUPABASE_TIMEOUT_MS);
   try {
@@ -348,19 +348,40 @@ async function searchProducts(message, priceCeiling) {
     const perSegmentCap = segments.length > 1 ? 3 : 8;
     const seen = new Set();
     const hits = [];
-    for (const keywords of segments) {
-      for (const p of matchProducts(list, keywords, priceCeiling).slice(0, perSegmentCap)) {
+    const fallbacks = [];
+    for (const seg of segments) {
+      let found = matchProducts(list, seg.keywords, priceCeiling).slice(0, perSegmentCap);
+      if (!found.length && seg.keywords.length >= 2) {
+        // Brand wala product na mile ("tata salt" catalogue mein nahi,
+        // sirf Aashirvaad Salt hai) to brand hata kar usi cheez ka dusra
+        // product dikhao — item chup-chaap list se gayab na ho.
+        const tries = [seg.keywords.slice(1), [seg.keywords[seg.keywords.length - 1]], [seg.keywords[0]]];
+        for (const t of tries) {
+          if (!t.length) continue;
+          const alt = matchProducts(list, t, priceCeiling);
+          if (alt.length) { found = alt.slice(0, 1); break; }
+        }
+        if (found.length) {
+          const asked = seg.raw
+            .replace(/^(i\s+(need|want)|mujhe|please)\s+/i, '')
+            .replace(/^\d+\s*(kg|g|gm|gram|ml|l|litre|liter|packet|pack)?\s+/i, '')
+            .replace(/\s*\d+\s*(kg|g|gm|gram|ml|l|litre|liter|packet|pack)?$/i, '')
+            .trim();
+          fallbacks.push({ asked, shown: found[0].name });
+        }
+      }
+      for (const p of found) {
         const key = (p.name || '').toLowerCase();
         if (seen.has(key)) continue;
         seen.add(key);
         hits.push(p);
-        if (hits.length >= 10) return hits;
+        if (hits.length >= 10) return { hits, fallbacks };
       }
     }
-    return hits;
+    return { hits, fallbacks };
   } catch (e) {
     console.warn(`[ananya] searchProducts FAILED: ${e?.message || e}`);
-    return [];
+    return { hits: [], fallbacks: [] };
   }
   finally { clearTimeout(timer); }
 }
@@ -430,9 +451,12 @@ function formatProductLine(p) {
   return `• ${p.name}${cat}: ${price}${unit}${original}${stock}`;
 }
 
-function buildDbAnswer(products) {
+function buildDbAnswer(products, fallbacks = []) {
   const lines = products.slice(0, 10).map(formatProductLine).join('\n');
-  return `🛒 Yeh raha hamare store ka exact data:\n\n${lines}\n\nOrder karne ke liye website par product page par jaayein!`;
+  const notes = fallbacks
+    .map(f => `ℹ️ "${f.asked}" exact nahi mila — uski jagah ${f.shown} dikhaya hai.`)
+    .join('\n');
+  return `🛒 Yeh raha hamare store ka exact data:\n\n${lines}${notes ? `\n\n${notes}` : ''}\n\nOrder karne ke liye website par product page par jaayein!`;
 }
 
 async function callGroq(model, apiKey, systemPrompt, historyContents, signal) {
@@ -554,13 +578,14 @@ module.exports = async (req, res) => {
     const keywords = extractKeywords(message);
     const priceCeiling = extractPriceCeiling(message);
 
-    const [products, categories] = await withTimeout(
+    const [searchResult, categories] = await withTimeout(
       Promise.all([searchProducts(message, priceCeiling), searchCategories(keywords)]),
       SUPABASE_TIMEOUT_MS + 1000, 'Supabase lookup'
-    ).catch(() => [[], []]);
+    ).catch(() => [{ hits: [], fallbacks: [] }, []]);
+    const products = searchResult.hits;
 
     if (products.length > 0) {
-      return res.status(200).json({ reply: buildDbAnswer(products), source: 'database' });
+      return res.status(200).json({ reply: buildDbAnswer(products, searchResult.fallbacks), source: 'database' });
     }
 
     const historyContents = rawHistory
