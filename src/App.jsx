@@ -445,8 +445,12 @@ function DesktopSidebar({allCats,activeCatId,catEmoji,onPick,counts}){
 // par hai kyunki Footer App ke bahar define hai — App ke andar hota to Footer
 // ko dikhta hi nahi (wahi blank-page bug tha).
 const fmtT=t=>{ if(!t) return ''; const m=String(t).match(/^(\d{1,2}):(\d{2})/); if(!m) return t; let h=+m[1]; const ap=h>=12?'PM':'AM'; h=h%12||12; return h+':'+m[2]+' '+ap; };
-// '08:00' -> 8, '21:00' -> 9 — Hindi 'subah 8 se raat 9' jaise text ke liye.
-const shortH=t=>{ const m=String(t||'').match(/^(\d{1,2})/); return m?+m[1]%12||12:null; };
+// '08:00' -> '8', '05:30' -> '5:30', '00:00' -> '12' — Hindi 'subah 5:30 se
+// raat 12' jaise text ke liye. Minutes girane se 5:30 wala time 'subah 5'
+// dikhta tha (galat). Settings na mile to koi hardcoded time nahi dikhana —
+// hoursRange null deta hai aur text bina time ke banta hai.
+const shortH=t=>{ const m=String(t||'').match(/^(\d{1,2}):(\d{2})/); if(!m) return null; const h=+m[1]%12||12; return m[2]==='00'?String(h):h+':'+m[2]; };
+const hoursRange=s=>(s?.open_time&&s?.close_time)?`subah ${shortH(s.open_time)} se raat ${shortH(s.close_time)}`:null;
 function Footer({shopSettings,onNav}){
   const s=shopSettings;
   const socials=[
@@ -724,7 +728,7 @@ function WhyChooseUs({productCount=0,catCount=0,s}){
     {icon:BadgePercent,title:'Best Prices',desc:'Market se saste — daily deals & coupons'},
     {icon:ShieldCheck,title:'100% Safe Payments',desc:'Online payment (Razorpay) + COD — secure checkout'},
     {icon:Package,title:'Wide Selection',desc:productCount>0?`${productCount}+ products, ${catCount>0?catCount+' categories':''} — sab kuch ek jagah`:'Sab kuch ek jagah — grocery, dairy, snacks'},
-    {icon:Headphones,title:'Help & Support',desc:`Subah ${shortH(s?.open_time)||8} se raat ${shortH(s?.close_time)||9} — call, WhatsApp ya RK Mart Assistant chat`},
+    {icon:Headphones,title:'Help & Support',desc:hoursRange(s)?`${hoursRange(s).replace(/^s/,'S')} — call, WhatsApp ya RK Mart Assistant chat`:'Call, WhatsApp ya RK Mart Assistant chat se madad milegi'},
   ];
   return(
     <div>
@@ -955,7 +959,7 @@ function AboutBody({s,pc}){
         '<strong style="color:var(--dark)">Quality check on every order</strong> — before picking, our team verifies expiry dates, packaging and freshness of each item.',
         '<strong style="color:var(--dark)">Supporting local vendors</strong> — we source from local farmers and distributors whenever possible, so you get fresher produce and they get a fair price.',
         '<strong style="color:var(--dark)">Easy payments</strong> — Online payment via Razorpay (UPI, cards, net banking) or Cash on Delivery — whatever is convenient for you.',
-        `<strong style="color:var(--dark)">RK Mart Assistant support</strong> — a chat assistant (subah ${shortH(s?.open_time)||8} se raat ${shortH(s?.close_time)||9}) that instantly answers order status, product and offer questions.`,
+        `<strong style="color:var(--dark)">RK Mart Assistant support</strong> — a chat assistant${hoursRange(s)?' ('+hoursRange(s)+')':''} that instantly answers order status, product and offer questions.`, 
       ]}/>
 
       <IHead icon={Zap}>By The Numbers</IHead>
@@ -963,7 +967,7 @@ function AboutBody({s,pc}){
         {v:(pc>0?pc+'+':'150+'),l:'Products'},
         {v:'16',l:'Categories'},
         {v:'20-55 min',l:'Avg. Delivery'},
-        {v:`${fmtT(s?.open_time)||'8:00 AM'}–${fmtT(s?.close_time)||'9:00 PM'}`,l:'Daily Open'},
+        {v:(s?.open_time&&s?.close_time)?`${fmtT(s.open_time)}–${fmtT(s.close_time)}`:'Roz',l:'Daily Open'},
       ]}/>
 
       <IHead icon={ShieldCheck}>Our Promise</IHead>
@@ -971,7 +975,7 @@ function AboutBody({s,pc}){
         'A freshness guarantee on every order — not satisfied? Replacement or full refund within 24 hours.',
         'Never a surprise delivery charge — all charges are shown clearly before the order is confirmed.',
         'Your data is used only to process your orders — it is never sold (details: Privacy Policy).',
-        `Whatever the issue, we are available subah ${shortH(s?.open_time)||8} se raat ${shortH(s?.close_time)||9} — WhatsApp, call or email, whatever is convenient for you.`,
+        `Whatever the issue, we are available${hoursRange(s)?' '+hoursRange(s):''} — WhatsApp, call or email, whatever is convenient for you.`, 
       ]}/>
 
       <ICall title="Talk To Us" icon={MessageCircle}>
@@ -1210,7 +1214,7 @@ function ShippingBody({s}){
       ]}/>
 
       <ICall title="Need Help With A Delivery?" icon={Truck}>
-        Order status, address change — anything. {s?.contact?<>📞 <strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong> · </>:null}📧 <strong>support@rkgrocerymart.com</strong> · or ask anything (subah ${shortH(s?.open_time)||8} se raat ${shortH(s?.close_time)||9}) on the <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>RK Mart Assistant chat</a>.
+        Order status, address change — anything. {s?.contact?<>📞 <strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong> · </>:null}📧 <strong>support@rkgrocerymart.com</strong> · or ask anything{hoursRange(s)?' ('+hoursRange(s)+')':''} on the <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>RK Mart Assistant chat</a>.
       </ICall>
     </div>
   );
