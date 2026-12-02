@@ -1856,6 +1856,10 @@ export default function App(){
 
   return(
     <div style={{background:'var(--page-bg)',minHeight:'100vh'}}>
+      {/* A11y skip link: keyboard/screen-reader user Tab dabate hi header
+          paar karke seedha main content par ja sake (sirf focus par dikhta
+          hai, .rk-skip-link CSS tailwind.css mein hai). */}
+      <a href="#main-content" className="rk-skip-link">Seedha main content par jayein</a>
       {/* ── HEADER (Module 2: unified Tailwind header, same look on mobile+desktop
            as the new design — replaces the old separate desktop-header/.header
            blocks). All state/handlers below are UNCHANGED from before: setPage,
@@ -1961,7 +1965,7 @@ export default function App(){
         </div>
       </div>
 
-      <div className="page-pad">
+      <main className="page-pad" id="main-content" tabIndex={-1}>
         {/* A11y: single document h1 — screen readers ke liye page ka main heading
              (logo button visual heading hai; h1 visually hidden rahta hai) */}
         <h1 className="sr-only">{shopSettings.shop_name||'RK Grocery Mart'} — online grocery store</h1>
@@ -2136,7 +2140,7 @@ export default function App(){
             </div>
           </div>
         )}
-      </div>
+      </main>
 
       {/* ── CART DRAWER (Module 6: Tailwind restyle) ──
            NOTE: ".drawer-bg" and ".cart-drawer" class names are KEPT — their

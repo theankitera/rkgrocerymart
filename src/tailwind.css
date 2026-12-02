@@ -77,3 +77,34 @@
     font-size:16px !important;
   }
 }
+
+/* A11y skip link (App.jsx): aam taur par chhupa, keyboard focus aate hi
+   upar-left mein dikhta hai taaki Tab user header paar kar sake. */
+.rk-skip-link{
+  position:absolute;
+  left:-9999px;
+  top:auto;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+}
+.rk-skip-link:focus{
+  position:fixed;
+  left:12px;
+  top:12px;
+  width:auto;
+  height:auto;
+  z-index:2000;
+  padding:10px 16px;
+  border-radius:12px;
+  background:var(--primary-dark,#B71C1C);
+  color:#fff;
+  font-weight:700;
+  text-decoration:none;
+  box-shadow:0 6px 20px rgba(0,0,0,0.25);
+}
+/* Skip link / anchor jump par sticky header main content ko na dhaanke. */
+#main-content{
+  scroll-margin-top:calc(var(--header-h,96px) + 8px);
+  outline:none;
+}
