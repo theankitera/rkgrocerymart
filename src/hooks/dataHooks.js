@@ -378,19 +378,42 @@ function enrichSearchProduct(p){
   };
 }
 
-// Poori active catalogue ek baar fetch karke cache karo (page-load tak).
+// Poori active catalogue ek baar fetch karke cache karo.
 // ~153 products — ek query, har keystroke par server call nahi. Admin se
-// naya product aane par page reload ke baad search mein dikhega.
+// product/category/image badle to realtime event cache invalidate kar deta
+// hai, taaki bina page reload ke search mein naya naam/price/stock dikhe.
 let searchIndexCache=null;
 let searchIndexPromise=null;
+let searchIndexGeneration=0;
+function invalidateSearchIndex(){
+  searchIndexCache=null;
+  searchIndexPromise=null;
+  searchIndexGeneration++;
+}
 function getSearchIndex(){
   if(searchIndexCache) return Promise.resolve(searchIndexCache);
   if(!searchIndexPromise){
+    const generation=searchIndexGeneration;
     searchIndexPromise=supabase.from('products')
       .select('*,categories(name),product_images(id,image_url,is_default,sort_order)')
       .eq('is_active',true).order('created_at',{ascending:false}).limit(500)
-      .then(({data})=>{searchIndexCache=(data||[]).map(p=>({...enrichSearchProduct(p),_hay:normalizeSearchText(`${p.name||''} ${p.description||''} ${p.categories?.name||''}`)}));return searchIndexCache;})
-      .catch(()=>{searchIndexPromise=null;return[];});
+      .then(({data,error})=>{
+        if(error) throw error;
+        const index=(data||[]).map(p=>({...enrichSearchProduct(p),_hay:normalizeSearchText(`${p.name||''} ${p.description||''} ${p.categories?.name||''}`)}));
+        // Fetch chalte waqt realtime change aaya ho to purana response cache
+        // mat karo; refresh wala naya search fresh index layega.
+        if(generation===searchIndexGeneration){
+          searchIndexCache=index;
+          searchIndexPromise=null;
+        }
+        return index;
+      })
+      .catch(()=>{
+        // Transient Supabase/network error ko empty catalogue ki tarah cache
+        // mat karo — agla keystroke dobara try kar sakega.
+        if(generation===searchIndexGeneration) searchIndexPromise=null;
+        return[];
+      });
   }
   return searchIndexPromise;
 }
@@ -398,16 +421,36 @@ function getSearchIndex(){
 export function useSearch(query,active){
   const [results,setResults]=useState([]);
   const [loading,setLoading]=useState(false);
+  const [refreshTick,setRefreshTick]=useState(0);
   const timer=useRef(null);
+  const loadId=useRef(0);
+  const instanceId=useRef(Math.random().toString(36).slice(2)).current;
+
   useEffect(()=>{
+    const refresh=()=>{
+      invalidateSearchIndex();
+      setRefreshTick(t=>t+1);
+    };
+    const ch=supabase.channel(`search-index-rt-${instanceId}`)
+      .on('postgres_changes',{event:'*',schema:'public',table:'products'},refresh)
+      .on('postgres_changes',{event:'*',schema:'public',table:'product_images'},refresh)
+      .on('postgres_changes',{event:'*',schema:'public',table:'categories'},refresh)
+      .subscribe();
+    return()=>supabase.removeChannel(ch);
+  },[instanceId]);
+
+  useEffect(()=>{
+    const fid=++loadId.current;
     // Bug fix #4: don't run search queries at all when the search UI isn't active
     // (e.g. checkout/detail/success pages) — avoids needless background Supabase calls.
-    if(!active||!query||query.trim().length<2){setResults([]);return;}
+    if(!active||!query||query.trim().length<2){setResults([]);setLoading(false);return;}
     clearTimeout(timer.current);
     timer.current=setTimeout(async()=>{
+      if(fid!==loadId.current) return;
       setLoading(true);
       const words=normalizeSearchText(query).split(' ').filter(Boolean);
       const index=await getSearchIndex();
+      if(fid!==loadId.current) return;
       // Har query-word haystack mein substring hona chahiye ("lal aloo" →
       // "Lal Aloo" milega, "Haldiram Aloo Bhujia" bhi; "aalu" → "Aloo" milega).
       // Lekin pehle exact-word match ko prathmikta do: "aalu" (→"alu") par
@@ -420,6 +463,6 @@ export function useSearch(query,active){
       setLoading(false);
     },350);
     return()=>clearTimeout(timer.current);
-  },[query,active]);
+  },[query,active,refreshTick]);
   return{results,loading};
 }
