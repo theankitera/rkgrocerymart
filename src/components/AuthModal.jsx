@@ -171,6 +171,9 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
   // andar hi ghume (focus trap) — keyboard users ke liye.
   useEffect(() => {
     const el = scrollRef.current;
+    // Modal khula ho to peeche ki page scroll na ho.
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     el?.querySelector('input,button')?.focus();
     const h = e => {
       if (e.key === 'Escape') { onClose(); return; }
@@ -181,7 +184,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
       else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
     };
     window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
+    return () => { window.removeEventListener('keydown', h); document.body.style.overflow = prevOverflow; };
   }, [mode]);
 
   return (

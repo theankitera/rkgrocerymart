@@ -1369,6 +1369,15 @@ export default function App(){
     return()=>window.removeEventListener('keydown',h);
   },[cartOpen,filterDrawerOpen]);
 
+  // Drawer/sheet khula ho to peeche ki page scroll na ho (mobile par
+  // drawer scroll karte-karte background page bhi hil jaati thi).
+  useEffect(()=>{
+    if(!cartOpen&&!filterDrawerOpen)return;
+    const prev=document.body.style.overflow;
+    document.body.style.overflow='hidden';
+    return()=>{document.body.style.overflow=prev;};
+  },[cartOpen,filterDrawerOpen]);
+
   // Shop products (filtered)
   const shopOpts={
     categoryId:activeCatId==='all'?null:activeCatId,
@@ -2064,7 +2073,7 @@ export default function App(){
             {filterDrawerOpen&&(
               <div className="fixed inset-0 z-[1010] flex items-end md:hidden" role="dialog" aria-modal="true" aria-label="Filters aur sort" onClick={()=>setFilterDrawerOpen(false)}>
                 <div className="absolute inset-0" style={{background:'rgba(0,0,0,0.4)'}}/>
-                <div className="relative w-full rounded-t-2xl p-4" style={{background:'var(--card-bg)',maxHeight:'80vh',overflowY:'auto'}} onClick={e=>e.stopPropagation()}>
+                <div className="relative w-full rounded-t-2xl p-4 overscroll-contain" style={{background:'var(--card-bg)',maxHeight:'80vh',overflowY:'auto'}} onClick={e=>e.stopPropagation()}>
                   <div className="flex items-center justify-between mb-4">
                     <div className="text-sm font-bold font-poppins" style={{color:'var(--dark)'}}>Filters &amp; Sort</div>
                     <button onClick={()=>setFilterDrawerOpen(false)} aria-label="Band karein" className="w-9 h-9 rounded-full flex items-center justify-center"><X size={20} style={{color:'var(--gray)'}}/></button>
@@ -2148,7 +2157,7 @@ export default function App(){
               <button aria-label="Cart band karein" onClick={()=>setCartOpen(false)}
                 className="w-9 h-9 rounded-full flex items-center justify-center text-lg" style={{color:'var(--gray)'}}>✕</button>
             </div>
-            <div className="flex-1 overflow-y-auto px-5 py-3">
+            <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-3">
               {cart.length===0
                 ?<div className="text-center py-10">
                   <div className="text-5xl animate-bounce">🛒</div>
