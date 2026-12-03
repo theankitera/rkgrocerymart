@@ -139,13 +139,13 @@ function HeroBanner({banners,bannersLoading,bannerIdx,setBannerIdx,wrapRef,handl
       <div ref={wrapRef} className="flex h-full overflow-x-auto snap-x snap-mandatory scrollbar-hide">
         {bannersLoading
           ?<SkelBanner/>
-          :banners.map(b=>(
+          :banners.map((b,bi)=>(
             <div key={b.id} role="button" tabIndex={0} aria-label={b.title||'Banner'}
               className="relative w-full h-full flex-shrink-0 snap-start snap-always cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               style={{background:b.bg_gradient||'linear-gradient(135deg,#7F1D1D,#B91C1C)'}}
               onClick={()=>handleBannerClick(b)}
               onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();handleBannerClick(b);}}}>
-              {b.image_url&&<img src={b.image_url} alt={b.title} width={1200} height={360} className="absolute inset-0 w-full h-full object-cover opacity-70"/>}
+              {b.image_url&&<img src={b.image_url} alt={b.title} width={1200} height={360} loading={bi===0?'eager':'lazy'} decoding="async" className="absolute inset-0 w-full h-full object-cover opacity-70"/>}
               {/* Fix #5 (preserved): decorative emoji only when there's no real banner image */}
               {!b.image_url&&<div className="absolute right-2 bottom-2 text-6xl opacity-20">🛒</div>}
               {/* NOTE: gradient overlay div par max-w-md NAHI lagana — woh inset-0 ke
@@ -427,7 +427,7 @@ function DesktopSidebar({allCats,activeCatId,catEmoji,onPick,counts}){
             className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl cursor-pointer text-[13px] font-semibold font-poppins active:scale-[0.97] hover:bg-black/[0.03] transition-colors"
             style={{color:active?'var(--primary)':'var(--dark)',background:active?'var(--primary-light)':'transparent'}}>
             {(c.display_image||c.image_url)
-              ?<img src={c.display_image||c.image_url} alt={c.name} width={28} height={28} className="w-7 h-7 rounded-lg object-cover flex-shrink-0"/>
+              ?<img src={c.display_image||c.image_url} alt={c.name} width={28} height={28} loading="lazy" decoding="async" className="w-7 h-7 rounded-lg object-cover flex-shrink-0"/>
               :<div className="w-7 h-7 rounded-lg flex items-center justify-center text-base flex-shrink-0" style={{background:'var(--primary-light)'}}>{catEmoji(c)}</div>
             }
             <span className="truncate flex-1">{c.name}</span>

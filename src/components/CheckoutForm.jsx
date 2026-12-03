@@ -368,7 +368,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
           <div key={i.id} className="osi flex justify-between items-center gap-2 text-xs font-poppins py-1" style={{color:'var(--dark)'}}>
             <span className="flex items-center gap-2 min-w-0">
               {i.image
-                ?<img src={i.image} alt={i.name} className="w-8 h-8 rounded-lg object-cover flex-shrink-0" style={{background:'var(--light)'}}/>
+                ?<img src={i.image} alt={i.name} width={32} height={32} loading="lazy" decoding="async" className="w-8 h-8 rounded-lg object-cover flex-shrink-0" style={{background:'var(--light)'}}/>
                 :<div className="w-8 h-8 rounded-lg flex items-center justify-center text-base flex-shrink-0" style={{background:'var(--light)'}}>🛒</div>}
               <span className="truncate">{i.name} ×{i.qty}</span>
             </span>
