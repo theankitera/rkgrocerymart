@@ -144,7 +144,7 @@ function HeroBanner({banners,bannersLoading,bannerIdx,setBannerIdx,wrapRef,handl
               className="relative w-full h-full flex-shrink-0 snap-start snap-always cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               style={{background:b.bg_gradient||'linear-gradient(135deg,#7F1D1D,#B91C1C)'}}
               onClick={()=>handleBannerClick(b)}
-              onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();handleBannerClick(b);}}}>
+              onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();handleBannerClick(b);}}}>
               {b.image_url&&<img src={b.image_url} alt={b.title} width={1200} height={360} className="absolute inset-0 w-full h-full object-cover opacity-70"/>}
               {/* Fix #5 (preserved): decorative emoji only when there's no real banner image */}
               {!b.image_url&&<div className="absolute right-2 bottom-2 text-6xl opacity-20">🛒</div>}
