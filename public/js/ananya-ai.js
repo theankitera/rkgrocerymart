@@ -346,7 +346,7 @@
     try {
       if (!state.supabase) return;
       const { data } = await state.supabase.from('shop_settings')
-        .select('contact,whatsapp,open_time,close_time,delivery_radius,delivery_charge')
+        .select('contact,whatsapp,open_time,close_time,delivery_radius,delivery_charge,min_order')
         .eq('id', 1).maybeSingle();
       if (!data) return;
       const s = CONFIG.storeInfo;
@@ -386,6 +386,30 @@
         if (fq) fq.a = '🚚 Hum ' + data.delivery_radius + ' km ke andar same-day delivery karte hain.\n\n✅ ' + s.freeDeliv + '\n⏱️ Delivery time: 20–55 minute\n📦 Order track kar sakte hain account mein.';
         const dc = CONFIG.infoCards.find((c) => c.title === 'Delivery');
         if (dc) dc.body = 'Same-day within ' + data.delivery_radius + ' km\n' + s.freeDeliv;
+      }
+      // Minimum order + delivery charge Admin settings se — support page FAQ
+      // aur assistant ka jawab dono live values dikhayein (static ₹499/₹30
+      // sirf settings load na hone par rehta hai, jaisa hours ke saath hai).
+      const minOrder = Number(data.min_order);
+      if (minOrder > 0) {
+        s.minOrder = '₹' + minOrder + ' minimum order delivery ke liye';
+        const mf = CONFIG.faqs.find((f) => /minimum order/i.test(f.q));
+        if (mf) mf.a = '📦 Delivery ke liye minimum order ₹' + minOrder + ' hai.\n\nIn-store shopping ke liye koi minimum nahi.\n\n💡 Tip: 0–5 km ke andar delivery FREE hai!';
+      }
+      const spFaq = document.getElementById('sp-delivery-faq');
+      if (spFaq && (minOrder > 0 || data.delivery_charge != null)) {
+        const radius = Number(data.delivery_radius);
+        const charge = Number(data.delivery_charge);
+        let chargeText = '';
+        if (data.delivery_charge != null && !Number.isNaN(charge)) {
+          if (radius > 5) chargeText = 'Delivery charge doori par hai — dukaan se 0–5 km tak bilkul FREE, 5–' + radius + ' km par ' + (charge > 0 ? '₹' + charge : 'bilkul FREE') + '. ';
+          else if (radius > 0) chargeText = 'Delivery charge doori par hai — dukaan se 0–' + radius + ' km tak bilkul FREE. ';
+          else chargeText = 'Delivery charge ' + (charge > 0 ? '₹' + charge : 'bilkul FREE') + ' hai. ';
+        }
+        const minText = minOrder > 0 ? 'Minimum order ₹' + minOrder + ' hai, usse kam ka order nahi hota, aur koi handling fee nahi hai. ' : '';
+        if (chargeText || minText) {
+          spFaq.textContent = chargeText + minText + 'Payment se pehle final amount hamesha dikh jaata hai — koi chhupa charge kabhi nahi hota.';
+        }
       }
     } catch (e) { /* settings optional — static values rehte hain */ }
   }
