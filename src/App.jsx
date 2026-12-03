@@ -1143,78 +1143,78 @@ function TermsBody({s}){
 function ShippingBody({s}){
   return(
     <div>
-      <IP>At RK Grocery Mart we want your groceries to arrive <strong style={{color:'var(--dark)'}}>on time, safely and perfectly fresh</strong>. This page explains our complete delivery policy clearly — from charges to tracking, everything.</IP>
+      <IP>RK Grocery Mart par hum chahte hain ki aapka saaman <strong style={{color:'var(--dark)'}}>samay par, surakshit aur bilkul fresh</strong> pahunche. Is page par hamari poori delivery policy saaf-saaf samjhai gayi hai — charges se lekar tracking tak, sab kuch.</IP>
 
-      <IHead icon={Truck}>Delivery At A Glance</IHead>
+      <IHead icon={Truck}>Ek Nazar Mein Delivery</IHead>
       <ITable
         head={['Service','Details','Charges']}
         rows={[
           ['⏱️ Standard Delivery',(s?.open_time&&s?.close_time)?`20–55 minute (avg.), ${fmtT(s.open_time)} – ${fmtT(s.close_time)}`:'20–55 minute (avg.)','0–5 km FREE, 5–8 km ₹30'],
           ['🛒 Minimum order','₹499 se kam ka order nahi liya jaata','₹499'],
           ['📍 Delivery area','Dukaan se 8 km ke andar (shop settings se)','Distance ke hisaab se'],
-          ['⏰ Delivery time','Usually 20–55 minutes after placing the order','Same-day delivery'],
+          ['⏰ Delivery time','Order karne ke baad aam taur par 20–55 minute','Same-day delivery'],
         ]}
       />
-      <p className="text-[11px] font-poppins" style={{color:'var(--gray)'}}>Note: Charges may depend on your area, order value and ongoing offers. The final amount is shown clearly at checkout — no hidden charges.</p>
+      <p className="text-[11px] font-poppins" style={{color:'var(--gray)'}}>Note: Charges aapke area, order value aur chal rahe offers par nirbhar kar sakte hain. Final amount checkout par saaf dikh jaata hai — koi chhupa charge nahi.</p>
 
-      <IHead icon={Clock}>How Orders Are Processed</IHead>
+      <IHead icon={Clock}>Order Kaise Taiyaar Hota Hai</IHead>
       <IBullets items={[
-        '<strong style="color:var(--dark)">Step 1 — Place order:</strong> you confirm the order from your cart and choose payment or COD.',
-        '<strong style="color:var(--dark)">Step 2 — Smart picking:</strong> our trained team picks every item after checking its expiry date, batch and freshness.',
-        '<strong style="color:var(--dark)">Step 3 — Quality check &amp; packing:</strong> the order is double-checked and packed in safe/insulated packaging (dairy and frozen items get separate handling).',
-        '<strong style="color:var(--dark)">Step 4 — On the way:</strong> a delivery partner is assigned — you keep receiving live status and rider details.',
-        '<strong style="color:var(--dark)">Step 5 — Delivered:</strong> the order reaches your door with OTP or hand-to-hand delivery. The invoice is sent by SMS/email.',
+        '<strong style="color:var(--dark)">Step 1 — Order karein:</strong> aap cart se order confirm karte hain aur payment ya COD chunte hain.',
+        '<strong style="color:var(--dark)">Step 2 — Smart picking:</strong> hamari trained team har item ki expiry date, batch aur freshness check karke chunti hai.',
+        '<strong style="color:var(--dark)">Step 3 — Quality check &amp; packing:</strong> order dobara check hota hai aur surakshit/insulated packing mein band hota hai (dairy aur frozen items alag se sambhale jaate hain).',
+        '<strong style="color:var(--dark)">Step 4 — Raaste mein:</strong> delivery partner tay hota hai — aapko live status aur rider ki jaankari milti rehti hai.',
+        '<strong style="color:var(--dark)">Step 5 — Delivered:</strong> order OTP ya haatho-haath delivery ke saath aapke darwaze par pahunchta hai. Invoice SMS/email se bheja jaata hai.',
       ]}/>
 
       <IHead icon={MapPin}>Delivery Areas &amp; Slots</IHead>
       <IBullets items={[
-        'We deliver across our entire service area — just enter your PIN code/area at checkout to check.',
-        'Delivery is usually within 20–55 minutes of placing the order.',
-        'During rush hours (6-9 PM evenings and weekends) a slight delay is possible — we inform you in advance.',
-        'Moving to a new area? Message us on WhatsApp — if your area is not on the list yet, we will try to add it soon.',
+        'Hum apne poore service area mein delivery karte hain — check karne ke liye checkout par apna PIN code/area daalein.',
+        'Delivery aam taur par order karne ke 20–55 minute ke andar ho jaati hai.',
+        'Bheed wale samay (shaam 6-9 baje aur weekends) mein thodi der ho sakti hai — hum pehle se bata dete hain.',
+        'Naye area mein shift ho rahe hain? WhatsApp par message karein — agar aapka area abhi list mein nahi hai to hum use jald jodne ki koshish karenge.',
       ]}/>
 
       <IHead icon={Star}>Order Tracking</IHead>
       <IBullets items={[
-        'A confirmation SMS/WhatsApp arrives as soon as your order is confirmed.',
-        'Picking → packed → out for delivery → delivered — a notification at every step.',
-        'Seeing a delay? Go straight to <a href="support.html" style="color:var(--primary);font-weight:700;text-decoration:underline">Help &amp; Support</a> and ask RK Mart Assistant for the live status, or give us a call.',
+        'Order confirm hote hi confirmation SMS/WhatsApp aa jaata hai.',
+        'Picking → packed → out for delivery → delivered — har step par notification milta hai.',
+        'Der ho rahi hai? Seedha <a href="support.html" style="color:var(--primary);font-weight:700;text-decoration:underline">Help &amp; Support</a> par jaakar RK Mart Assistant se live status poochhein, ya humein call kar lein.',
       ]}/>
 
-      <IHead icon={ShieldCheck}>If Delivery Fails</IHead>
+      <IHead icon={ShieldCheck}>Agar Delivery Na Ho Paaye</IHead>
       <IBullets items={[
-        'The delivery partner will call you first — please stay reachable during your assigned slot.',
-        'If nobody is home, the partner will try again (in the same slot or the next one).',
-        'If delivery still fails after 2 attempts, the order is cancelled and a <strong style="color:var(--dark)">full refund is processed within 3-5 working days</strong>.',
-        'You can cancel the order yourself before delivery at absolutely no charge.',
+        'Delivery partner pehle aapko call karega — apne slot ke samay phone par uplabdh rahein.',
+        'Agar ghar par koi na ho to partner dobara koshish karega (usi slot mein ya agle slot mein).',
+        'Agar 2 koshishon ke baad bhi delivery na ho to order cancel ho jaata hai aur <strong style="color:var(--dark)">poora refund 3-5 working days mein</strong> mil jaata hai.',
+        'Aap delivery se pehle khud bhi bina kisi charge ke order cancel kar sakte hain.',
       ]}/>
 
-      <IHead icon={Leaf}>Freshness &amp; Substitutions</IHead>
+      <IHead icon={Leaf}>Freshness &amp; Badlaav</IHead>
       <IBullets items={[
-        'Fresh items (vegetables, fruits, dairy) are selected at the time of your order or earlier — the cold chain is maintained throughout.',
-        'If an item is out of stock we <strong style="color:var(--dark)">inform you first</strong> — you can accept a substitute, skip it or take a refund.',
-        'If you do not like an item (quality, packaging, expiry), tell us within <strong style="color:var(--dark)">24 hours</strong> of delivery — instant replacement or full refund.',
+        'Fresh items (sabzi, phal, dairy) aapke order ke samay ya usse pehle chune jaate hain — cold chain poori tarah bana rehta hai.',
+        'Agar koi item stock mein na ho to hum <strong style="color:var(--dark)">pehle aapko batate hain</strong> — aap badle mein dusra item le sakte hain, item chhod sakte hain ya refund le sakte hain.',
+        'Agar koi item pasand na aaye (quality, packaging, expiry), delivery ke <strong style="color:var(--dark)">24 ghante</strong> ke andar bata dein — turant replacement ya poora refund.',
       ]}/>
 
-      <IHead icon={Clock}>When Delays Can Happen</IHead>
+      <IHead icon={Clock}>Der Kab Ho Sakti Hai</IHead>
       <IBullets items={[
-        'Monsoon, heavy rain, traffic jams or road blocks.',
-        'Festive season or weekend rush (extra orders).',
-        'Extreme weather or a local strike/bandh.',
-        'Incorrect address or an unreachable phone number.',
+        'Barsaat, tez baarish, traffic jam ya raasta band hona.',
+        'Tyoharon ka season ya weekend ki bheed (zyada orders).',
+        'Kharab mausam ya sthaniya hadtaal/bandh.',
+        'Galat address ya phone number par sampark na hona.',
       ]}/>
-      <IP>In such situations we update you by SMS/WhatsApp and, as soon as things are normal, your order is delivered on priority. For a major delay you can also take a refund — no questions asked.</IP>
+      <IP>Aisi sthiti mein hum SMS/WhatsApp se update dete hain aur haalaat theek hote hi aapka order priority par deliver hota hai. Zyada der ho to aap refund bhi le sakte hain — koi sawaal nahi poochha jaayega.</IP>
 
       <IHead icon={Wallet}>Cancellation &amp; Refund Policy</IHead>
       <IBullets items={[
-        'Cancel before delivery: <strong style="color:var(--dark)">full refund</strong>, zero charges.',
-        'Partial delivery: you pay only for delivered items, the rest is refunded immediately.',
-        'Refund mode: original payment method (Razorpay for online orders) — for COD orders, bank transfer.',
-        'Refund timeline: <strong style="color:var(--dark)">3-5 working days</strong>.',
+        'Delivery se pehle cancel: <strong style="color:var(--dark)">poora refund</strong>, koi charge nahi.',
+        'Aadhi delivery: aap sirf mile hue items ke paise dete hain, baaki turant refund ho jaata hai.',
+        'Refund ka tareeka: wahi payment method (online orders ke liye Razorpay) — COD orders ke liye bank transfer.',
+        'Refund ka samay: <strong style="color:var(--dark)">3-5 working days</strong>.',
       ]}/>
 
-      <ICall title="Need Help With A Delivery?" icon={Truck}>
-        Order status, address change — anything. {s?.contact?<>📞 <strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong> · </>:null}📧 <strong>support@rkgrocerymart.com</strong> · or ask anything{hoursRange(s)?' ('+hoursRange(s)+')':''} on the <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>RK Mart Assistant chat</a>.
+      <ICall title="Delivery Mein Madad Chahiye?" icon={Truck}>
+        Order status, address badlaav — kuch bhi. {s?.contact?<>📞 <strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong> · </>:null}📧 <strong>support@rkgrocerymart.com</strong> · ya kuch bhi poochhein{hoursRange(s)?' ('+hoursRange(s)+')':''} <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>RK Mart Assistant chat</a> par.
       </ICall>
     </div>
   );
@@ -2003,7 +2003,7 @@ export default function App(){
           <div className="mt-6 md:mt-8"><Footer shopSettings={shopSettings} onNav={setPage}/></div>
         </InfoPage>}
         {page==='shipping'&&<InfoPage title="Delivery & Shipping" activeKey="shipping" onNav={setPage}
-          subtitle="Delivery times, charges, tracking and refunds — everything explained clearly."
+          subtitle="Delivery ka samay, charges, tracking aur refund — sab kuch saaf-saaf samjhaya gaya hai."
           body={shopSettings.shipping_rules} fallback={<ShippingBody s={shopSettings}/>}>
           <div className="mt-6 md:mt-8"><Footer shopSettings={shopSettings} onNav={setPage}/></div>
         </InfoPage>}
