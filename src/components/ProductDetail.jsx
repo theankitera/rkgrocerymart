@@ -207,7 +207,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
           {images.length>1&&(
             <div className="flex gap-2 mt-3 overflow-x-auto scrollbar-hide">
               {images.map((img,i)=>(
-                <button key={img.id||i} onClick={()=>setSelImg(i)}
+                <button key={img.id||i} onClick={()=>setSelImg(i)} aria-label={`${product.name} image ${i+1}`} aria-current={selImg===i?'true':undefined}
                   className="w-14 h-14 rounded-xl overflow-hidden flex-shrink-0"
                   style={{border:`2px solid ${selImg===i?'var(--primary)':'var(--border)'}`}}>
                   {/* thumbnails: fixed h-14 + overflow-hidden — portrait images yahan bhi
@@ -245,7 +245,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                   const active=i===selUnit;
                   const uOos=uStock<=0;
                   return(
-                    <button key={i} disabled={uOos} onClick={()=>{setSelUnit(i);}}
+                    <button key={i} disabled={uOos} onClick={()=>{setSelUnit(i);}} aria-pressed={active}
                       className="rounded-xl px-3.5 py-2 text-left transition-all disabled:opacity-45"
                       style={active
                         ?{background:'var(--primary-dark)',color:'#fff',boxShadow:'0 4px 12px rgba(211,47,47,0.3)'}

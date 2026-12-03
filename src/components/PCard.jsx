@@ -50,7 +50,7 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
             card ka detail-open click na chale. */}
         {onWishlist&&(
           <button
-            aria-label={wished?'Wishlist se hatao':'Wishlist mein jodo'}
+            aria-label={wished?'Wishlist se hatao':'Wishlist mein jodo'} aria-pressed={!!wished}
             onClick={e=>{e.stopPropagation();onWishlist(p);}}
             className="absolute top-2 right-2 z-10 w-8 h-8 rounded-full flex items-center justify-center transition-transform active:scale-90 hover:scale-110"
             style={{

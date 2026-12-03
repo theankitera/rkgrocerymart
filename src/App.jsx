@@ -89,7 +89,7 @@ function CategoryRail({cats,catsLoading,catEmoji,onClick,activeCatId=null,headin
             :cats.map(c=>{
               const active=activeCatId===c.id;
               return(
-                <button key={c.id} onClick={()=>onClick(c.id)} title={c.name}
+                <button key={c.id} onClick={()=>onClick(c.id)} title={c.name} aria-pressed={active}
                   className={`flex-shrink-0 ${tileClass} snap-start flex flex-col items-center gap-1.5 group outline-none`}>
                   {/* Blinkit-style image-first rounded card */}
                   <div className="relative w-full aspect-square rounded-2xl overflow-hidden transition-all duration-200 group-active:scale-95 group-hover:-translate-y-1 group-hover:shadow-lg"
@@ -172,7 +172,7 @@ function HeroBanner({banners,bannersLoading,bannerIdx,setBannerIdx,wrapRef,handl
       {banners.length>1&&(
         <div className="absolute bottom-3 right-4 flex gap-1">
           {banners.map((_,i)=>(
-            <button key={i} aria-label={`Banner ${i+1} dikhayein`} onClick={()=>setBannerIdx(i)}
+            <button key={i} aria-label={`Banner ${i+1} dikhayein`} aria-current={i===bannerIdx?'true':undefined} onClick={()=>setBannerIdx(i)}
               className="p-1 flex items-center justify-center bg-transparent">
               <span className={`block h-1.5 rounded-full transition-all ${i===bannerIdx?'w-5 bg-white':'w-1.5 bg-white/50'}`}/>
             </button>
@@ -661,7 +661,7 @@ function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,sh
               {pageWindow(totalPages,shopPage).map((p,i)=>p==='…' ? (
                   <span key={'e'+i} className="w-8 h-8 flex items-center justify-center text-[13px] font-bold" style={{color:'var(--gray)'}}>…</span>
                 ) : (
-                  <button key={p} onClick={()=>setShopPage(p)}
+                  <button key={p} onClick={()=>setShopPage(p)} aria-label={`Page ${p}`} aria-current={shopPage===p?'page':undefined}
                     className="w-8 h-8 rounded-lg text-[13px] font-bold font-poppins flex items-center justify-center"
                     style={{border:`1.5px solid ${shopPage===p?'var(--primary)':'var(--border)'}`,background:shopPage===p?'var(--primary-dark)':'transparent',color:shopPage===p?'#fff':'var(--gray)'}}>
                     {p}
@@ -1245,7 +1245,7 @@ function InfoPage({title,subtitle,body,fallback,onNav,activeKey,children}){
       {/* Legal tabs — in pages ke beech quick switching */}
       <div className="flex gap-2 overflow-x-auto pb-3 mb-1 -mx-1 px-1" style={{scrollbarWidth:'none'}}>
         {LEGAL_TABS.map(t=>(
-          <button key={t.k} onClick={()=>onNav&&onNav(t.k)}
+          <button key={t.k} onClick={()=>onNav&&onNav(t.k)} aria-current={activeKey===t.k?'page':undefined}
             className="whitespace-nowrap rounded-full px-4 py-2 text-[11px] md:text-xs font-poppins font-bold transition-all"
             style={activeKey===t.k
               ?{background:'var(--primary-dark)',color:'#fff',boxShadow:'0 4px 12px rgba(0,0,0,0.12)'}
@@ -2077,7 +2077,7 @@ export default function App(){
                     {pageWindow(totalPages,shopPage).map((p,i)=>p==='…' ? (
                       <span key={'e'+i} className="px-1 text-sm font-bold" style={{color:'var(--gray)'}}>…</span>
                     ) : (
-                      <button key={p} onClick={()=>setShopPage(p)} aria-label={`Page ${p}`} className="w-9 h-9 rounded-lg text-[13px] font-bold font-poppins flex items-center justify-center" style={{border:`1.5px solid ${shopPage===p?'var(--primary)':'var(--border)'}`,background:shopPage===p?'var(--primary-dark)':'transparent',color:shopPage===p?'#fff':'var(--gray)'}}>{p}</button>
+                      <button key={p} onClick={()=>setShopPage(p)} aria-label={`Page ${p}`} aria-current={shopPage===p?'page':undefined} className="w-9 h-9 rounded-lg text-[13px] font-bold font-poppins flex items-center justify-center" style={{border:`1.5px solid ${shopPage===p?'var(--primary)':'var(--border)'}`,background:shopPage===p?'var(--primary-dark)':'transparent',color:shopPage===p?'#fff':'var(--gray)'}}>{p}</button>
                     ))}
                     {shopPage<totalPages&&<button onClick={()=>setShopPage(p=>p+1)} aria-label="Agla page" className="px-3 py-2 rounded-lg font-bold font-poppins text-sm text-white" style={{border:'1.5px solid var(--primary-dark)',background:'var(--primary-dark)'}}>→</button>}
                   </div>
@@ -2099,7 +2099,7 @@ export default function App(){
                     <div className="text-xs font-bold font-poppins mb-2 uppercase tracking-wide" style={{color:'var(--gray)'}}>Sort by</div>
                     <div className="flex flex-col gap-1.5">
                       {SORT_OPTIONS.map(o=>(
-                        <button key={o.v} onClick={()=>setSortBy(o.v)}
+                        <button key={o.v} onClick={()=>setSortBy(o.v)} aria-pressed={sortBy===o.v}
                           className="text-left text-sm font-poppins px-3 py-2.5 rounded-xl"
                           style={{background:sortBy===o.v?'var(--primary-light)':'transparent',color:sortBy===o.v?'var(--primary-dark)':'var(--dark)',fontWeight:sortBy===o.v?700:500}}>
                           {o.l}
@@ -2251,7 +2251,7 @@ export default function App(){
         ].map(n=>{
           const Icon=n.icon;const active=page===n.id;
           return(
-            <div key={n.id} role="button" tabIndex={0} aria-label={n.l} className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5"
+            <div key={n.id} role="button" tabIndex={0} aria-label={n.l} aria-current={active?'page':undefined} className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5"
               onClick={()=>setPage(n.id)}
               onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setPage(n.id);}}}>
               <Icon size={21} strokeWidth={active?2.5:1.8} style={{color:active?'var(--primary)':'var(--gray)'}}/>

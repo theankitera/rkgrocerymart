@@ -595,7 +595,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
               </div>
               <div className="flex flex-col gap-1.5">
                 <button onClick={()=>addToCart(w)} className="text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8" style={{background:'var(--primary)'}}>🛒 Add</button>
-                <button onClick={()=>toggleAlert(w.product_id)}
+                <button onClick={()=>toggleAlert(w.product_id)} aria-pressed={!!alerted}
                   title={alerted?'Price alert hatao':'Price drop / back-in-stock alert set karo'}
                   className="text-[11px] font-bold font-poppins rounded-md px-2.5 py-1"
                   style={alerted?{background:'var(--tint-yellow-bg)', color:'var(--tint-yellow-text)', border:'1px solid var(--tint-yellow-border)'}:{background:'var(--light)', color:'var(--gray)', border:'1px solid var(--border)'}}>
@@ -1110,7 +1110,7 @@ export default function AccountPage() {
               {TABS.map(t=>{
                 const Icon=t.icon; const active=activeTab===t.id;
                 return (
-                  <button key={t.id} onClick={()=>switchTab(t.id)}
+                  <button key={t.id} onClick={()=>switchTab(t.id)} aria-current={active?'page':undefined}
                     className="acct-side-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-poppins font-semibold transition-colors"
                     style={active?{background:'var(--primary-light)',color:'var(--primary)'}:{}}>
                     <Icon size={17}/> {t.label}
@@ -1125,7 +1125,7 @@ export default function AccountPage() {
             {TABS.map(t=>{
               const Icon=t.icon; const active=activeTab===t.id;
               return (
-                <button key={t.id} onClick={()=>switchTab(t.id)}
+                <button key={t.id} onClick={()=>switchTab(t.id)} aria-current={active?'page':undefined}
                   className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-poppins font-bold whitespace-nowrap flex-shrink-0 transition-colors"
                   style={active?{background:'var(--primary)',color:'#fff'}:{background:'var(--card-bg)',color:'var(--dark)',border:'1px solid var(--border)'}}>
                   <Icon size={14}/> {t.label}
@@ -1154,7 +1154,7 @@ export default function AccountPage() {
         <a href="index.html" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}><Home size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Home</span></a>
         <a href="index.html#shop" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}><Package size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Shop</span></a>
         <a href="index.html#cart" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}><ShoppingCart size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Cart</span></a>
-        <a href="account.html" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--primary)'}}><User size={20} strokeWidth={2.5}/><span className="text-[10px] font-bold font-poppins">Account</span></a>
+        <a href="account.html" aria-current="page" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--primary)'}}><User size={20} strokeWidth={2.5}/><span className="text-[10px] font-bold font-poppins">Account</span></a>
       </nav>
 
       {/* Toast — KEEPS id="toastEl" (checkout-location.js / account-location-patch.js
