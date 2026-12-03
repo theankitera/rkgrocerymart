@@ -1054,87 +1054,87 @@ function PrivacyBody({s}){
 function TermsBody({s}){
   return(
     <div>
-      <IP>These Terms &amp; Conditions ("Terms") govern your use of the <strong style={{color:'var(--dark)'}}>RK Grocery Mart</strong> website, app and services. By using the site or placing an order, you agree to these Terms. If you do not agree, please do not use the site or service.</IP>
+      <IP>Ye Terms &amp; Conditions ("Terms") <strong style={{color:'var(--dark)'}}>RK Grocery Mart</strong> website, app aur services ke istemal par lagu hote hain. Site use karke ya order karke aap in Terms se sehmat hote hain. Agar aap sehmat nahi hain, to kripya site ya service ka istemal na karein.</IP>
 
       <IHead icon={Users}>1. Account &amp; Registration</IHead>
       <IBullets items={[
-        'To place an order you must provide a valid mobile number and delivery address.',
-        'Your account is for your personal use only — sharing credentials or transferring the account is not allowed.',
-        'You are responsible for all activity on your account. Report any suspicious activity to us immediately.',
-        'Providing false or misleading information (name, number, address) may result in order cancellation.',
+        'Order karne ke liye sahi mobile number aur delivery address dena zaroori hai.',
+        'Aapka account sirf aapke personal istemal ke liye hai — login details baantna ya account kisi aur ko dena allowed nahi hai.',
+        'Apne account par hone wali har activity ki zimmedari aapki hai. Koi shak wali activity dikhe to turant humein bataayein.',
+        'Galat ya gumrah karne wali jaankari (naam, number, address) dene par order cancel ho sakta hai.',
       ]}/>
 
       <IHead icon={Store}>2. Products &amp; Availability</IHead>
       <IBullets items={[
-        'Our product images are representative — the actual packaging or brand look may differ slightly (the weight/quantity is always what you ordered).',
-        'Availability of fresh items (vegetables, fruits, dairy) depends on season and daily stock. If an item is out of stock we offer a substitute or refund — you are informed beforehand.',
-        'We reserve the right to cancel any order due to a stock issue, pricing error or suspected fraud — in that case you receive a full refund.',
+        'Hamari product photos sirf dikhane ke liye hain — asal packing ya brand ka look thoda alag ho sakta hai (weight/quantity hamesha wahi hogi jo aapne order ki hai).',
+        'Fresh items (sabzi, phal, dairy) ki availability season aur roz ke stock par nirbhar karti hai. Koi item stock mein na ho to hum uska badla (substitute) ya refund dete hain — aapko pehle bataaya jaata hai.',
+        'Stock ki dikkat, price ki galti ya fraud ke shak par hum koi bhi order cancel kar sakte hain — aisi haalat mein poora refund milta hai.',
       ]}/>
 
       <IHead icon={Wallet}>3. Pricing &amp; Payment</IHead>
       <IBullets items={[
-        'All prices are in Indian Rupees (₹) and include GST where applicable.',
-        'The price is locked once the order is confirmed. Orders cancelled due to a pricing error receive a full refund.',
-        'Accepted: Online payment via Razorpay (UPI, debit/credit cards, net banking) and Cash on Delivery (COD).',
-        'For COD orders please keep exact change ready — the delivery partner may not be able to provide change.',
-        'Coupon/discount offers have their own terms and cannot always be combined with one another.',
+        'Saari prices Indian Rupees (₹) mein hain aur jahan lagu hai, GST shamil hai.',
+        'Order confirm hote hi price pakki ho jaati hai. Price ki galti ki wajah se cancel hue orders ka poora refund milta hai.',
+        'Payment ke tareeke: Razorpay se online payment (UPI, debit/credit cards, net banking) aur Cash on Delivery (COD).',
+        'COD orders ke liye kripya exact change taiyaar rakhein — delivery partner ke paas change hona pakka nahi hai.',
+        'Coupon/discount offers ki apni shartein hoti hain aur ye hamesha ek saath istemal nahi ho sakte.',
       ]}/>
 
       <IHead icon={CheckCircle2}>4. Order Confirmation &amp; Cancellation</IHead>
       <IBullets items={[
-        'You receive a confirmation as soon as the order is placed — but the order is confirmed only once we verify stock and accept it.',
-        'You may cancel any order free of charge any time before delivery — full refund, no fees.',
-        'Refunds usually reflect in the original payment method within 3-5 working days (depending on your bank).',
-        'Repeatedly cancelling orders or placing fake orders may lead to account restrictions.',
+        'Order karte hi aapko confirmation mil jaata hai — lekin order tabhi pakka hota hai jab hum stock check karke use accept kar lein.',
+        'Delivery se pehle kabhi bhi aap bina kisi charge ke order cancel kar sakte hain — poora refund, koi fees nahi.',
+        'Refund aam taur par 3-5 working days mein usi payment method mein aa jaata hai jisse payment kiya tha (aapke bank par nirbhar karta hai).',
+        'Baar-baar order cancel karne ya fake order karne par account par pabandi lag sakti hai.',
       ]}/>
 
       <IHead icon={Truck}>5. Delivery</IHead>
       <IBullets items={[
-        'Orders are delivered the same day, usually within 20–55 minutes — the exact time depends on your area and rush hours.',
-        'Estimated time is an ETA, not a guarantee — delays can occur due to traffic, weather or rush.',
-        'If nobody is home, the delivery partner will call you; after 2 attempts the order is returned and a refund is processed.',
-        'Delivery charges and the free-delivery threshold are listed on the <a href="index.html#shipping" style="color:var(--primary);font-weight:700;text-decoration:underline">Delivery &amp; Shipping</a> page.',
+        'Orders usi din deliver hote hain, aam taur par 20–55 minute ke andar — sahi samay aapke area aur bheed wale samay par nirbhar karta hai.',
+        'Bataaya gaya samay sirf ek andaaza (ETA) hai, guarantee nahi — traffic, mausam ya bheed ki wajah se der ho sakti hai.',
+        'Ghar par koi na ho to delivery partner aapko call karega; 2 koshishon ke baad order wapas ho jaata hai aur refund process ho jaata hai.',
+        'Delivery charges aur free-delivery ki seema <a href="index.html#shipping" style="color:var(--primary);font-weight:700;text-decoration:underline">Delivery &amp; Shipping</a> page par di gayi hai.',
       ]}/>
 
       <IHead icon={RotateCcw}>6. Returns, Refunds &amp; Replacements</IHead>
       <IBullets items={[
-        '<strong style="color:var(--dark)">Freshness guarantee:</strong> if any vegetable, fruit or dairy item seems spoiled or adulterated, send us a photo within 24 hours of delivery — 100% replacement or refund.',
-        '<strong style="color:var(--dark)">Wrong/missing item:</strong> we deliver the correct item immediately or refund its value.',
-        '<strong style="color:var(--dark)">Sealed personal care &amp; baby products:</strong> returnable within 7 days in unused, seal-intact condition.',
-        'Some items are not returnable: perishable fresh items (if quality is fine), opened personal care items, medicines and innerwear.',
-        'Refund is either a replacement or the original payment method — whichever you choose.',
+        '<strong style="color:var(--dark)">Freshness guarantee:</strong> koi sabzi, phal ya dairy item kharaab ya milaawati lage to delivery ke 24 ghante ke andar photo bhej dein — 100% replacement ya refund.',
+        '<strong style="color:var(--dark)">Galat/chhoota item:</strong> hum sahi item turant pahunchaate hain ya uski keemat refund kar dete hain.',
+        '<strong style="color:var(--dark)">Sealed personal care &amp; baby products:</strong> bina istemal, seal band haalat mein 7 din ke andar return ho sakte hain.',
+        'Kuch items return nahi hote: jaldi kharaab hone wale fresh items (agar quality theek hai), khule hue personal care items, dawaaiyaan aur innerwear.',
+        'Refund replacement ke roop mein ya usi payment method mein milta hai — jo aap chunein.',
       ]}/>
 
-      <IHead icon={ShieldCheck}>7. Acceptable Use</IHead>
+      <IHead icon={ShieldCheck}>7. Sahi Istemal (Acceptable Use)</IHead>
       <IBullets items={[
-        'Do not use the site/app for anything illegal, fraudulent or harmful to others.',
-        'Automated bots, scraping or extracting data without permission is strictly prohibited.',
-        'Reviews should be based on genuine purchases — fake reviews may lead to action.',
-        'Using our logos, content or branding without written permission is not allowed.',
+        'Site/app ka istemal kisi gair-kanooni, dhokha-dhadi wale ya dusron ko nuksaan pahunchaane wale kaam ke liye na karein.',
+        'Bina permission automated bots, scraping ya data nikaalna sakhti se mana hai.',
+        'Reviews asli khareed par aadharit hone chahiye — fake reviews par kaarwaai ho sakti hai.',
+        'Hamare logos, content ya branding ka bina likhit permission istemal allowed nahi hai.',
       ]}/>
 
       <IHead icon={ScrollText}>8. Intellectual Property</IHead>
-      <IP>All content on this site — name, logo, design, images, product descriptions, code and graphics — is the property of RK Grocery Mart or is licensed to us. Copying, modifying or redistributing it without written permission is strictly prohibited.</IP>
+      <IP>Is site ka saara content — naam, logo, design, images, product descriptions, code aur graphics — RK Grocery Mart ki property hai ya humein license par mila hai. Bina likhit permission ise copy karna, badalna ya aage baantna sakhti se mana hai.</IP>
 
-      <IHead icon={ShieldCheck}>9. Limitation of Liability</IHead>
+      <IHead icon={ShieldCheck}>9. Zimmedari Ki Seema (Limitation of Liability)</IHead>
       <IBullets items={[
-        'We provide the site and services on an "as is" basis — no guarantee that they will always run without interruption or errors.',
-        'Our maximum liability will always be limited to the order value you paid for that specific order.',
-        'We are not liable for indirect, incidental or consequential losses (such as business loss or data loss).',
-        'Some things are beyond our control: network outages, natural disasters, strikes or government restrictions — we are not liable for delays in those cases, but your money is always safe with us.',
+        'Hum site aur services "jaisi hain" (as is) usi roop mein dete hain — ye guarantee nahi hai ki ye hamesha bina ruke ya bina galti ke chalengi.',
+        'Hamari zyada se zyada zimmedari hamesha usi khaas order ki keemat tak seemit rahegi jo aapne us order ke liye di thi.',
+        'Hum apratyaksh, aakasmik ya parinaamswaroop hue nuksaan (jaise business loss ya data loss) ke zimmedar nahi hain.',
+        'Kuch cheezein hamare bas mein nahi hoti: network band hona, prakritik aapda, hadtaal ya sarkari pabandiyaan — aisi haalat mein der ke liye hum zimmedar nahi hain, lekin aapka paisa hamare paas hamesha surakshit hai.',
       ]}/>
 
-      <IHead icon={FileText}>10. Termination</IHead>
-      <IP>If you breach these Terms, we may suspend or terminate your account and orders without notice. You may also delete your account at any time (any outstanding orders or refunds will be settled first).</IP>
+      <IHead icon={FileText}>10. Account Band Karna (Termination)</IHead>
+      <IP>Agar aap in Terms ko todte hain to hum bina notice diye aapka account aur orders rok ya band kar sakte hain. Aap bhi kabhi bhi apna account delete kar sakte hain (baaki orders ya refunds pehle nipta diye jaayenge).</IP>
 
-      <IHead icon={FileText}>11. Governing Law &amp; Disputes</IHead>
-      <IP>These Terms are governed by the laws of India. Any dispute will first be attempted to be resolved through friendly discussion — contact us at <strong style={{color:'var(--dark)'}}>support@rkgrocerymart.com</strong>. If no settlement is reached, the dispute will go to the jurisdiction of the relevant Indian courts.</IP>
+      <IHead icon={FileText}>11. Kanoon &amp; Vivaad (Governing Law)</IHead>
+      <IP>Ye Terms Bharat ke kanoonon ke adheen hain. Koi vivaad ho to pehle dostana baatcheet se suljhane ki koshish hogi — humein <strong style={{color:'var(--dark)'}}>support@rkgrocerymart.com</strong> par sampark karein. Samjhota na ho to vivaad sambandhit Bharatiya adalaton ke adhikar-kshetra mein jaayega.</IP>
 
-      <IHead icon={FileText}>12. Changes to Terms</IHead>
-      <IP>We may update these Terms at any time. New changes take effect as soon as they are published on the site. You can always check the latest version by looking at the "Last updated" date. Continued use means acceptance of the updated Terms.</IP>
+      <IHead icon={FileText}>12. Terms Mein Badlaav</IHead>
+      <IP>Hum in Terms ko kabhi bhi update kar sakte hain. Naye badlaav site par publish hote hi lagu ho jaate hain. "Last updated" date dekhkar aap hamesha latest version check kar sakte hain. Site ka istemal jaari rakhne ka matlab hai ki aap updated Terms se sehmat hain.</IP>
 
-      <ICall title="Questions About These Terms?" icon={HelpCircle}>
-        If you have any question, ask us before placing your order — we will be happy to explain. {s?.contact?<>📞 <strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong> · </>:null}📧 <strong>support@rkgrocerymart.com</strong> · or on our <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>Help &amp; Support</a> page.
+      <ICall title="In Terms Ke Baare Mein Sawaal Hai?" icon={HelpCircle}>
+        Koi sawaal ho to order karne se pehle pooch lein — humein samjhane mein khushi hogi. {s?.contact?<>📞 <strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong> · </>:null}📧 <strong>support@rkgrocerymart.com</strong> · ya hamare <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>Help &amp; Support</a> page par.
       </ICall>
     </div>
   );
@@ -1998,7 +1998,7 @@ export default function App(){
           <div className="mt-6 md:mt-8"><Footer shopSettings={shopSettings} onNav={setPage}/></div>
         </InfoPage>}
         {page==='terms'&&<InfoPage title="Terms & Conditions" activeKey="terms" onNav={setPage}
-          subtitle="Orders, payments, delivery and returns — all the rules for shopping with RK Grocery Mart."
+          subtitle="Orders, payments, delivery aur returns — RK Grocery Mart se shopping ke saare niyam, saaf-saaf."
           body={shopSettings.terms_text} fallback={<TermsBody s={shopSettings}/>}>
           <div className="mt-6 md:mt-8"><Footer shopSettings={shopSettings} onNav={setPage}/></div>
         </InfoPage>}
