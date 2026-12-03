@@ -451,6 +451,15 @@ const fmtT=t=>{ if(!t) return ''; const m=String(t).match(/^(\d{1,2}):(\d{2})/);
 // hoursRange null deta hai aur text bina time ke banta hai.
 const shortH=t=>{ const m=String(t||'').match(/^(\d{1,2}):(\d{2})/); if(!m) return null; const h=+m[1]%12||12; return m[2]==='00'?String(h):h+':'+m[2]; };
 const hoursRange=s=>(s?.open_time&&s?.close_time)?`subah ${shortH(s.open_time)} se raat ${shortH(s.close_time)}`:null;
+// Delivery charge display Admin settings (delivery_radius/delivery_charge) se —
+// wahi tier rule jo delivery-radius.js checkout par lagata hai: 0–5 km FREE,
+// uske baad radius tak delivery_charge. Settings na mile to koi number nahi.
+const deliveryChargeText=s=>{
+  const radius=Number(s?.delivery_radius),charge=Number(s?.delivery_charge);
+  if(!(radius>0)||Number.isNaN(charge)) return 'Distance ke hisaab se';
+  if(radius<=5) return `0–${radius} km FREE`;
+  return `0–5 km FREE, 5–${radius} km ${charge>0?`₹${charge}`:'FREE'}`;
+};
 function Footer({shopSettings,onNav}){
   const s=shopSettings;
   const socials=[
@@ -1149,9 +1158,9 @@ function ShippingBody({s}){
       <ITable
         head={['Service','Details','Charges']}
         rows={[
-          ['⏱️ Standard Delivery',(s?.open_time&&s?.close_time)?`20–55 minute (avg.), ${fmtT(s.open_time)} – ${fmtT(s.close_time)}`:'20–55 minute (avg.)','0–5 km FREE, 5–8 km ₹30'],
+          ['⏱️ Standard Delivery',(s?.open_time&&s?.close_time)?`20–55 minute (avg.), ${fmtT(s.open_time)} – ${fmtT(s.close_time)}`:'20–55 minute (avg.)',deliveryChargeText(s)],
           ['🛒 Minimum order',s?.min_order?`₹${s.min_order} se kam ka order nahi liya jaata`:'Minimum order checkout par dikh jaayega',s?.min_order?`₹${s.min_order}`:'—'],
-          ['📍 Delivery area','Dukaan se 8 km ke andar (shop settings se)','Distance ke hisaab se'],
+          ['📍 Delivery area',Number(s?.delivery_radius)>0?`Dukaan se ${s.delivery_radius} km ke andar`:'Delivery area checkout par pata chalega','Distance ke hisaab se'],
           ['⏰ Delivery time','Order karne ke baad aam taur par 20–55 minute','Same-day delivery'],
         ]}
       />
@@ -2216,7 +2225,7 @@ export default function App(){
                 }
                 <div className="total-row font-poppins" style={{color:'var(--dark)'}}><span>Total</span><span style={{color:'var(--primary)'}}>₹{total.toFixed(0)}</span></div>
                 <div className="mt-2 text-[11px] leading-relaxed" style={{color:'var(--muted)'}}>
-                  🚚 Delivery: 0–5 km FREE, 5–8 km ₹30 — final charge checkout par aapke location se pata chalega.
+                  🚚 Delivery: {deliveryChargeText(shopSettings)} — final charge checkout par aapke location se pata chalega.
                 </div>
                 {total < (shopSettings.min_order ?? 499) && <div className="mt-1 text-[11px] font-bold" style={{color:'var(--accent-pink)'}}>⚠️ Minimum order ₹{shopSettings.min_order ?? 499} hai — ₹{((shopSettings.min_order ?? 499)-total).toFixed(0)} aur add karein.</div>}
                 {total >= (shopSettings.min_order ?? 499) && <div className="mt-1 text-[11px] font-bold" style={{color:'var(--primary-dark)'}}>✅ Minimum order ₹{shopSettings.min_order ?? 499} poora ho gaya.</div>}
