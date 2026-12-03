@@ -939,47 +939,47 @@ function ICall({title,children,icon:Icon=HelpCircle}){
 function AboutBody({s,pc}){
   return(
     <div>
-      <IP><strong style={{color:'var(--dark)'}}>RK Grocery Mart</strong> is a modern online grocery store where everything from your monthly fruits and vegetables to daily dairy, staples, snacks and household essentials is available in one place — delivered straight to your doorstep. We believe grocery shopping should never be boring: no long queues, no heavy bags, no worrying about expiry dates.</IP>
-      <IP>Our journey began in 2024 with a small local grocery store, and today it has become a monthly routine for thousands of families. By delivering thousands of orders every day, we don't just send groceries — we send trust that grows stronger with every fresh item, every on-time delivery and every fair price.</IP>
+      <IP><strong style={{color:'var(--dark)'}}>RK Grocery Mart</strong> ek modern online grocery store hai jahan mahine bhar ke phal-sabzi se lekar roz ki dairy, rashan, snacks aur ghar ki zaroori cheezein ek hi jagah milti hain — seedha aapke darwaze par. Hum maante hain grocery shopping kabhi boring nahi honi chahiye: na lambi line, na bhaari bag, na expiry date ki chinta.</IP>
+      <IP>Hamari shuruaat 2024 mein ek chhoti si local grocery dukaan se hui, aur aaj ye hazaaron parivaaron ki mahine bhar ki aadat ban chuki hai. Roz hazaaron orders deliver karke hum sirf groceries nahi bhejte — hum bharosa bhejte hain, jo har fresh item, har time par delivery aur har sahi price ke saath aur mazboot hota hai.</IP>
 
-      <IHead icon={Store}>Our Story</IHead>
-      <IP>Like everyone else, we started with a small problem: the neighbourhood store would close too early, there was never enough time to visit the market, and whatever was available left no chance to check the quality. RK Grocery Mart was born to solve exactly this problem.</IP>
-      <IP>We decided that technology should not be reserved only for big cities — every neighbourhood family deserves it. Today our platform gives you not just fast delivery, but <strong style={{color:'var(--dark)'}}>the trust of your own neighbourhood store</strong>, just one tap away.</IP>
+      <IHead icon={Store}>Hamari Kahani</IHead>
+      <IP>Sabki tarah hamari shuruaat bhi ek chhoti si problem se hui: mohalle ki dukaan jaldi band ho jaati thi, bazaar jaane ka time kabhi milta nahi tha, aur jo mil jaata uski quality check karne ka mauka hi nahi milta tha. RK Grocery Mart isi problem ko solve karne ke liye bana.</IP>
+      <IP>Humne tay kiya ki technology sirf bade shehron ke liye nahi honi chahiye — har mohalle ka parivaar iska haqdaar hai. Aaj hamara platform aapko sirf fast delivery nahi deta, balki <strong style={{color:'var(--dark)'}}>apni mohalle wali dukaan ka bharosa</strong> deta hai, bas ek tap ki doori par.</IP>
 
-      <IHead icon={Star}>What We Stand For</IHead>
+      <IHead icon={Star}>Hum Kis Baat Par Khade Hain</IHead>
       <IFeatures items={[
-        {e:'🌿',t:'100% Fresh Promise',d:'Vegetables, fruits and dairy refreshed daily — a spoiled item replaced free within 24 hours.'},
-        {e:'🏷️',t:'Fair & Transparent Pricing',d:'You pay exactly what you see — no hidden charges, no last-minute surprises.'},
-        {e:'⚡',t:'Lightning-Fast Delivery',d:(s?.open_time&&s?.close_time)?`From ${fmtT(s.open_time)} to ${fmtT(s.close_time)} — your order reaches your door in 20–55 minutes.`:'Your order reaches your door in 20–55 minutes.'},
+        {e:'🌿',t:'100% Fresh Promise',d:'Sabzi, phal aur dairy roz fresh — kharab item 24 ghante ke andar free replace.'},
+        {e:'🏷️',t:'Sahi Aur Saaf Pricing',d:'Jo price dikhta hai wahi dete hain — koi hidden charge nahi, last minute par koi surprise nahi.'},
+        {e:'⚡',t:'Bijli Jaisi Fast Delivery',d:(s?.open_time&&s?.close_time)?`${fmtT(s.open_time)} se ${fmtT(s.close_time)} tak — aapka order 20–55 minute mein aapke darwaze par.`:'Aapka order 20–55 minute mein aapke darwaze par.'},
       ]}/>
 
-      <IHead icon={Users}>Why Families Love Us</IHead>
+      <IHead icon={Users}>Parivaar Humein Kyun Pasand Karte Hain</IHead>
       <IBullets items={[
-        '<strong style="color:var(--dark)">A complete store for every home</strong> — '+(pc>0?pc+'+':'150+')+' products across 16 categories: fresh fruits & vegetables, dairy & eggs, staples (flour, rice, lentils), snacks, beverages, chocolates, personal care, home cleaning and baby care.',
-        '<strong style="color:var(--dark)">Quality check on every order</strong> — before picking, our team verifies expiry dates, packaging and freshness of each item.',
-        '<strong style="color:var(--dark)">Supporting local vendors</strong> — we source from local farmers and distributors whenever possible, so you get fresher produce and they get a fair price.',
-        '<strong style="color:var(--dark)">Easy payments</strong> — Online payment via Razorpay (UPI, cards, net banking) or Cash on Delivery — whatever is convenient for you.',
-        `<strong style="color:var(--dark)">RK Mart Assistant support</strong> — a chat assistant${hoursRange(s)?' ('+hoursRange(s)+')':''} that instantly answers order status, product and offer questions.`, 
+        '<strong style="color:var(--dark)">Har ghar ke liye poori dukaan</strong> — '+(pc>0?pc+'+':'150+')+' products, 16 categories mein: fresh phal-sabzi, dairy aur ande, rashan (aata, chawal, daal), snacks, beverages, chocolates, personal care, home cleaning aur baby care.',
+        '<strong style="color:var(--dark)">Har order par quality check</strong> — pack karne se pehle hamari team har item ki expiry date, packaging aur freshness check karti hai.',
+        '<strong style="color:var(--dark)">Local vendors ka saath</strong> — jahan ho sake hum local kisaano aur distributors se lete hain, taaki aapko zyada fresh mile aur unhe sahi daam.',
+        '<strong style="color:var(--dark)">Aasaan payment</strong> — Razorpay se online payment (UPI, cards, net banking) ya Cash on Delivery — jo aapke liye aasaan ho.',
+        `<strong style="color:var(--dark)">RK Mart Assistant support</strong> — ek chat assistant${hoursRange(s)?' ('+hoursRange(s)+')':''} jo order status, product aur offer ke sawaalon ka turant jawab deta hai.`, 
       ]}/>
 
-      <IHead icon={Zap}>By The Numbers</IHead>
+      <IHead icon={Zap}>Numbers Mein</IHead>
       <IStats items={[
         {v:(pc>0?pc+'+':'150+'),l:'Products'},
         {v:'16',l:'Categories'},
         {v:'20-55 min',l:'Avg. Delivery'},
-        {v:(s?.open_time&&s?.close_time)?`${fmtT(s.open_time)}–${fmtT(s.close_time)}`:'Roz',l:'Daily Open'},
+        {v:(s?.open_time&&s?.close_time)?`${fmtT(s.open_time)}–${fmtT(s.close_time)}`:'Roz',l:'Roz Khula'},
       ]}/>
 
-      <IHead icon={ShieldCheck}>Our Promise</IHead>
+      <IHead icon={ShieldCheck}>Hamara Vaada</IHead>
       <IBullets items={[
-        'A freshness guarantee on every order — not satisfied? Replacement or full refund within 24 hours.',
-        'Never a surprise delivery charge — all charges are shown clearly before the order is confirmed.',
-        'Your data is used only to process your orders — it is never sold (details: Privacy Policy).',
-        `Whatever the issue, we are available${hoursRange(s)?' '+hoursRange(s):''} — WhatsApp, call or email, whatever is convenient for you.`, 
+        'Har order par freshness guarantee — pasand na aaye? 24 ghante ke andar replacement ya poora refund.',
+        'Delivery charge ka kabhi surprise nahi — order confirm hone se pehle saare charges saaf dikhte hain.',
+        'Aapka data sirf aapke orders process karne ke liye use hota hai — kabhi becha nahi jaata (detail: Privacy Policy).',
+        `Koi bhi dikkat ho, hum available hain${hoursRange(s)?' '+hoursRange(s):''} — WhatsApp, call ya email, jo aapke liye aasaan ho.`, 
       ]}/>
 
-      <ICall title="Talk To Us" icon={MessageCircle}>
-        Any question, feedback or suggestion? Our team would love to hear from you. {s?.contact?<>📞 <strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong> · </>:null}📧 <strong>support@rkgrocerymart.com</strong> · or chat with RK Mart Assistant directly on the <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>Help &amp; Support</a> page.
+      <ICall title="Humse Baat Karein" icon={MessageCircle}>
+        Koi sawaal, feedback ya suggestion? Hamari team ko aapse sunna achha lagega. {s?.contact?<>📞 <strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong> · </>:null}📧 <strong>support@rkgrocerymart.com</strong> · ya RK Mart Assistant se seedha chat karein <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>Help &amp; Support</a> page par.
       </ICall>
     </div>
   );
@@ -1988,7 +1988,7 @@ export default function App(){
           adStrips={adStrips} onAdClick={handleAdClick}
         />}
         {page==='about'&&<InfoPage title="About Us" activeKey="about" onNav={setPage}
-          subtitle="Our story, mission and the promises we keep with every single order."
+          subtitle="Hamari kahani, hamara mission aur har order ke saath nibhaye jaane wale vaade."
           body={shopSettings.about_text} fallback={<AboutBody s={shopSettings} pc={shopTotal}/>}>
           <div className="mt-6 md:mt-8"><Footer shopSettings={shopSettings} onNav={setPage}/></div>
         </InfoPage>}
