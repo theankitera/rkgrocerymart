@@ -2272,7 +2272,7 @@ export default function App(){
             <span className="text-[10px] font-bold font-poppins" style={{color:'var(--primary)'}}>Get App</span>
           </div>
         )}
-        <div className="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" role="button" tabIndex={0} aria-label="Cart" onClick={()=>setCartOpen(true)}
+        <div className="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" role="button" tabIndex={0} aria-label={count?`Cart, ${count} items, ₹${total}`:'Cart is empty'} onClick={()=>setCartOpen(true)}
           onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setCartOpen(true);}}}>
           {count>0&&<span className="absolute top-1 right-1/4 w-4 h-4 text-[9px] font-bold rounded-full flex items-center justify-center font-poppins" style={{background:'var(--accent-pink)',color:'#fff'}}>{count>9?'9+':count}</span>}
           <ShoppingCart size={21} strokeWidth={cartOpen?2.5:1.8} style={{color:cartOpen?'var(--primary)':'var(--gray)'}}/>
