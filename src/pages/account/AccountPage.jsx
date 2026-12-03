@@ -202,6 +202,13 @@ function OrderRow({ o, onClick, onReorder }) {
 /* ─── Orders Tab ──────────────────────────── */
 function OrdersTab({ state, showToast, setState }) {
   const [modal, setModal] = useState(null);
+  // A11y: order-detail modal Escape se band ho (baaki modals jaisa).
+  useEffect(()=>{
+    if(!modal)return;
+    const h=e=>{if(e.key==='Escape')setModal(null);};
+    window.addEventListener('keydown',h);
+    return ()=>window.removeEventListener('keydown',h);
+  },[modal]);
   const [orderLimit,setOrderLimit]=useState(25);
   const [loadingMore,setLoadingMore]=useState(false);
 
@@ -256,7 +263,7 @@ function OrdersTab({ state, showToast, setState }) {
       )}
 
       {modal && (
-        <div className="fixed inset-0 z-[90] flex items-end md:items-center justify-center" onClick={()=>setModal(null)}>
+        <div className="fixed inset-0 z-[90] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-label={`Order ${modal.o.order_number} details`} onClick={()=>setModal(null)}>
           <div className="absolute inset-0" style={{background:'rgba(15,23,42,0.55)'}}/>
           <div onClick={e=>e.stopPropagation()} className="relative w-full md:w-[520px] max-h-[88vh] overflow-y-auto rounded-t-2xl md:rounded-2xl" style={{background:'var(--card-bg)'}}>
             <div className="flex items-center justify-between px-5 py-4 sticky top-0 z-10" style={{background:'var(--card-bg)', borderBottom:'1px solid var(--border)'}}>
@@ -771,6 +778,12 @@ function ChangePasswordModal({ onClose, showToast }) {
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  // A11y: password modal Escape se band ho (baaki modals jaisa).
+  useEffect(()=>{
+    const h=e=>{if(e.key==='Escape')onClose();};
+    window.addEventListener('keydown',h);
+    return ()=>window.removeEventListener('keydown',h);
+  },[onClose]);
 
   async function submit(e) {
     e?.preventDefault();
@@ -803,7 +816,7 @@ function ChangePasswordModal({ onClose, showToast }) {
   const inputStyle = { width:'100%', background:'var(--light)', border:'1.5px solid var(--border)', borderRadius:12, padding:'10px 12px', fontSize:13, fontFamily:'Poppins', color:'var(--dark)', outline:'none' };
 
   return (
-    <div className="fixed inset-0 z-[95] flex items-end md:items-center justify-center" onClick={onClose}
+    <div className="fixed inset-0 z-[95] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-label="Change Password" onClick={onClose}
       style={{ background:'rgba(0,0,0,0.5)' }}>
       <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-sm p-5" style={{ background:'var(--card-bg)' }} onClick={e=>e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
