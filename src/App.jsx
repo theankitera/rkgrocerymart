@@ -422,7 +422,7 @@ function DesktopSidebar({allCats,activeCatId,catEmoji,onPick,counts}){
       {allCats.map(c=>{
         const active=activeCatId===c.id;
         return(
-          <div key={c.id} role="button" tabIndex={0} aria-label={c.name} onClick={()=>onPick(c.id)}
+          <div key={c.id} role="button" tabIndex={0} aria-label={c.name} aria-pressed={active} onClick={()=>onPick(c.id)}
             onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onPick(c.id);}}}
             className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl cursor-pointer text-[13px] font-semibold font-poppins active:scale-[0.97] hover:bg-black/[0.03] transition-colors"
             style={{color:active?'var(--primary)':'var(--dark)',background:active?'var(--primary-light)':'transparent'}}>
