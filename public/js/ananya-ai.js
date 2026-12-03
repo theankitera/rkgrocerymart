@@ -929,8 +929,8 @@
 
     const faqHTML = CONFIG.faqs.map((f, i) => `
       <div class="ananya-faq-item" data-idx="${i}">
-        <div class="ananya-faq-q">${f.q}<span class="faq-icon">+</span></div>
-        <div class="ananya-faq-a">${f.a.replace(/\n/g, '<br>')}</div>
+        <button type="button" class="ananya-faq-q" id="ananya-faq-q-${i}" aria-expanded="false" aria-controls="ananya-faq-a-${i}">${f.q}<span class="faq-icon" aria-hidden="true">+</span></button>
+        <div class="ananya-faq-a" id="ananya-faq-a-${i}" role="region" aria-labelledby="ananya-faq-q-${i}">${f.a.replace(/\n/g, '<br>')}</div>
       </div>`).join('');
 
     const infoHTML = CONFIG.infoCards.map(c => `
@@ -959,18 +959,18 @@
       </div>
 
       <div class="ananya-tabs" role="tablist">
-        <button class="ananya-tab active" data-tab="chat" role="tab">
+        <button type="button" class="ananya-tab active" data-tab="chat" role="tab" id="ananya-tab-chat" aria-selected="true" aria-controls="ananya-panel-chat">
           <span class="tab-icon">💬</span>Chat
         </button>
-        <button class="ananya-tab" data-tab="faq" role="tab">
+        <button type="button" class="ananya-tab" data-tab="faq" role="tab" id="ananya-tab-faq" aria-selected="false" aria-controls="ananya-panel-faq">
           <span class="tab-icon">❓</span>FAQ
         </button>
-        <button class="ananya-tab" data-tab="info" role="tab">
+        <button type="button" class="ananya-tab" data-tab="info" role="tab" id="ananya-tab-info" aria-selected="false" aria-controls="ananya-panel-info">
           <span class="tab-icon">ℹ️</span>Store Info
         </button>
       </div>
 
-      <div class="ananya-panel active" data-panel="chat" role="tabpanel">
+      <div class="ananya-panel active" data-panel="chat" role="tabpanel" id="ananya-panel-chat" aria-labelledby="ananya-tab-chat">
         <div class="ananya-messages" id="ananya-msgs"></div>
         <div class="ananya-login-gate" id="ananya-login-gate">
           <div class="ananya-login-gate-icon">🔒</div>
@@ -997,11 +997,11 @@
         </div>
       </div>
 
-      <div class="ananya-panel" data-panel="faq" role="tabpanel">
+      <div class="ananya-panel" data-panel="faq" role="tabpanel" id="ananya-panel-faq" aria-labelledby="ananya-tab-faq">
         <div class="ananya-faq-list">${faqHTML}</div>
       </div>
 
-      <div class="ananya-panel" data-panel="info" role="tabpanel">
+      <div class="ananya-panel" data-panel="info" role="tabpanel" id="ananya-panel-info" aria-labelledby="ananya-tab-info">
         <div class="ananya-info-panel">${infoHTML}</div>
         <a class="ananya-whatsapp-banner"
            href="https://wa.me/${CONFIG.whatsappNumber}?text=Namaste! RK Grocery Mart se help chahiye."
@@ -1096,8 +1096,14 @@
     document.querySelectorAll('.ananya-faq-item').forEach(item => {
       item.querySelector('.ananya-faq-q').addEventListener('click', () => {
         const isOpen = item.classList.contains('open');
-        document.querySelectorAll('.ananya-faq-item').forEach(i => i.classList.remove('open'));
-        if (!isOpen) item.classList.add('open');
+        document.querySelectorAll('.ananya-faq-item').forEach(i => {
+          i.classList.remove('open');
+          i.querySelector('.ananya-faq-q')?.setAttribute('aria-expanded', 'false');
+        });
+        if (!isOpen) {
+          item.classList.add('open');
+          item.querySelector('.ananya-faq-q')?.setAttribute('aria-expanded', 'true');
+        }
       });
     });
 
@@ -1153,8 +1159,11 @@
 
   function switchTab(tabName) {
     state.activeTab = tabName;
-    document.querySelectorAll('.ananya-tab').forEach(t =>
-      t.classList.toggle('active', t.dataset.tab === tabName));
+    document.querySelectorAll('.ananya-tab').forEach(t => {
+      const selected = t.dataset.tab === tabName;
+      t.classList.toggle('active', selected);
+      t.setAttribute('aria-selected', selected ? 'true' : 'false');
+    });
     document.querySelectorAll('.ananya-panel').forEach(p =>
       p.classList.toggle('active', p.dataset.panel === tabName));
   }
