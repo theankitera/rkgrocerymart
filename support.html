@@ -137,6 +137,13 @@
     }
     #ananya-inline #ananya-widget.ananya-inline-mode{min-height:0;height:100%;}
   }
+
+  /* Keyboard focus ring: is page par focus-visible kahin set nahi tha, Tab
+     se ghumne par focus dikhai hi nahi deta tha (homepage/account/auth par
+     ring pehle se hai). Sirf keyboard focus par, mouse/touch par nahi. */
+  a:focus-visible,button:focus-visible,summary:focus-visible{
+    outline:2px solid var(--primary,#D32F2F);outline-offset:2px;
+  }
 </style>
 <script>
 /* Supabase config (public publishable key) — favicon.js + inline scripts ke liye */

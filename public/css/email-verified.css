@@ -29,3 +29,5 @@ footer{margin-top:32px;font-size:.78rem;color:var(--text-soft);letter-spacing:.0
 footer span{font-weight:700;color:var(--green);}
 @media(max-width:480px){.card{padding:40px 24px 36px;}h1{font-size:1.35rem;}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;}}
+/* Keyboard focus ring: buttons par focus style nahi tha, Tab par focus dikhta nahi tha. */
+.btn-primary:focus-visible,.btn-secondary:focus-visible{outline:2px solid var(--green);outline-offset:2px;}

@@ -1182,3 +1182,15 @@
   white-space: nowrap;
   border: 0;
 }
+
+/* Keyboard focus ring: trigger/input par outline:none tha aur baaki
+   buttons/tabs par focus style kahin nahi tha — Tab se chat chalane par
+   focus dikhai hi nahi deta tha. Sirf keyboard focus par ring. */
+#ananya-trigger:focus-visible,
+#ananya-widget button:focus-visible,
+#ananya-widget a:focus-visible,
+#ananya-widget [role="button"]:focus-visible,
+.ananya-input:focus-visible {
+  outline: 2px solid var(--an-primary, #D32F2F);
+  outline-offset: 2px;
+}

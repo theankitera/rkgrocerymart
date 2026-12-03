@@ -75,6 +75,10 @@
   @media (prefers-reduced-motion: reduce) {
     .rk-pwa-update-banner, .rk-pwa-install-banner { transition:none; }
   }
+  /* Keyboard focus ring: retry/banner buttons par focus style nahi tha. */
+  .retry-btn:focus-visible, .rk-pwa-btn:focus-visible {
+    outline:2px solid #fff; outline-offset:2px;
+  }
 </style>
 </head>
 <body>

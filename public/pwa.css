@@ -178,3 +178,11 @@ html[data-theme="dark"] .rk-pwa-btn-ghost { color: #6B7280; }
     transition: none;
   }
 }
+
+/* Keyboard focus ring for PWA banner/sheet buttons: support aur
+   email-verified pages par global ring nahi hai, wahan banner button par
+   Tab focus dikhai nahi deta tha. Scoped hai, baaki pages par asar nahi. */
+.rk-pwa-btn:focus-visible {
+  outline: 2px solid var(--rk-pwa-primary, #D32F2F);
+  outline-offset: 2px;
+}
