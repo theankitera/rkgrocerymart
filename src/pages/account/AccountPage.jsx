@@ -996,7 +996,7 @@ export default function AccountPage() {
   const [state, setState]         = useState({
     user:null, profile:null,
     orders:[], addresses:[], wishlist:[], notifications:[], priceAlerts:[],
-    cartCount:0,
+    cartCount:0, cartTotal:0,
   });
 
   function showToast(msg) {
@@ -1049,9 +1049,23 @@ export default function AccountPage() {
         notifications:notifR.status==='fulfilled'?notifR.value:[],
         priceAlerts:  alertR.status==='fulfilled'?alertR.value:[],
         cartCount:    window.RKCart?window.RKCart.getCount():0,
+        cartTotal:    window.RKCart?window.RKCart.getTotal():0,
       });
       setLoading(false);
     })();
+  },[]);
+
+  // Bottom-nav Cart badge live rakho: pehle cartCount sirf page-load par ek
+  // baar padha jata tha (setUser merge / wishlist se add ke baad stale).
+  // onCartChange turant current cart deta hai aur har change par fire hota hai.
+  useEffect(()=>{
+    if (!window.RKCart?.onCartChange) return;
+    return window.RKCart.onCartChange(items=>{
+      setState(s=>({...s,
+        cartCount: items.reduce((sum,i)=>sum+i.qty,0),
+        cartTotal: items.reduce((sum,i)=>sum+i.price*i.qty,0),
+      }));
+    });
   },[]);
 
   if (loading) return (
@@ -1180,7 +1194,7 @@ export default function AccountPage() {
         {/* Fix: index.html#shop / #cart ab App.jsx hash-routing se kaam karte hain (pehle dead links the) */}
         <a href="index.html" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}><Home size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Home</span></a>
         <a href="index.html#shop" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}><Package size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Shop</span></a>
-        <a href="index.html#cart" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}><ShoppingCart size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Cart</span></a>
+        <a href="index.html#cart" aria-label={state.cartCount?`Cart, ${state.cartCount} items, ₹${state.cartTotal}`:'Cart is empty'} className="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}>{state.cartCount>0&&<span aria-hidden="true" className="absolute top-1 right-1/4 w-4 h-4 text-[9px] font-bold rounded-full flex items-center justify-center font-poppins" style={{background:'var(--accent-pink)',color:'#fff'}}>{state.cartCount>9?'9+':state.cartCount}</span>}<ShoppingCart size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Cart</span></a>
         <a href="account.html" aria-current="page" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--primary)'}}><User size={20} strokeWidth={2.5}/><span className="text-[10px] font-bold font-poppins">Account</span></a>
       </nav>
 
