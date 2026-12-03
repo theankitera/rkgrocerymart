@@ -988,64 +988,64 @@ function AboutBody({s,pc}){
 function PrivacyBody({s}){
   return(
     <div>
-      <IP><strong style={{color:'var(--dark)'}}>RK Grocery Mart</strong> ("we", "our") takes your privacy seriously. This Privacy Policy explains what information we collect when you use our site or app, how we use it, and how we protect it. This policy applies to every visitor, customer and vendor.</IP>
+      <IP><strong style={{color:'var(--dark)'}}>RK Grocery Mart</strong> ("hum", "hamara") aapki privacy ko seriously leta hai. Ye Privacy Policy samjhati hai ki jab aap hamari site ya app use karte hain to hum kaunsi jaankari lete hain, use kaise use karte hain aur use kaise surakshit rakhte hain. Ye policy har visitor, customer aur vendor par lagu hoti hai.</IP>
 
-      <IHead icon={Lock}>1. Information We Collect</IHead>
+      <IHead icon={Lock}>1. Hum Kaunsi Jaankari Lete Hain</IHead>
       <IBullets items={[
-        '<strong style="color:var(--dark)">Account details</strong> — name, mobile number, email address and delivery address (when you sign up or place an order).',
-        '<strong style="color:var(--dark)">Order information</strong> — what you ordered, order value, delivery slot, order history and preferences.',
-        '<strong style="color:var(--dark)">Payment details</strong> — we only store the payment status and reference number. Card numbers, CVV or UPI PINs are never stored on our servers — payments are processed through trusted third-party payment gateways.',
-        '<strong style="color:var(--dark)">Technical data</strong> — device type, browser, IP address, app version and crash logs (used to improve performance).',
-        '<strong style="color:var(--dark)">Communications</strong> — your conversations with us over WhatsApp, call, email or chat (RK Mart Assistant), so that we can remember your history and serve you better.',
+        '<strong style="color:var(--dark)">Account details</strong> — naam, mobile number, email address aur delivery address (jab aap sign up karte hain ya order karte hain).',
+        '<strong style="color:var(--dark)">Order ki jaankari</strong> — aapne kya order kiya, order ki value, delivery slot, order history aur aapki pasand.',
+        '<strong style="color:var(--dark)">Payment details</strong> — hum sirf payment ka status aur reference number store karte hain. Card number, CVV ya UPI PIN kabhi hamare servers par store nahi hote — payment bharosemand third-party payment gateways se hota hai.',
+        '<strong style="color:var(--dark)">Technical data</strong> — device type, browser, IP address, app version aur crash logs (performance behtar karne ke liye).',
+        '<strong style="color:var(--dark)">Baat-cheet</strong> — WhatsApp, call, email ya chat (RK Mart Assistant) par hamare saath hui aapki baatein, taaki hum aapki history yaad rakhkar behtar seva de saken.',
       ]}/>
 
-      <IHead icon={FileText}>2. How We Use Information</IHead>
+      <IHead icon={FileText}>2. Jaankari Ka Use Kaise Hota Hai</IHead>
       <IBullets items={[
-        'To process, deliver your orders and keep you updated on their status.',
-        'To verify payments, process refunds and issue invoices.',
-        'To create your account, enable login and prevent fraud or unauthorized activity.',
-        'To provide customer support — so we can look up your record for complaints or refund requests.',
-        'To personalize offers, coupons and new deals (you can opt out of your inbox at any time).',
-        'To improve site/app performance, safety and usability through analytics.',
-        'To comply with legal obligations (such as taxation or consumer law).',
+        'Aapke orders process aur deliver karne, aur unke status ki khabar dene ke liye.',
+        'Payment verify karne, refund process karne aur invoice dene ke liye.',
+        'Aapka account banane, login chalane aur fraud ya bina-ijazat activity rokne ke liye.',
+        'Customer support ke liye — taaki shikayat ya refund request par hum aapka record dekh saken.',
+        'Offers, coupons aur naye deals aapki pasand ke hisaab se dikhane ke liye (aap kabhi bhi inbox se opt out kar sakte hain).',
+        'Analytics se site/app ki performance, safety aur asaan istemal behtar karne ke liye.',
+        'Kanooni zimmedariyan nibhane ke liye (jaise tax ya consumer law).',
       ]}/>
 
-      <IHead icon={Wallet}>3. Payment Security</IHead>
-      <IP>Every payment is encrypted (SSL/TLS) and processed through PCI-DSS compliant payment partners. We neither store nor can see your card details. Payments go through Razorpay; we only store the transaction reference.</IP>
+      <IHead icon={Wallet}>3. Payment Ki Suraksha</IHead>
+      <IP>Har payment encrypted (SSL/TLS) hota hai aur PCI-DSS compliant payment partners se process hota hai. Hum aapke card ki details na store karte hain, na dekh sakte hain. Payment Razorpay se hota hai; hum sirf transaction reference store karte hain.</IP>
 
-      <IHead icon={ShieldCheck}>4. Cookies &amp; Local Storage</IHead>
-      <IP>We use cookies and browser local storage to remember your login session, cart contents, theme preference (dark/light) and your location/area. You can block cookies from your browser settings, but doing so may break features such as cart, login and checkout.</IP>
+      <IHead icon={ShieldCheck}>4. Cookies Aur Local Storage</IHead>
+      <IP>Hum cookies aur browser local storage ka use aapka login session, cart ki cheezein, theme pasand (dark/light) aur aapki location/area yaad rakhne ke liye karte hain. Aap browser settings se cookies block kar sakte hain, lekin aisa karne se cart, login aur checkout jaise features kaam karna band kar sakte hain.</IP>
 
-      <IHead icon={Users}>5. Who We Share Information With</IHead>
-      <IP>We share your information only in these limited cases:</IP>
+      <IHead icon={Users}>5. Jaankari Kiske Saath Share Hoti Hai</IHead>
+      <IP>Hum aapki jaankari sirf in seemit halaton mein share karte hain:</IP>
       <IBullets items={[
-        '<strong style="color:var(--dark)">Delivery partners</strong> — only name, address and phone number, so the order can be delivered.',
-        '<strong style="color:var(--dark)">Payment gateways</strong> — to process your payment.',
-        '<strong style="color:var(--dark)">Analytics &amp; hosting</strong> — to improve the service, with anonymized data.',
-        '<strong style="color:var(--dark)">Legal</strong> — if information is requested under a court order or legal process.',
+        '<strong style="color:var(--dark)">Delivery partners</strong> — sirf naam, address aur phone number, taaki order deliver ho sake.',
+        '<strong style="color:var(--dark)">Payment gateways</strong> — aapka payment process karne ke liye.',
+        '<strong style="color:var(--dark)">Analytics aur hosting</strong> — service behtar karne ke liye, anonymized data ke saath.',
+        '<strong style="color:var(--dark)">Kanooni</strong> — agar court order ya kanooni process se jaankari maangi jaye.',
       ]}/>
-      <IP>We <strong style={{color:'var(--dark)'}}>never sell</strong> your information, nor hand it to third parties for spam.</IP>
+      <IP>Hum aapki jaankari <strong style={{color:'var(--dark)'}}>kabhi bechte nahi</strong>, na spam ke liye third parties ko dete hain.</IP>
 
-      <IHead icon={Clock}>6. How Long We Keep Data</IHead>
-      <IP>Order and transaction records are kept for as long as tax/compliance requires (typically up to 5 years). When you delete your account, your personal details are deactivated or deleted within 30 days (except records we are legally required to retain).</IP>
+      <IHead icon={Clock}>6. Data Kitne Samay Tak Rakha Jata Hai</IHead>
+      <IP>Order aur transaction records utne samay tak rakhe jate hain jitna tax/compliance ke liye zaroori hai (aam taur par 5 saal tak). Jab aap apna account delete karte hain, to aapki personal details 30 din ke andar deactivate ya delete kar di jati hain (un records ko chhodkar jinhe kanoonan rakhna zaroori hai).</IP>
 
-      <IHead icon={CheckCircle2}>7. Your Rights</IHead>
+      <IHead icon={CheckCircle2}>7. Aapke Adhikar</IHead>
       <IBullets items={[
-        'Request a copy of the information we hold about you.',
-        'Correct inaccurate details.',
-        'Have your account and associated personal data deleted.',
-        'Opt out of marketing emails/SMS.',
-        'For any request: email <strong style="color:var(--dark)">support@rkgrocerymart.com</strong> — we respond within 7 working days.',
+        'Hamare paas maujood aapki jaankari ki copy maangna.',
+        'Galat details sahi karwana.',
+        'Apna account aur usse judi personal data delete karwana.',
+        'Marketing emails/SMS se opt out karna.',
+        'Kisi bhi request ke liye: email <strong style="color:var(--dark)">support@rkgrocerymart.com</strong> — hum 7 working days ke andar jawab dete hain.',
       ]}/>
 
-      <IHead icon={ShieldCheck}>8. Children&#39;s Privacy</IHead>
-      <IP>Our services are not directed at children under 18. We do not knowingly collect information from children. If you believe we have inadvertently collected a child&#39;s information, let us know — we will delete it immediately.</IP>
+      <IHead icon={ShieldCheck}>8. Bachchon Ki Privacy</IHead>
+      <IP>Hamari services 18 saal se kam umar ke bachchon ke liye nahi hain. Hum jaan-bujhkar bachchon se jaankari nahi lete. Agar aapko lagta hai ki galti se kisi bachche ki jaankari hamare paas aa gayi hai, to humein batayein — hum use turant delete kar denge.</IP>
 
-      <IHead icon={FileText}>9. Changes to This Policy</IHead>
-      <IP>We may update this policy from time to time. For significant changes, we will notify you through a prominent notice on the site or by SMS. Continuing to use the service means you accept the updated policy.</IP>
+      <IHead icon={FileText}>9. Is Policy Mein Badlav</IHead>
+      <IP>Hum samay-samay par ye policy update kar sakte hain. Bade badlavon ke liye hum site par saaf notice ya SMS se aapko batayenge. Service use karte rehne ka matlab hai ki aap updated policy se sehmat hain.</IP>
 
-      <ICall title="Questions About Your Privacy" icon={Mail}>
-        Need access, correction or deletion of your data? 📧 Email us at <strong>support@rkgrocerymart.com</strong>{s?.contact?<> or call 📞 <strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong></>:null}. We will respond to your request within 7 working days.
+      <ICall title="Privacy Ko Lekar Sawaal" icon={Mail}>
+        Apne data ko dekhna, sahi karwana ya delete karwana hai? 📧 Humein email karein <strong>support@rkgrocerymart.com</strong>{s?.contact?<> ya call karein 📞 <strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong></>:null}. Hum aapki request ka jawab 7 working days ke andar denge.
       </ICall>
     </div>
   );
@@ -1993,7 +1993,7 @@ export default function App(){
           <div className="mt-6 md:mt-8"><Footer shopSettings={shopSettings} onNav={setPage}/></div>
         </InfoPage>}
         {page==='privacy'&&<InfoPage title="Privacy Policy" activeKey="privacy" onNav={setPage}
-          subtitle="Your information is our responsibility — what we collect, how we use it and how we protect it."
+          subtitle="Aapki jaankari hamari zimmedari hai — hum kya lete hain, kaise use karte hain aur kaise surakshit rakhte hain."
           body={shopSettings.privacy_policy} fallback={<PrivacyBody s={shopSettings}/>}>
           <div className="mt-6 md:mt-8"><Footer shopSettings={shopSettings} onNav={setPage}/></div>
         </InfoPage>}
