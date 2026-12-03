@@ -153,7 +153,7 @@ function OverviewTab({ state, switchTab }) {
     <>
       <Card title="Recent Orders" icon="📦" action={<CardActionBtn onClick={()=>switchTab('orders')}>View All</CardActionBtn>} noBody>
         {recentOrders.length
-          ? recentOrders.map(o=><OrderRow key={o.id} o={o}/>)
+          ? recentOrders.map(o=><OrderRow key={o.id} o={o} onClick={()=>switchTab('orders')} ariaLabel={`Order ${o.order_number} — orders mein dekhein`}/>)
           : <EmptyState icon="🛒" title="Koi order nahi abhi tak" sub="Apna pehla order place karo!" cta="Shop Now →" onCta={()=>window.location.href='index.html'}/>}
       </Card>
 
@@ -165,12 +165,12 @@ function OverviewTab({ state, switchTab }) {
             {i:'❤️',t:'My Wishlist',  s:'Saved products',     fn:()=>switchTab('wishlist')},
             {i:'🎁',t:'Refer & Earn', s:'Get ₹30 cashback',   fn:()=>switchTab('rewards')},
           ].map(a=>(
-            <div key={a.t} onClick={a.fn} className="rounded-xl p-3.5 cursor-pointer transition-all hover:-translate-y-0.5"
+            <button type="button" key={a.t} onClick={a.fn} className="rounded-xl p-3.5 cursor-pointer transition-all hover:-translate-y-0.5 text-left w-full"
               style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>
               <div className="text-2xl mb-1.5">{a.i}</div>
               <div className="text-xs font-extrabold font-poppins" style={{color:'var(--dark)'}}>{a.t}</div>
               <div className="text-[10px] font-poppins mt-0.5" style={{color:'var(--muted)'}}>{a.s}</div>
-            </div>
+            </button>
           ))}
         </div>
       </Card>
@@ -178,9 +178,18 @@ function OverviewTab({ state, switchTab }) {
   );
 }
 
-function OrderRow({ o, onClick, onReorder }) {
+function OrderRow({ o, onClick, onReorder, ariaLabel }) {
+  // A11y: row click se order khulta hai, isliye keyboard (Enter/Space) se bhi
+  // khule. Andar "Buy Again" button hai, isliye asli <button> nahi ban sakta
+  // (button ke andar button invalid) — role="button" + key handler. Key event
+  // sirf row par hi lage, Buy Again par nahi (target check).
+  const keyProps = onClick ? {
+    role:'button', tabIndex:0,
+    'aria-label': ariaLabel || `Order ${o.order_number} details dekhein`,
+    onKeyDown:e=>{ if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); onClick(); } },
+  } : {};
   return (
-    <div onClick={onClick} className="flex gap-3 items-start px-4 md:px-5 py-3.5 cursor-pointer transition-colors last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
+    <div onClick={onClick} {...keyProps} className={`flex gap-3 items-start px-4 md:px-5 py-3.5 transition-colors last:border-b-0 ${onClick?'cursor-pointer':''}`} style={{borderBottom:'1px solid var(--border)'}}>
       <div className="w-11 h-11 rounded-xl flex items-center justify-center text-xl flex-shrink-0" style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>🛒</div>
       <div className="flex-1 min-w-0">
         <div className="text-[13px] font-extrabold font-poppins" style={{color:'var(--dark)'}}>{o.order_number}</div>
@@ -640,7 +649,7 @@ function NotificationsTab({ state, setState, showToast }) {
     >
       {state.notifications.length
         ? state.notifications.map(n=>(
-          <div key={n.id} onClick={()=>markRead(n)} className="flex gap-3 items-start px-4 md:px-5 py-3.5 cursor-pointer last:border-b-0" style={{borderBottom:'1px solid var(--border)', background:!n.is_read?'var(--primary-light)':'transparent'}}>
+          <button type="button" key={n.id} onClick={()=>markRead(n)} aria-label={`${n.title||'Notification'}${n.is_read?'':' (unread — read mark karein)'}`} className="flex gap-3 items-start px-4 md:px-5 py-3.5 cursor-pointer last:border-b-0 w-full text-left border-0" style={{borderBottom:'1px solid var(--border)', background:!n.is_read?'var(--primary-light)':'transparent'}}>
             <div className="w-10 h-10 rounded-xl flex items-center justify-center text-base flex-shrink-0" style={{background:notifColor(n.type)}}>{notifIcon(n.type)}</div>
             <div className="flex-1 min-w-0">
               <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{n.title||'Notification'}</div>
@@ -648,7 +657,7 @@ function NotificationsTab({ state, setState, showToast }) {
               <div className="text-[10px] font-poppins mt-1" style={{color:'var(--muted)'}}>{fmtTime(n.created_at)}</div>
             </div>
             {!n.is_read?<div className="w-2 h-2 rounded-full mt-1.5 flex-shrink-0" style={{background:'var(--primary)'}}/>:<div className="w-2 h-2 rounded-full mt-1.5 flex-shrink-0" style={{background:'var(--border)'}}/>}
-          </div>
+          </button>
         ))
         : <EmptyState icon="🔔" title="Koi notification nahi" sub="Offers aur order updates yahan dikhenge"/>}
     </Card>
@@ -920,15 +929,20 @@ function SettingsTab({ switchTab, user, showToast }) {
   return (
     <>
       <Card title="Settings" icon="⚙️" noBody>
-        {rows.map(r=>(
-          <div key={r.label} onClick={r.fn||undefined} className={`flex items-center justify-between px-4 md:px-5 py-3.5 last:border-b-0 ${r.fn?'cursor-pointer':''}`} style={{borderBottom:'1px solid var(--border)'}}>
+        {rows.map(r=>{
+          // A11y: action wali row asli <button> (keyboard se chale), bina
+          // action wali (App Version) plain div hi rahe.
+          const Row = r.fn ? 'button' : 'div';
+          return (
+          <Row key={r.label} {...(r.fn?{type:'button'}:{})} onClick={r.fn||undefined} className={`flex items-center justify-between px-4 md:px-5 py-3.5 last:border-b-0 w-full text-left border-0 bg-transparent ${r.fn?'cursor-pointer':''}`} style={{borderBottom:'1px solid var(--border)'}}>
             <div className="flex items-center gap-3">
               <div className="w-[38px] h-[38px] rounded-xl flex items-center justify-center text-base flex-shrink-0" style={{background:r.bg}}>{r.icon}</div>
               <div><div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{r.label}</div><div className="text-[11px] font-poppins mt-0.5" style={{color:'var(--muted)'}}>{r.sub}</div></div>
             </div>
             {r.fn&&<ChevronRight size={16} style={{color:'var(--muted)'}}/>}
-          </div>
-        ))}
+          </Row>
+          );
+        })}
       </Card>
 
       <Card title="Payment Methods" icon="💳" noBody>
