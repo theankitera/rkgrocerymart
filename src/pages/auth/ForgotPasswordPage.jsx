@@ -60,10 +60,10 @@ export default function ForgotPasswordPage() {
 
             <form onSubmit={e => { e.preventDefault(); handleReset(); }}>
             <div className="field-group">
-              <div className="field-label">📧 Registered Email</div>
+              <label className="field-label" htmlFor="forgot-email">📧 Registered Email</label>
               <div className="field-wrap">
                 <span className="field-icon">✉️</span>
-                <input className="field-input" type="email" inputMode="email" autoComplete="email" name="email"
+                <input className="field-input" type="email" inputMode="email" autoComplete="email" name="email" id="forgot-email" aria-label="Registered Email"
                   placeholder="aapka@email.com" value={email} onChange={e => setEmail(e.target.value)}/>
               </div>
             </div>

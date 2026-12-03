@@ -316,14 +316,14 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
               <p className="text-xs font-bold font-poppins mb-2" style={{color:'var(--dark)'}}>Apna review likhein:</p>
               <div className="flex items-center gap-1 mb-2">
                 {[1,2,3,4,5].map(s=>(
-                  <button key={s} type="button" onClick={()=>setRvRating(s)} aria-label={`${s} star`}
+                  <button key={s} type="button" onClick={()=>setRvRating(s)} aria-label={`${s} star rating`} aria-pressed={s===rvRating}
                     className="p-1 transition-transform hover:scale-125 active:scale-90">
                     <Star size={20} style={{color:s<=rvRating?'#B45309':'var(--border)',fill:s<=rvRating?'#B45309':'transparent'}}/>
                   </button>
                 ))}
                 <span className="text-xs font-poppins ml-2" style={{color:'var(--gray)'}}>{rvRating}/5</span>
               </div>
-              <textarea value={rvComment} onChange={e=>setRvComment(e.target.value)} rows={2}
+              <textarea value={rvComment} onChange={e=>setRvComment(e.target.value)} rows={2} name="review" aria-label="Apna review likhein"
                 placeholder="Product ka experience share karein…"
                 className="w-full rounded-xl px-3 py-2.5 text-sm font-poppins outline-none resize-none"
                 style={{border:'1.5px solid var(--border)',background:'var(--card-bg)',color:'var(--dark)'}}/>
