@@ -39,7 +39,7 @@ export const escapeHtml = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</
 export function MsgBox({ type, html }) {
   if (!html) return null;
   return (
-    <div className={`msg-box ${type}`} style={{display:'flex'}}>
+    <div className={`msg-box ${type}`} style={{display:'flex'}} role={type === 'error' ? 'alert' : 'status'}>
       <span className="msg-icon">{type === 'error' ? '⚠️' : '✅'}</span>
       <span dangerouslySetInnerHTML={{__html: html}}/>
     </div>
