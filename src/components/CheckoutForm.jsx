@@ -380,7 +380,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
         <div className="mt-2.5 pt-2 " style={{borderTop:'1px dashed var(--border)'}}>
           {!appliedCoupon?(
             <div className="flex gap-2">
-              <input className="flex-1 min-w-0 px-3 py-2 rounded-xl text-xs font-poppins outline-none" style={inputStyle} placeholder="Coupon code" name="coupon" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="done" aria-label="Coupon code" value={couponCode} onChange={e=>{setCouponCode(e.target.value.toUpperCase());setCouponError('');}}/>
+              <input className="flex-1 min-w-0 px-3 py-2 rounded-xl text-xs font-poppins outline-none" style={inputStyle} placeholder="Coupon code" name="coupon" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="done" aria-label="Coupon code" aria-invalid={couponError?true:undefined} aria-describedby={couponError?'co-coupon-error':undefined} value={couponCode} onChange={e=>{setCouponCode(e.target.value.toUpperCase());setCouponError('');}}/>
               <button type="button" className="addr-add-btn px-3.5 rounded-xl text-xs font-bold font-poppins flex-shrink-0" style={{background:'var(--primary-light)',color:'var(--primary-dark)',width:'auto',flexShrink:0}} disabled={couponChecking||!couponCode.trim()} onClick={handleApplyCoupon}>{couponChecking?'...':'Apply'}</button>
             </div>
           ):(
@@ -389,7 +389,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
               <button type="button" aria-label="Coupon hatayein" onClick={handleRemoveCoupon} style={{background:'none',border:'none',color:'var(--gray)',cursor:'pointer',padding:'6px 10px',minHeight:32,minWidth:32}}>✕</button>
             </div>
           )}
-          {couponError&&<div className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert">⚠️ {couponError}</div>}
+          {couponError&&<div id="co-coupon-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert">⚠️ {couponError}</div>}
         </div>
         {/* Reward points redeem — 100 pts = ₹10 (server-side validated) */}
         {user&&maxRewardPts>=100&&(
@@ -431,8 +431,8 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
         <label className={labelCls} htmlFor="co-name" style={{color:'var(--gray)'}}>Aapka naam</label>
         <input id="co-name" name="name" autoComplete="name" autoCapitalize="words" className={inputCls} style={inputStyle} placeholder="Aapka naam *" value={f.name} onChange={e=>setF({...f,name:e.target.value})}/>
         <label className={labelCls} htmlFor="co-phone" style={{color:'var(--gray)'}}>Mobile number</label>
-        <input id="co-phone" name="phone" autoComplete="tel-national" enterKeyHint="next" className={inputCls} style={inputStyle} type="tel" inputMode="numeric" maxLength="10" placeholder="10-digit mobile number *" value={f.phone} onChange={e=>setF({...f,phone:e.target.value.replace(/\D/g,'').slice(0,10)})} onBlur={()=>setPhoneTouched(true)}/>
-        {phoneTouched&&!isPhoneValid&&<div className="text-[11px] font-poppins font-semibold -mt-2" style={{color:'var(--red)'}} role="alert">⚠️ Sahi 10-digit mobile number daalein (jaise 9876543210)</div>}
+        <input id="co-phone" name="phone" autoComplete="tel-national" enterKeyHint="next" className={inputCls} style={inputStyle} type="tel" inputMode="numeric" maxLength="10" placeholder="10-digit mobile number *" value={f.phone} aria-invalid={phoneTouched&&!isPhoneValid?true:undefined} aria-describedby={phoneTouched&&!isPhoneValid?'co-phone-error':undefined} onChange={e=>setF({...f,phone:e.target.value.replace(/\D/g,'').slice(0,10)})} onBlur={()=>setPhoneTouched(true)}/>
+        {phoneTouched&&!isPhoneValid&&<div id="co-phone-error" className="text-[11px] font-poppins font-semibold -mt-2" style={{color:'var(--red)'}} role="alert">⚠️ Sahi 10-digit mobile number daalein (jaise 9876543210)</div>}
       </div>
 
       <div className={`co-card ${cardCls}`} style={cardStyle}>
