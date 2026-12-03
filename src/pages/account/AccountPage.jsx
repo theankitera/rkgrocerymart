@@ -409,24 +409,24 @@ function AddressesTab({ state, setState, showToast }) {
         <Card title={f.id?'✏️ Edit Address':'➕ New Address'}>
           <div className="mb-3">
             <label className={labelCls} style={{color:'var(--gray)'}}>Label</label>
-            <input className={inputCls} style={inputStyle} name="address-label" autoComplete="off" placeholder="e.g. Home / Office" value={f.label||''} onChange={e=>upd({label:e.target.value})}/>
+            <input className={inputCls} style={inputStyle} name="address-label" aria-label="Address label" autoComplete="off" placeholder="e.g. Home / Office" value={f.label||''} onChange={e=>upd({label:e.target.value})}/>
           </div>
           <div className="mb-3">
             <label className={labelCls} style={{color:'var(--gray)'}}>Address Line 1 *</label>
-            <input className={inputCls} style={inputStyle} name="address-line1" autoComplete="address-line1" placeholder="House no., Street name" value={f.line1||''} onChange={e=>upd({line1:e.target.value})}/>
+            <input className={inputCls} style={inputStyle} name="address-line1" aria-label="Address Line 1" autoComplete="address-line1" placeholder="House no., Street name" value={f.line1||''} onChange={e=>upd({line1:e.target.value})}/>
           </div>
           <div className="mb-3">
             <label className={labelCls} style={{color:'var(--gray)'}}>Address Line 2 (Landmark) *</label>
-            <input className={inputCls} style={inputStyle} name="address-line2" autoComplete="address-line2" placeholder="Mohalla, Landmark" value={f.line2||''} onChange={e=>upd({line2:e.target.value})}/>
+            <input className={inputCls} style={inputStyle} name="address-line2" aria-label="Address Line 2 (Landmark)" autoComplete="address-line2" placeholder="Mohalla, Landmark" value={f.line2||''} onChange={e=>upd({line2:e.target.value})}/>
           </div>
           <div className="grid grid-cols-2 gap-2.5 mb-3">
             <div>
               <label className={labelCls} style={{color:'var(--gray)'}}>City *</label>
-              <input className={inputCls} style={inputStyle} name="city" autoComplete="address-level2" autoCapitalize="words" value={f.city||''} onChange={e=>upd({city:e.target.value})}/>
+              <input className={inputCls} style={inputStyle} name="city" aria-label="City" autoComplete="address-level2" autoCapitalize="words" value={f.city||''} onChange={e=>upd({city:e.target.value})}/>
             </div>
             <div>
               <label className={labelCls} style={{color:'var(--gray)'}}>Pincode *</label>
-              <input className={inputCls} style={inputStyle} name="postal-code" autoComplete="postal-code" inputMode="numeric" placeholder="6-digit pincode" type="tel" value={f.pincode||''} maxLength={6} onChange={e=>upd({pincode:e.target.value.replace(/\D/g,'').slice(0,6)})}/>
+              <input className={inputCls} style={inputStyle} name="postal-code" aria-label="Pincode" autoComplete="postal-code" inputMode="numeric" placeholder="6-digit pincode" type="tel" value={f.pincode||''} maxLength={6} onChange={e=>upd({pincode:e.target.value.replace(/\D/g,'').slice(0,6)})}/>
             </div>
           </div>
           <div className="flex items-center gap-2.5 mb-4">
@@ -501,15 +501,15 @@ function ProfileTab({ state, setState, showToast }) {
 
       <div className="mb-3">
         <label className={labelCls} style={{color:'var(--gray)'}}>Full Name *</label>
-        <input className={inputCls} style={inputStyle} name="name" autoComplete="name" autoCapitalize="words" value={name} onChange={e=>setName(e.target.value)} placeholder="Aapka naam"/>
+        <input className={inputCls} style={inputStyle} name="name" aria-label="Full Name" autoComplete="name" autoCapitalize="words" value={name} onChange={e=>setName(e.target.value)} placeholder="Aapka naam"/>
       </div>
       <div className="mb-3">
         <label className={labelCls} style={{color:'var(--gray)'}}>Email</label>
-        <input className={inputCls} style={{...inputStyle, background:'var(--light)', color:'var(--gray)', cursor:'not-allowed'}} name="email" autoComplete="email" type="email" value={p.email||''} readOnly placeholder="Email"/>
+        <input className={inputCls} style={{...inputStyle, background:'var(--light)', color:'var(--gray)', cursor:'not-allowed'}} name="email" aria-label="Email" autoComplete="email" type="email" value={p.email||''} readOnly placeholder="Email"/>
       </div>
       <div className="mb-3">
         <label className={labelCls} style={{color:'var(--gray)'}}>Phone Number</label>
-        <input className={inputCls} style={inputStyle} name="phone" autoComplete="tel-national" inputMode="numeric" value={phone} onChange={e=>setPhone(e.target.value.replace(/\D/g,'').slice(0,10))} placeholder="10-digit mobile" type="tel" maxLength={10}/>
+        <input className={inputCls} style={inputStyle} name="phone" aria-label="Phone Number" autoComplete="tel-national" inputMode="numeric" value={phone} onChange={e=>setPhone(e.target.value.replace(/\D/g,'').slice(0,10))} placeholder="10-digit mobile" type="tel" maxLength={10}/>
       </div>
       <div className="rounded-xl px-3.5 py-3 text-[12px] font-poppins leading-relaxed mb-3.5" style={{background:'var(--tint-neutral-bg)', border:'1.5px solid var(--tint-neutral-border)', color:'var(--tint-neutral-text)'}}>
         📅 Member since: <b>{memberSince(p.created_at||state.user?.created_at)}</b>
@@ -813,20 +813,20 @@ function ChangePasswordModal({ onClose, showToast }) {
         <form onSubmit={submit}>
           <div className="mb-3">
             <div className="text-[11px] font-bold font-poppins mb-1" style={{ color:'var(--muted)' }}>Current Password</div>
-            <input type={showPw ? 'text' : 'password'} value={cur} onChange={e=>setCur(e.target.value)} placeholder="Abhi wala password" style={inputStyle} autoComplete="current-password"/>
+            <input type={showPw ? 'text' : 'password'} value={cur} onChange={e=>setCur(e.target.value)} name="current-password" aria-label="Current Password" placeholder="Abhi wala password" style={inputStyle} autoComplete="current-password"/>
           </div>
           <div className="mb-3">
             <div className="text-[11px] font-bold font-poppins mb-1" style={{ color:'var(--muted)' }}>Naya Password</div>
-            <input type={showPw ? 'text' : 'password'} value={pw} onChange={e=>setPw(e.target.value)} placeholder="Kam se kam 6 characters" style={inputStyle} autoComplete="new-password"/>
+            <input type={showPw ? 'text' : 'password'} value={pw} onChange={e=>setPw(e.target.value)} name="new-password" aria-label="Naya Password" placeholder="Kam se kam 6 characters" style={inputStyle} autoComplete="new-password"/>
           </div>
           <div className="mb-3">
             <div className="text-[11px] font-bold font-poppins mb-1" style={{ color:'var(--muted)' }}>Dobara Password</div>
-            <input type={showPw ? 'text' : 'password'} value={pw2} onChange={e=>setPw2(e.target.value)} placeholder="Wahi password likhein" style={inputStyle} autoComplete="new-password"/>
+            <input type={showPw ? 'text' : 'password'} value={pw2} onChange={e=>setPw2(e.target.value)} name="confirm-password" aria-label="Dobara Password" placeholder="Wahi password likhein" style={inputStyle} autoComplete="new-password"/>
           </div>
           <label className="flex items-center gap-2 mb-3 cursor-pointer" style={{ fontSize:12, color:'var(--muted)', fontFamily:'Poppins' }}>
             <input type="checkbox" checked={showPw} onChange={e=>setShowPw(e.target.checked)}/> Password dikhayein
           </label>
-          {err && <div className="text-[11px] font-poppins mb-3" style={{ color:'#DC2626' }}>⚠️ {err}</div>}
+          {err && <div role="alert" className="text-[11px] font-poppins mb-3" style={{ color:'#DC2626' }}>⚠️ {err}</div>}
           <button type="submit" disabled={busy} className="w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm"
             style={{ background:'linear-gradient(135deg,var(--primary),var(--primary-dark))', opacity: busy?0.6:1 }}>
             {busy ? 'Update ho raha hai…' : 'Password Update Karo'}
