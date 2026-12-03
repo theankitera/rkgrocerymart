@@ -1150,7 +1150,7 @@ function ShippingBody({s}){
         head={['Service','Details','Charges']}
         rows={[
           ['⏱️ Standard Delivery',(s?.open_time&&s?.close_time)?`20–55 minute (avg.), ${fmtT(s.open_time)} – ${fmtT(s.close_time)}`:'20–55 minute (avg.)','0–5 km FREE, 5–8 km ₹30'],
-          ['🛒 Minimum order','₹499 se kam ka order nahi liya jaata','₹499'],
+          ['🛒 Minimum order',s?.min_order?`₹${s.min_order} se kam ka order nahi liya jaata`:'Minimum order checkout par dikh jaayega',s?.min_order?`₹${s.min_order}`:'—'],
           ['📍 Delivery area','Dukaan se 8 km ke andar (shop settings se)','Distance ke hisaab se'],
           ['⏰ Delivery time','Order karne ke baad aam taur par 20–55 minute','Same-day delivery'],
         ]}
@@ -1951,6 +1951,10 @@ export default function App(){
           {(shopSettings.announcement
             ?[shopSettings.announcement,shopSettings.announcement]
             :[...TICKER,...TICKER]
+              .map(t=>t.includes('{min_order}')
+                ?(shopSettings.min_order?t.replace('{min_order}',shopSettings.min_order):null)
+                :t)
+              .filter(Boolean)
           ).map((t,i)=><span key={i} className="ticker-item">✦ {t}</span>)}
         </div>
       </div>
