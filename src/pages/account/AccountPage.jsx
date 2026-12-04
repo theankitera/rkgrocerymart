@@ -795,6 +795,7 @@ function ChangePasswordModal({ onClose, showToast }) {
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [errField, setErrField] = useState(''); // 'cur' | 'pw' | 'pw2' (aria-invalid ke liye)
   // A11y: password modal Escape se band ho (baaki modals jaisa).
   useEffect(()=>{
     const h=e=>{if(e.key==='Escape')onClose();};
@@ -804,10 +805,10 @@ function ChangePasswordModal({ onClose, showToast }) {
 
   async function submit(e) {
     e?.preventDefault();
-    setErr('');
-    if (!cur)          { setErr('Current password daalein'); return; }
-    if (pw.length < 6) { setErr('Naya password kam se kam 6 characters ka hona chahiye'); return; }
-    if (pw !== pw2)    { setErr('Dono password match nahi kar rahe'); return; }
+    setErr(''); setErrField('');
+    if (!cur)          { setErrField('cur'); setErr('Current password daalein'); document.getElementById('acc-pw-current')?.focus(); return; }
+    if (pw.length < 6) { setErrField('pw'); setErr('Naya password kam se kam 6 characters ka hona chahiye'); document.getElementById('acc-pw-new')?.focus(); return; }
+    if (pw !== pw2)    { setErrField('pw2'); setErr('Dono password match nahi kar rahe'); document.getElementById('acc-pw-confirm')?.focus(); return; }
     setBusy(true);
     try {
       // Project me "current password required" setting ON hai — isliye
@@ -821,7 +822,7 @@ function ChangePasswordModal({ onClose, showToast }) {
       const m = e2?.message || '';
       const code = e2?.code || '';
       if (code === 'current_password_mismatch' || m.includes('Current password')) {
-        setErr('Current password galat hai — sahi password daalein');
+        setErrField('cur'); setErr('Current password galat hai — sahi password daalein'); document.getElementById('acc-pw-current')?.focus();
       } else if (m.includes('recent login') || m.includes('session')) {
         setErr('Security ke liye dubara login karke try karein (session expiry). Forgot password link bhi use kar sakte hain.');
       } else {
@@ -842,21 +843,21 @@ function ChangePasswordModal({ onClose, showToast }) {
         </div>
         <form onSubmit={submit}>
           <div className="mb-3">
-            <div className="text-[11px] font-bold font-poppins mb-1" style={{ color:'var(--muted)' }}>Current Password</div>
-            <input type={showPw ? 'text' : 'password'} value={cur} onChange={e=>setCur(e.target.value)} name="current-password" aria-label="Current Password" placeholder="Abhi wala password" style={inputStyle} autoComplete="current-password"/>
+            <label htmlFor="acc-pw-current" className="block text-[11px] font-bold font-poppins mb-1" style={{ color:'var(--muted)' }}>Current Password</label>
+            <input id="acc-pw-current" type={showPw ? 'text' : 'password'} value={cur} onChange={e=>{setCur(e.target.value);if(errField==='cur')setErrField('');}} name="current-password" aria-invalid={errField==='cur'?true:undefined} aria-describedby={errField==='cur'?'acc-pw-error':undefined} placeholder="Abhi wala password" style={inputStyle} autoComplete="current-password"/>
           </div>
           <div className="mb-3">
-            <div className="text-[11px] font-bold font-poppins mb-1" style={{ color:'var(--muted)' }}>Naya Password</div>
-            <input type={showPw ? 'text' : 'password'} value={pw} onChange={e=>setPw(e.target.value)} name="new-password" aria-label="Naya Password" placeholder="Kam se kam 6 characters" style={inputStyle} autoComplete="new-password"/>
+            <label htmlFor="acc-pw-new" className="block text-[11px] font-bold font-poppins mb-1" style={{ color:'var(--muted)' }}>Naya Password</label>
+            <input id="acc-pw-new" type={showPw ? 'text' : 'password'} value={pw} onChange={e=>{setPw(e.target.value);if(errField==='pw')setErrField('');}} name="new-password" aria-invalid={errField==='pw'?true:undefined} aria-describedby={errField==='pw'?'acc-pw-error':undefined} placeholder="Kam se kam 6 characters" style={inputStyle} autoComplete="new-password"/>
           </div>
           <div className="mb-3">
-            <div className="text-[11px] font-bold font-poppins mb-1" style={{ color:'var(--muted)' }}>Dobara Password</div>
-            <input type={showPw ? 'text' : 'password'} value={pw2} onChange={e=>setPw2(e.target.value)} name="confirm-password" aria-label="Dobara Password" placeholder="Wahi password likhein" style={inputStyle} autoComplete="new-password"/>
+            <label htmlFor="acc-pw-confirm" className="block text-[11px] font-bold font-poppins mb-1" style={{ color:'var(--muted)' }}>Dobara Password</label>
+            <input id="acc-pw-confirm" type={showPw ? 'text' : 'password'} value={pw2} onChange={e=>{setPw2(e.target.value);if(errField==='pw2')setErrField('');}} name="confirm-password" aria-invalid={errField==='pw2'?true:undefined} aria-describedby={errField==='pw2'?'acc-pw-error':undefined} placeholder="Wahi password likhein" style={inputStyle} autoComplete="new-password"/>
           </div>
           <label className="flex items-center gap-2 mb-3 cursor-pointer" style={{ fontSize:12, color:'var(--muted)', fontFamily:'Poppins' }}>
             <input type="checkbox" checked={showPw} onChange={e=>setShowPw(e.target.checked)}/> Password dikhayein
           </label>
-          {err && <div role="alert" className="text-[11px] font-poppins mb-3" style={{ color:'#DC2626' }}>⚠️ {err}</div>}
+          {err && <div id="acc-pw-error" role="alert" className="text-[11px] font-poppins mb-3" style={{ color:'#DC2626' }}>⚠️ {err}</div>}
           <button type="submit" disabled={busy} className="w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm"
             style={{ background:'linear-gradient(135deg,var(--primary),var(--primary-dark))', opacity: busy?0.6:1 }}>
             {busy ? 'Update ho raha hai…' : 'Password Update Karo'}
