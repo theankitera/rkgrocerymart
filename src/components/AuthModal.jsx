@@ -93,6 +93,8 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
   const [loading, setLoading] = useState(false);
   const [socialLoading, setSocialLoading] = useState(null); // 'google' | 'facebook' | null
   const [error,   setError]   = useState(null); // string | {text,link}
+  const [errField, setErrField] = useState(''); // kis field ki validation galti hai (aria-invalid ke liye)
+  const fail = (field, msg) => { setErrField(field); setError(msg); };
   const [success, setSuccess] = useState('');
   const social = useSocialProviders();
 
@@ -100,9 +102,9 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
 
   async function handleLogin(e) {
     e?.preventDefault();
-    setError(null); setSuccess('');
-    if (!email || !email.includes('@')) { setError('Sahi email address daalein!'); return; }
-    if (!password)                       { setError('Password daalein!'); return; }
+    setError(null); setSuccess(''); setErrField('');
+    if (!email || !email.includes('@')) { fail('email', 'Sahi email address daalein!'); return; }
+    if (!password)                       { fail('password', 'Password daalein!'); return; }
     // Fix: remember preference ab sach mein storage choose karta hai (dead rk_user key hata di)
     try { setRememberPreference(remember); } catch (e) {}
     setLoading(true);
@@ -119,13 +121,13 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
 
   async function handleSignup(e) {
     e?.preventDefault();
-    setError(null); setSuccess('');
-    if (!firstName.trim())              { setError('Pehla naam daalein!'); return; }
-    if (!suEmail || !suEmail.includes('@')) { setError('Sahi email daalein!'); return; }
-    if (suPassword.length < 6)          { setError('Password kam se kam 6 characters ka hona chahiye!'); return; }
-    if (suPassword !== confirm)         { setError('Dono passwords match nahi kar rahe!'); return; }
-    if (!terms)                         { setError('Terms & Conditions accept karein!'); return; }
-    if (phone.trim() && !/^[6-9]\d{9}$/.test(phone.trim())) { setError('Sahi 10-digit mobile number daalein!'); return; }
+    setError(null); setSuccess(''); setErrField('');
+    if (!firstName.trim())              { fail('firstName', 'Pehla naam daalein!'); return; }
+    if (!suEmail || !suEmail.includes('@')) { fail('suEmail', 'Sahi email daalein!'); return; }
+    if (suPassword.length < 6)          { fail('suPassword', 'Password kam se kam 6 characters ka hona chahiye!'); return; }
+    if (suPassword !== confirm)         { fail('confirm', 'Dono passwords match nahi kar rahe!'); return; }
+    if (!terms)                         { fail('terms', 'Terms & Conditions accept karein!'); return; }
+    if (phone.trim() && !/^[6-9]\d{9}$/.test(phone.trim())) { fail('phone', 'Sahi 10-digit mobile number daalein!'); return; }
     const fullName = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
     // Fix: referral link (?ref=CODE) user_metadata mein — DB trigger register karta hai
     const refCode = new URLSearchParams(window.location.search).get('ref') || '';
@@ -149,7 +151,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
   // Social (OAuth) login/signup — browser redirect hoga, wapas aane par
   // App.jsx ka onAuthStateChange session utha lega (email flow jaisa hi).
   async function handleOAuth(provider) {
-    setError(null); setSuccess('');
+    setError(null); setSuccess(''); setErrField('');
     if (!social.ready) return; // preflight abhi chal raha hai
     if (!social[provider]) { setError(SOCIAL_DISABLED_MSG); return; }
     setSocialLoading(provider);
@@ -158,7 +160,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
     if (msg) setError(msg);
   }
 
-  const switchTo = (m) => { setError(null); setSuccess(''); setEmailSent(false); onSwitchMode(m); };
+  const switchTo = (m) => { setError(null); setSuccess(''); setErrField(''); setEmailSent(false); onSwitchMode(m); };
 
   // Scroll container ko mode change par top par le aao — signup form (lambi)
   // khulte hi user ko uski shuruaat dikhe, beech/bottom se nahi.
@@ -225,7 +227,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
 
         <div className="px-5 pt-4 pb-6">
           {error && (
-            <div role="alert" className="flex items-start gap-2 rounded-xl px-3 py-2.5 mb-3 text-xs font-poppins font-semibold" style={{ background: 'var(--tint-red-bg)', color: 'var(--tint-red-text)' }}>
+            <div id="auth-modal-error" role="alert" className="flex items-start gap-2 rounded-xl px-3 py-2.5 mb-3 text-xs font-poppins font-semibold" style={{ background: 'var(--tint-red-bg)', color: 'var(--tint-red-text)' }}>
               <span>⚠️</span>
               <span>{typeof error === 'string' ? error : (
                 <>{error.text} {error.link && <button type="button" onClick={() => switchTo('login')} className="underline font-bold">Login karein →</button>}</>
@@ -261,11 +263,11 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
             <form onSubmit={handleLogin} className="space-y-3">
               <FieldWrap icon={Mail}>
                 <input type="email" name="email" aria-label="Email address" inputMode="email" autoComplete="email" placeholder="aapka@email.com"
-                  value={email} onChange={e => setEmail(e.target.value)} className={inputCls} style={inputStyle} />
+                  value={email} onChange={e => { setEmail(e.target.value); if (errField==='email') setErrField(''); }} aria-invalid={errField==='email'?true:undefined} aria-describedby={errField==='email'?'auth-modal-error':undefined} className={inputCls} style={inputStyle} />
               </FieldWrap>
               <FieldWrap icon={Lock}>
                 <input type={showPw ? 'text' : 'password'} name="password" aria-label="Password" autoComplete="current-password" placeholder="Password"
-                  value={password} onChange={e => setPassword(e.target.value)} className={inputCls} style={inputStyle} />
+                  value={password} onChange={e => { setPassword(e.target.value); if (errField==='password') setErrField(''); }} aria-invalid={errField==='password'?true:undefined} aria-describedby={errField==='password'?'auth-modal-error':undefined} className={inputCls} style={inputStyle} />
                 <button type="button" aria-label={showPw ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw} onClick={() => setShowPw(v => !v)} className="absolute right-3" style={{ color: 'var(--gray)' }}>
                   {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -328,7 +330,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
               <div className="grid grid-cols-2 gap-2.5">
                 <FieldWrap icon={UserIcon}>
                   <input type="text" name="given-name" aria-label="Pehla naam" autoComplete="given-name" placeholder="Pehla naam"
-                    value={firstName} onChange={e => setFirstName(e.target.value)} className={inputCls.replace('pr-9','pr-3')} style={inputStyle} />
+                    value={firstName} onChange={e => { setFirstName(e.target.value); if (errField==='firstName') setErrField(''); }} aria-invalid={errField==='firstName'?true:undefined} aria-describedby={errField==='firstName'?'auth-modal-error':undefined} className={inputCls.replace('pr-9','pr-3')} style={inputStyle} />
                 </FieldWrap>
                 <FieldWrap icon={UserIcon}>
                   <input type="text" name="family-name" aria-label="Aakhri naam" autoComplete="family-name" placeholder="Aakhri naam"
@@ -337,12 +339,12 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
               </div>
               <FieldWrap icon={Mail}>
                 <input type="email" name="email" aria-label="Email address" inputMode="email" autoComplete="email" placeholder="aapka@email.com"
-                  value={suEmail} onChange={e => setSuEmail(e.target.value)} className={inputCls.replace('pr-9','pr-3')} style={inputStyle} />
+                  value={suEmail} onChange={e => { setSuEmail(e.target.value); if (errField==='suEmail') setErrField(''); }} aria-invalid={errField==='suEmail'?true:undefined} aria-describedby={errField==='suEmail'?'auth-modal-error':undefined} className={inputCls.replace('pr-9','pr-3')} style={inputStyle} />
               </FieldWrap>
               <div>
                 <FieldWrap icon={Lock}>
                   <input type={showPw1 ? 'text' : 'password'} name="new-password" aria-label="Naya strong password" autoComplete="new-password" placeholder="Naya strong password"
-                    value={suPassword} onChange={e => setSuPassword(e.target.value)} className={inputCls} style={inputStyle} />
+                    value={suPassword} onChange={e => { setSuPassword(e.target.value); if (errField==='suPassword') setErrField(''); }} aria-invalid={errField==='suPassword'?true:undefined} aria-describedby={errField==='suPassword'?'auth-modal-error':undefined} className={inputCls} style={inputStyle} />
                   <button type="button" aria-label={showPw1 ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw1} onClick={() => setShowPw1(v => !v)} className="absolute right-3" style={{ color: 'var(--gray)' }}>
                     {showPw1 ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -358,17 +360,17 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
               </div>
               <FieldWrap icon={Lock}>
                 <input type={showPw2 ? 'text' : 'password'} name="confirm-password" aria-label="Password dobara" autoComplete="new-password" placeholder="Password dobara"
-                  value={confirm} onChange={e => setConfirm(e.target.value)} className={inputCls} style={inputStyle} />
+                  value={confirm} onChange={e => { setConfirm(e.target.value); if (errField==='confirm') setErrField(''); }} aria-invalid={errField==='confirm'?true:undefined} aria-describedby={errField==='confirm'?'auth-modal-error':undefined} className={inputCls} style={inputStyle} />
                 <button type="button" aria-label={showPw2 ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw2} onClick={() => setShowPw2(v => !v)} className="absolute right-3" style={{ color: 'var(--gray)' }}>
                   {showPw2 ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </FieldWrap>
               <FieldWrap icon={Phone}>
                 <input type="tel" name="phone" aria-label="Mobile number (optional)" inputMode="tel" autoComplete="tel" placeholder="Mobile (optional)"
-                  value={phone} onChange={e => setPhone(e.target.value)} className={inputCls.replace('pr-9','pr-3')} style={inputStyle} />
+                  value={phone} onChange={e => { setPhone(e.target.value); if (errField==='phone') setErrField(''); }} aria-invalid={errField==='phone'?true:undefined} aria-describedby={errField==='phone'?'auth-modal-error':undefined} className={inputCls.replace('pr-9','pr-3')} style={inputStyle} />
               </FieldWrap>
               <label className="flex items-start gap-2 cursor-pointer text-[11px] font-poppins" style={{ color: 'var(--gray)' }}>
-                <input type="checkbox" checked={terms} onChange={e => setTerms(e.target.checked)} className="mt-0.5" />
+                <input type="checkbox" checked={terms} onChange={e => { setTerms(e.target.checked); if (errField==='terms') setErrField(''); }} aria-invalid={errField==='terms'?true:undefined} aria-describedby={errField==='terms'?'auth-modal-error':undefined} className="mt-0.5" />
                 <span>Main <a href="index.html#terms" style={{color:'var(--primary)',textDecoration:'underline'}}>Terms &amp; Conditions</a> aur <a href="index.html#privacy" style={{color:'var(--primary)',textDecoration:'underline'}}>Privacy Policy</a> se agree karta/karti hoon.</span>
               </label>
               <button type="submit" disabled={loading}
