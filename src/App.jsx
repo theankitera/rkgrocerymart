@@ -619,7 +619,7 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
   );
 }
 
-function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,shopIsLoading,isSearchActive,searchResults,shopTotal,inStockOnly,search,sortBy,setSortBy,cart,addToCart,updQty,onDetail,totalPages,shopPage,setShopPage,onSidebarPick,wishlistIds,onWishlist}){
+function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,shopIsLoading,isSearchActive,searchResults,shopTotal,inStockOnly,setInStockOnly,search,sortBy,setSortBy,cart,addToCart,updQty,onDetail,totalPages,shopPage,setShopPage,onSidebarPick,wishlistIds,onWishlist}){
   const prods=visibleShopProds;
   const isLoading=shopIsLoading;
   const activeCatName=allCats.find(c=>c.id===activeCatId)?.name||'All Products';
@@ -631,7 +631,7 @@ function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,sh
         <div className="rounded-2xl p-4 md:p-5" style={{background:'var(--card-bg)'}}>
           <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
             <div className="min-w-0">
-              <div className="font-extrabold font-poppins text-sm" style={{color:'var(--dark)'}}>{countLabel}</div>
+              <div className="font-extrabold font-poppins text-sm" style={{color:'var(--dark)'}} role="status" aria-live="polite">{countLabel}</div>
               <div className="text-xs font-poppins truncate" style={{color:'var(--gray)'}}>{activeCatName}{search?` • "${search}"`:''}</div>
             </div>
             <div className="flex items-center gap-3 flex-shrink-0">
@@ -2051,7 +2051,7 @@ export default function App(){
               allCats={allCats} activeCatId={activeCatId} catEmoji={catEmoji} catCounts={catCounts}
               visibleShopProds={visibleShopProds} shopIsLoading={shopIsLoading}
               isSearchActive={isSearchActive} searchResults={searchResults} shopTotal={shopTotal}
-              inStockOnly={inStockOnly} search={search}
+              inStockOnly={inStockOnly} setInStockOnly={setInStockOnly} search={search}
               sortBy={sortBy} setSortBy={setSortBy}
               cart={cart} addToCart={addToCart} updQty={updQty} onDetail={openDetail}
               totalPages={totalPages} shopPage={shopPage} setShopPage={setShopPage}
@@ -2068,7 +2068,7 @@ export default function App(){
               <div className="px-2 pt-3 pb-2" style={{background:'var(--card-bg)'}}>
                 <div className="flex items-center justify-between gap-2 mb-2.5">
                   <div className="min-w-0">
-                    <div className="font-extrabold font-poppins text-sm" style={{color:'var(--dark)'}}>
+                    <div className="font-extrabold font-poppins text-sm" style={{color:'var(--dark)'}} role="status" aria-live="polite">
                       {shopIsLoading?'Loading…':(inStockOnly?`${visibleShopProds.length} in stock`:`${isSearchActive?searchResults.length:shopTotal} products`)}
                     </div>
                     <div className="text-[11px] font-poppins truncate" style={{color:'var(--gray)'}}>{allCats.find(c=>c.id===activeCatId)?.name||'All'}{search?` • "${search}"`:''}</div>
