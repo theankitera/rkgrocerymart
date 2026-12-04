@@ -36,10 +36,10 @@ export function BrandBar({ badge1, badge2 }) {
 // karo — warna apne hi naam mein <script> likhkar self-XSS ho sakta hai.
 export const escapeHtml = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 
-export function MsgBox({ type, html }) {
+export function MsgBox({ type, html, id }) {
   if (!html) return null;
   return (
-    <div className={`msg-box ${type}`} style={{display:'flex'}} role={type === 'error' ? 'alert' : 'status'}>
+    <div id={id} className={`msg-box ${type}`} style={{display:'flex'}} role={type === 'error' ? 'alert' : 'status'}>
       <span className="msg-icon">{type === 'error' ? '⚠️' : '✅'}</span>
       <span dangerouslySetInnerHTML={{__html: html}}/>
     </div>

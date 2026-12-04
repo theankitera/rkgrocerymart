@@ -6,6 +6,7 @@ export default function ForgotPasswordPage() {
   const [email,   setEmail]   = useState('');
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState('');
+  const [errField, setErrField] = useState(''); // kis field ki validation galti hai (aria-invalid ke liye)
   const [sent,    setSent]    = useState(false);
   const [resending, setResending] = useState(false);
   const [resent,    setResent]    = useState(false);
@@ -18,8 +19,8 @@ export default function ForgotPasswordPage() {
   }
 
   async function handleReset() {
-    setError('');
-    if (!email || !email.includes('@')) { setError('Sahi email address daalein!'); return; }
+    setError(''); setErrField('');
+    if (!email || !email.includes('@')) { setError('Sahi email address daalein!'); setErrField('email'); return; }
     setLoading(true);
     const redirectUrl = window.location.origin + '/reset-password.html';
     const { error: err } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl });
@@ -56,7 +57,7 @@ export default function ForgotPasswordPage() {
               <span>Reset link sirf <b>1 ghante</b> tak valid rahega. Email aate hi turant click karein!</span>
             </div>
 
-            {error && <MsgBox type="error" html={error}/>}
+            {error && <MsgBox type="error" html={error} id="auth-error"/>}
 
             <form onSubmit={e => { e.preventDefault(); handleReset(); }}>
             <div className="field-group">
@@ -64,7 +65,7 @@ export default function ForgotPasswordPage() {
               <div className="field-wrap">
                 <span className="field-icon">✉️</span>
                 <input className="field-input" type="email" inputMode="email" autoComplete="email" name="email" id="forgot-email" aria-label="Registered Email"
-                  placeholder="aapka@email.com" value={email} onChange={e => setEmail(e.target.value)}/>
+                  placeholder="aapka@email.com" value={email} aria-invalid={errField==='email'?true:undefined} aria-describedby={errField==='email'?'auth-error':undefined} onChange={e => { setEmail(e.target.value); if (errField==='email') setErrField(''); }}/>
               </div>
             </div>
 

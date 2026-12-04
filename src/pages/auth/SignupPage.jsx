@@ -28,6 +28,7 @@ export default function SignupPage() {
   const [loading,   setLoading]   = useState(false);
   const [socialLoading, setSocialLoading] = useState(null); // 'google' | 'facebook' | null
   const [error,     setError]     = useState('');
+  const [errField,  setErrField]  = useState(''); // kis field ki validation galti hai (aria-invalid ke liye)
   const [success,   setSuccess]   = useState('');
   const social = useSocialProviders();
   const [emailSent, setEmailSent] = useState(false);
@@ -49,13 +50,13 @@ export default function SignupPage() {
   }
 
   async function handleSignup() {
-    setError(''); setSuccess('');
-    if (!firstName.trim())          { setError('Pehla naam daalein!'); return; }
-    if (!email || !email.includes('@')) { setError('Sahi email daalein!'); return; }
-    if (password.length < 6)        { setError('Password kam se kam 6 characters ka hona chahiye!'); return; }
-    if (password !== confirm)       { setError('Dono passwords match nahi kar rahe!'); return; }
-    if (!terms)                     { setError('Terms & Conditions accept karein!'); return; }
-    if (phone.trim() && !/^[6-9]\d{9}$/.test(phone.trim())) { setError('Sahi 10-digit mobile number daalein!'); return; }
+    setError(''); setSuccess(''); setErrField('');
+    if (!firstName.trim())          { setError('Pehla naam daalein!'); setErrField('firstName'); return; }
+    if (!email || !email.includes('@')) { setError('Sahi email daalein!'); setErrField('email'); return; }
+    if (password.length < 6)        { setError('Password kam se kam 6 characters ka hona chahiye!'); setErrField('password'); return; }
+    if (password !== confirm)       { setError('Dono passwords match nahi kar rahe!'); setErrField('confirm'); return; }
+    if (!terms)                     { setError('Terms & Conditions accept karein!'); setErrField('terms'); return; }
+    if (phone.trim() && !/^[6-9]\d{9}$/.test(phone.trim())) { setError('Sahi 10-digit mobile number daalein!'); setErrField('phone'); return; }
     const fullName = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
     // Fix: referral link (?ref=CODE) se aaya code user_metadata mein — DB trigger
     // signup par hi referral register kar deta hai (real referral system).
@@ -79,7 +80,7 @@ export default function SignupPage() {
 
   // Social (OAuth) signup — pehli baar login par account khud ban jayega.
   async function handleOAuth(provider) {
-    setError(''); setSuccess('');
+    setError(''); setSuccess(''); setErrField('');
     if (!social.ready) return; // preflight abhi chal raha hai
     if (!social[provider]) { setError(SOCIAL_DISABLED_MSG); return; }
     setSocialLoading(provider);
@@ -154,7 +155,7 @@ export default function SignupPage() {
           <div className="divider-line"/><div className="divider-text">ya email se</div><div className="divider-line"/>
         </div>
 
-        {error   && <MsgBox type="error"   html={error}/>}
+        {error   && <MsgBox type="error"   html={error} id="auth-error"/>}
         {success && <MsgBox type="success" html={success}/>}
 
         <form onSubmit={e => { e.preventDefault(); handleSignup(); }}>
@@ -164,7 +165,7 @@ export default function SignupPage() {
             <div className="field-wrap">
               <span className="field-icon">🧑</span>
               <input className="field-input" type="text" autoComplete="given-name" id="su-first" name="firstName" placeholder="Rahul"
-                value={firstName} onChange={e => setFirstName(e.target.value)}/>
+                value={firstName} aria-invalid={errField==='firstName'?true:undefined} aria-describedby={errField==='firstName'?'auth-error':undefined} onChange={e => { setFirstName(e.target.value); if (errField==='firstName') setErrField(''); }}/>
             </div>
           </div>
           <div className="field-group" style={{marginBottom:0}}>
@@ -182,7 +183,7 @@ export default function SignupPage() {
           <div className="field-wrap">
             <span className="field-icon">✉️</span>
             <input className="field-input" type="email" inputMode="email" autoComplete="email" id="su-email" name="email"
-              placeholder="aapka@email.com" value={email} onChange={e => setEmail(e.target.value)}/>
+              placeholder="aapka@email.com" value={email} aria-invalid={errField==='email'?true:undefined} aria-describedby={errField==='email'?'auth-error':undefined} onChange={e => { setEmail(e.target.value); if (errField==='email') setErrField(''); }}/>
           </div>
         </div>
 
@@ -191,7 +192,7 @@ export default function SignupPage() {
           <div className="field-wrap">
             <span className="field-icon">🔐</span>
             <input className="field-input" type={showPw1 ? 'text' : 'password'} autoComplete="new-password" id="su-pass1" name="password"
-              placeholder="Naya strong password" value={password} onChange={e => setPassword(e.target.value)}
+              placeholder="Naya strong password" value={password} aria-invalid={errField==='password'?true:undefined} aria-describedby={errField==='password'?'auth-error':undefined} onChange={e => { setPassword(e.target.value); if (errField==='password') setErrField(''); }}
               style={{paddingRight:44}}/>
             <button className="pass-toggle" type="button" aria-label={showPw1 ? 'Password chhupayein' : 'Password dikhayein'} onClick={() => setShowPw1(v => !v)}>
               {showPw1 ? '🙈' : '👁️'}
@@ -217,7 +218,7 @@ export default function SignupPage() {
           <div className="field-wrap">
             <span className="field-icon">✅</span>
             <input className="field-input" type={showPw2 ? 'text' : 'password'} autoComplete="new-password" id="su-pass2" name="confirmPassword"
-              placeholder="Wahi password dobara" value={confirm} onChange={e => setConfirm(e.target.value)}
+              placeholder="Wahi password dobara" value={confirm} aria-invalid={errField==='confirm'?true:undefined} aria-describedby={errField==='confirm'?'auth-error':undefined} onChange={e => { setConfirm(e.target.value); if (errField==='confirm') setErrField(''); }}
               style={{paddingRight:44}}/>
             <button className="pass-toggle" type="button" aria-label={showPw2 ? 'Password chhupayein' : 'Password dikhayein'} onClick={() => setShowPw2(v => !v)}>
               {showPw2 ? '🙈' : '👁️'}
@@ -230,12 +231,12 @@ export default function SignupPage() {
           <div className="field-wrap">
             <span className="field-icon">📞</span>
             <input className="field-input" type="tel" inputMode="tel" autoComplete="tel" id="su-phone" name="phone"
-              placeholder="9876543210" value={phone} onChange={e => setPhone(e.target.value)}/>
+              placeholder="9876543210" value={phone} aria-invalid={errField==='phone'?true:undefined} aria-describedby={errField==='phone'?'auth-error':undefined} onChange={e => { setPhone(e.target.value); if (errField==='phone') setErrField(''); }}/>
           </div>
         </div>
 
         <label className="check-row" style={{cursor:'pointer'}}>
-          <input type="checkbox" className="check-box" checked={terms} onChange={e => setTerms(e.target.checked)}/>
+          <input type="checkbox" className="check-box" checked={terms} aria-invalid={errField==='terms'?true:undefined} aria-describedby={errField==='terms'?'auth-error':undefined} onChange={e => { setTerms(e.target.checked); if (errField==='terms') setErrField(''); }}/>
           <span className="check-label">
             Main <a href="index.html#terms">Terms &amp; Conditions</a> aur{' '}
             <a href="index.html#privacy">Privacy Policy</a>{' '}

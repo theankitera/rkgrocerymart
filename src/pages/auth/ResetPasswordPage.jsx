@@ -23,6 +23,7 @@ export default function ResetPasswordPage() {
   const [showPw2,  setShowPw2] = useState(false);
   const [loading,  setLoading] = useState(false);
   const [error,    setError]   = useState('');
+  const [errField, setErrField] = useState(''); // kis field ki validation galti hai (aria-invalid ke liye)
   const strength = getStrength(newPass);
 
   useEffect(() => {
@@ -71,9 +72,9 @@ export default function ResetPasswordPage() {
   }
 
   async function handleNewPassword() {
-    setError('');
-    if (newPass.length < 6) { setError('Password kam se kam 6 characters ka hona chahiye!'); return; }
-    if (newPass !== confirm) { setError('Dono passwords match nahi kar rahe!'); return; }
+    setError(''); setErrField('');
+    if (newPass.length < 6) { setError('Password kam se kam 6 characters ka hona chahiye!'); setErrField('newPass'); return; }
+    if (newPass !== confirm) { setError('Dono passwords match nahi kar rahe!'); setErrField('confirm'); return; }
     setLoading(true);
     const { error: err } = await supabase.auth.updateUser({ password: newPass });
     if (err) { setError(friendly(err)); setLoading(false); return; }
@@ -127,7 +128,7 @@ export default function ResetPasswordPage() {
               <div className="card-subtitle">Apna naya strong password chunein</div>
             </div>
 
-            {error && <MsgBox type="error" html={error}/>}
+            {error && <MsgBox type="error" html={error} id="auth-error"/>}
 
             <form onSubmit={e => { e.preventDefault(); handleNewPassword(); }}>
             <div className="field-group">
@@ -135,7 +136,7 @@ export default function ResetPasswordPage() {
               <div className="field-wrap">
                 <span className="field-icon">🔐</span>
                 <input className="field-input" type={showPw1 ? 'text' : 'password'} autoComplete="new-password" id="rp-pass1" name="newPassword"
-                  placeholder="Naya strong password" value={newPass} onChange={e => setNewPass(e.target.value)}
+                  placeholder="Naya strong password" value={newPass} aria-invalid={errField==='newPass'?true:undefined} aria-describedby={errField==='newPass'?'auth-error':undefined} onChange={e => { setNewPass(e.target.value); if (errField==='newPass') setErrField(''); }}
                   style={{paddingRight:44}}/>
                 <button className="pass-toggle" type="button" aria-label={showPw1 ? 'Password chhupayein' : 'Password dikhayein'} onClick={() => setShowPw1(v => !v)}>
                   {showPw1 ? '🙈' : '👁️'}
@@ -159,7 +160,7 @@ export default function ResetPasswordPage() {
               <div className="field-wrap">
                 <span className="field-icon">✅</span>
                 <input className="field-input" type={showPw2 ? 'text' : 'password'} autoComplete="new-password" id="rp-pass2" name="confirmPassword"
-                  placeholder="Wahi password dobara" value={confirm} onChange={e => setConfirm(e.target.value)}
+                  placeholder="Wahi password dobara" value={confirm} aria-invalid={errField==='confirm'?true:undefined} aria-describedby={errField==='confirm'?'auth-error':undefined} onChange={e => { setConfirm(e.target.value); if (errField==='confirm') setErrField(''); }}
                   style={{paddingRight:44}}/>
                 <button className="pass-toggle" type="button" aria-label={showPw2 ? 'Password chhupayein' : 'Password dikhayein'} onClick={() => setShowPw2(v => !v)}>
                   {showPw2 ? '🙈' : '👁️'}

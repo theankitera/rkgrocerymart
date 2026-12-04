@@ -11,6 +11,7 @@ export default function LoginPage() {
   const [loading, setLoading]   = useState(false);
   const [socialLoading, setSocialLoading] = useState(null); // 'google' | 'facebook' | null
   const [error, setError]       = useState('');
+  const [errField, setErrField] = useState(''); // kis field ki validation galti hai (aria-invalid ke liye)
   const [success, setSuccess]   = useState('');
   const [productCount, setProductCount] = useState(null);
   const social = useSocialProviders();
@@ -50,9 +51,9 @@ export default function LoginPage() {
 
   async function handleLogin(e) {
     e?.preventDefault();
-    setError(''); setSuccess('');
-    if (!email || !email.includes('@')) { setError('Sahi email address daalein!'); return; }
-    if (!password)                       { setError('Password daalein!'); return; }
+    setError(''); setSuccess(''); setErrField('');
+    if (!email || !email.includes('@')) { setError('Sahi email address daalein!'); setErrField('email'); return; }
+    if (!password)                       { setError('Password daalein!'); setErrField('password'); return; }
     // Fix: remember preference ab sach mein storage choose karta hai (dead rk_user key hata di)
     try { setRememberPreference(remember); } catch(e) {}
     setLoading(true);
@@ -70,7 +71,7 @@ export default function LoginPage() {
   // Social (OAuth) login — browser redirect hoga, wapas aane par App.jsx ka
   // onAuthStateChange session utha lega (email login jaisa hi flow).
   async function handleOAuth(provider) {
-    setError(''); setSuccess('');
+    setError(''); setSuccess(''); setErrField('');
     if (!social.ready) return; // preflight abhi chal raha hai — raw error page se bachne ke liye ruko
     if (!social[provider]) { setError(SOCIAL_DISABLED_MSG); return; }
     setSocialLoading(provider);
@@ -113,7 +114,7 @@ export default function LoginPage() {
           <div className="divider-line"/><div className="divider-text">ya email se</div><div className="divider-line"/>
         </div>
 
-        {error   && <MsgBox type="error"   html={error}/>}
+        {error   && <MsgBox type="error"   html={error} id="auth-error"/>}
         {success && <MsgBox type="success" html={success}/>}
 
         <form onSubmit={handleLogin}>
@@ -122,7 +123,7 @@ export default function LoginPage() {
           <div className="field-wrap">
             <span className="field-icon">✉️</span>
             <input className="field-input" type="email" inputMode="email" autoComplete="email" id="login-email" name="email"
-              placeholder="aapka@email.com" value={email} onChange={e => setEmail(e.target.value)}/>
+              placeholder="aapka@email.com" value={email} aria-invalid={errField==='email'?true:undefined} aria-describedby={errField==='email'?'auth-error':undefined} onChange={e => { setEmail(e.target.value); if (errField==='email') setErrField(''); }}/>
           </div>
         </div>
 
@@ -131,7 +132,7 @@ export default function LoginPage() {
           <div className="field-wrap">
             <span className="field-icon">🔐</span>
             <input className="field-input" type={showPw ? 'text' : 'password'} autoComplete="current-password" id="login-password" name="password"
-              placeholder="Apna password daalein" value={password} onChange={e => setPassword(e.target.value)} style={{paddingRight:44}}/>
+              placeholder="Apna password daalein" value={password} aria-invalid={errField==='password'?true:undefined} aria-describedby={errField==='password'?'auth-error':undefined} onChange={e => { setPassword(e.target.value); if (errField==='password') setErrField(''); }} style={{paddingRight:44}}/>
             <button className="pass-toggle" type="button" aria-label={showPw ? 'Password chhupayein' : 'Password dikhayein'} onClick={() => setShowPw(v => !v)}>
               {showPw ? '🙈' : '👁️'}
             </button>
