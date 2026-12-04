@@ -802,8 +802,9 @@
     el.id = 'ananya-typing-indicator';
     el.className = 'ananya-typing';
     el.innerHTML = `
-      <div class="ananya-msg-avatar">🌸</div>
-      <div class="ananya-typing-bubble">
+      <span class="an-sr-only">RK Mart Assistant jawab likh raha hai…</span>
+      <div class="ananya-msg-avatar" aria-hidden="true">🌸</div>
+      <div class="ananya-typing-bubble" aria-hidden="true">
         <div class="ananya-typing-dot"></div>
         <div class="ananya-typing-dot"></div>
         <div class="ananya-typing-dot"></div>
@@ -971,7 +972,7 @@
       </div>
 
       <div class="ananya-panel active" data-panel="chat" role="tabpanel" id="ananya-panel-chat" aria-labelledby="ananya-tab-chat">
-        <div class="ananya-messages" id="ananya-msgs"></div>
+        <div class="ananya-messages" id="ananya-msgs" role="log" aria-live="polite" aria-atomic="false" aria-label="Chat messages"></div>
         <div class="ananya-login-gate" id="ananya-login-gate">
           <div class="ananya-login-gate-icon">🔒</div>
           <div class="ananya-login-gate-title">Chat karne ke liye login karein</div>
@@ -1175,11 +1176,17 @@
     const history = await loadHistory();
 
     if (history.length > 0) {
+      // Purani history restore karte waqt live region band rakho — warna
+      // screen reader saare purane messages ek-ek karke bol dega. Naye
+      // messages (jawab/admin reply) ke liye wapas polite kar dete hain.
+      const msgsEl = document.getElementById('ananya-msgs');
+      if (msgsEl) msgsEl.setAttribute('aria-live', 'off');
       history.forEach(m => appendMessage(
         m.role === 'assistant' ? 'bot' : m.role === 'admin' ? 'bot' : 'user',
         m.content,
         m.role === 'admin' ? { senderLabel: '🛡️ Support Agent' } : {}
       ));
+      if (msgsEl) msgsEl.setAttribute('aria-live', 'polite');
       return;
     }
 
