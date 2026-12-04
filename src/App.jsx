@@ -1310,6 +1310,10 @@ export default function App(){
   const [sortBy,setSortBy]=useState('default');
   const [inStockOnly,setInStockOnly]=useState(false);
   const [filterDrawerOpen,setFilterDrawerOpen]=useState(false);
+  // Drawer/sheet focus management ke refs (neeche effect dekho).
+  const cartCloseRef=useRef(null);
+  const filterCloseRef=useRef(null);
+  const drawerPrevFocusRef=useRef(null);
   const sortFilterProds=(list)=>{
     return inStockOnly?list.filter(p=>!(p.stock_quantity<=0)):list;
   };
@@ -1388,6 +1392,22 @@ export default function App(){
     const prev=document.body.style.overflow;
     document.body.style.overflow='hidden';
     return()=>{document.body.style.overflow=prev;};
+  },[cartOpen,filterDrawerOpen]);
+
+  // A11y: cart drawer / filter sheet khulte hi keyboard focus uske band
+  // button par le jao (warna focus peeche wali page par reh jaata tha aur
+  // Tab dabane par user overlay ke peeche ghumta rehta tha). Band hone par
+  // focus wapas usi button par jahan se khola tha.
+  useEffect(()=>{
+    if(cartOpen||filterDrawerOpen){
+      if(!drawerPrevFocusRef.current)drawerPrevFocusRef.current=document.activeElement;
+      const btn=cartOpen?cartCloseRef.current:filterCloseRef.current;
+      if(btn)btn.focus();
+    }else if(drawerPrevFocusRef.current){
+      const prev=drawerPrevFocusRef.current;
+      drawerPrevFocusRef.current=null;
+      if(prev&&typeof prev.focus==='function')prev.focus();
+    }
   },[cartOpen,filterDrawerOpen]);
 
   // Shop products (filtered)
@@ -2096,7 +2116,7 @@ export default function App(){
                 <div className="relative w-full rounded-t-2xl p-4 overscroll-contain" style={{background:'var(--card-bg)',maxHeight:'80vh',overflowY:'auto'}} onClick={e=>e.stopPropagation()}>
                   <div className="flex items-center justify-between mb-4">
                     <div className="text-sm font-bold font-poppins" style={{color:'var(--dark)'}}>Filters &amp; Sort</div>
-                    <button onClick={()=>setFilterDrawerOpen(false)} aria-label="Band karein" className="w-9 h-9 rounded-full flex items-center justify-center"><X size={20} style={{color:'var(--gray)'}}/></button>
+                    <button ref={filterCloseRef} onClick={()=>setFilterDrawerOpen(false)} aria-label="Band karein" className="w-9 h-9 rounded-full flex items-center justify-center"><X size={20} style={{color:'var(--gray)'}}/></button>
                   </div>
                   <div className="mb-5">
                     <div className="text-xs font-bold font-poppins mb-2 uppercase tracking-wide" style={{color:'var(--gray)'}}>Sort by</div>
@@ -2174,7 +2194,7 @@ export default function App(){
             <div className="w-10 h-1 rounded-full mx-auto mt-3 flex-shrink-0" style={{background:'var(--border)'}}/>
             <div className="flex items-center justify-between px-5 pt-3 pb-2.5 flex-shrink-0" style={{borderBottom:'1px solid var(--border)'}}>
               <div className="font-extrabold font-poppins text-base" style={{color:'var(--dark)'}}>🛒 Mera Cart ({count} items)</div>
-              <button aria-label="Cart band karein" onClick={()=>setCartOpen(false)}
+              <button ref={cartCloseRef} aria-label="Cart band karein" onClick={()=>setCartOpen(false)}
                 className="w-9 h-9 rounded-full flex items-center justify-center text-lg" style={{color:'var(--gray)'}}>✕</button>
             </div>
             <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-3">
