@@ -29,6 +29,8 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   const [newAddr,setNewAddr]=useState({label:'Home',line1:'',line2:'',city:'',pincode:'',is_default:false});
   const [savingAddr,setSavingAddr]=useState(false);
   const [phoneTouched,setPhoneTouched]=useState(false);
+  const [nameTouched,setNameTouched]=useState(false);
+  const [addrErrField,setAddrErrField]=useState(''); // naye address mein kis field ki galti hai (aria-invalid ke liye)
   const [placing,setPlacing]=useState(false);
   const [orderError,setOrderError]=useState('');
   // ── Razorpay online payment (server-side order + signature verify) ──
@@ -137,7 +139,9 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   const isPhoneValid=/^[6-9]\d{9}$/.test(f.phone.trim());
   const selectedAddr=addresses.find(a=>a.id===selectedAddrId)||null;
   const saveNewAddress=async()=>{
-    if(!newAddr.line1.trim()||!newAddr.line2.trim()||!newAddr.city.trim()||!/^\d{6}$/.test(newAddr.pincode.trim())){showToast('Address, landmark, city aur 6-digit pincode zaroori hai!');return;}
+    const badField=!newAddr.line1.trim()?'line1':!newAddr.line2.trim()?'line2':!newAddr.city.trim()?'city':!/^\d{6}$/.test(newAddr.pincode.trim())?'pincode':'';
+    if(badField){setAddrErrField(badField);showToast('Address, landmark, city aur 6-digit pincode zaroori hai!');document.getElementById({line1:'addr-line1',line2:'addr-line2',city:'addr-city',pincode:'addr-pin'}[badField])?.focus();return;}
+    setAddrErrField('');
     if(!window.RKProfile||!user){showToast('Login zaroori hai!');return;}
     setSavingAddr(true);
     try{
@@ -286,9 +290,10 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     // fake success screen kabhi na dikhe — pehle hi login mango.
     if(!user){showToast('Order place karne ke liye pehle login karein!');return;}
     setPhoneTouched(true);
+    setNameTouched(true);
     setOrderError('');
-    if(!f.name.trim()){showToast('Naam zaroori hai!');return;}
-    if(!isPhoneValid){showToast('Sahi 10-digit mobile number daalein!');return;}
+    if(!f.name.trim()){showToast('Naam zaroori hai!');document.getElementById('co-name')?.focus();return;}
+    if(!isPhoneValid){showToast('Sahi 10-digit mobile number daalein!');document.getElementById('co-phone')?.focus();return;}
     if(!pay){showToast('Payment method chunein!');return;}
     if(!selectedAddr){showToast('Delivery address chunein ya add karein!');return;}
     if(finalAmount < (shopSettings.min_order ?? 499)){showToast(`Minimum order ₹${shopSettings.min_order ?? 499} hai — ₹${((shopSettings.min_order ?? 499)-finalAmount).toFixed(0)} aur add karein.`);return;}
@@ -429,7 +434,8 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
       <div className={`co-card ${cardCls}`} style={cardStyle}>
         <div className="co-card-title font-extrabold font-poppins text-sm mb-2.5" style={{color:'var(--dark)'}}>🙋 Contact Details</div>
         <label className={labelCls} htmlFor="co-name" style={{color:'var(--gray)'}}>Aapka naam</label>
-        <input id="co-name" name="name" autoComplete="name" autoCapitalize="words" className={inputCls} style={inputStyle} placeholder="Aapka naam *" value={f.name} onChange={e=>setF({...f,name:e.target.value})}/>
+        <input id="co-name" name="name" autoComplete="name" autoCapitalize="words" className={inputCls} style={inputStyle} placeholder="Aapka naam *" value={f.name} aria-invalid={nameTouched&&!f.name.trim()?true:undefined} aria-describedby={nameTouched&&!f.name.trim()?'co-name-error':undefined} onChange={e=>setF({...f,name:e.target.value})} onBlur={()=>setNameTouched(true)}/>
+        {nameTouched&&!f.name.trim()&&<div id="co-name-error" className="text-[11px] font-poppins font-semibold -mt-2 mb-3" style={{color:'var(--red)'}} role="alert">⚠️ Naam zaroori hai</div>}
         <label className={labelCls} htmlFor="co-phone" style={{color:'var(--gray)'}}>Mobile number</label>
         <input id="co-phone" name="phone" autoComplete="tel-national" enterKeyHint="next" className={inputCls} style={inputStyle} type="tel" inputMode="numeric" maxLength="10" placeholder="10-digit mobile number *" value={f.phone} aria-invalid={phoneTouched&&!isPhoneValid?true:undefined} aria-describedby={phoneTouched&&!isPhoneValid?'co-phone-error':undefined} onChange={e=>setF({...f,phone:e.target.value.replace(/\D/g,'').slice(0,10)})} onBlur={()=>setPhoneTouched(true)}/>
         {phoneTouched&&!isPhoneValid&&<div id="co-phone-error" className="text-[11px] font-poppins font-semibold -mt-2" style={{color:'var(--red)'}} role="alert">⚠️ Sahi 10-digit mobile number daalein (jaise 9876543210)</div>}
@@ -506,19 +512,20 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
             <label className={labelCls} htmlFor="addr-label" style={{color:'var(--gray)'}}>Label</label>
             <input id="addr-label" name="address-label" autoComplete="off" className={inputCls} style={inputStyle} placeholder="Label (Home/Office)" value={newAddr.label} onChange={e=>setNewAddr({...newAddr,label:e.target.value})}/>
             <label className={labelCls} htmlFor="addr-line1" style={{color:'var(--gray)'}}>Pura pata *</label>
-            <input id="addr-line1" name="address-line1" autoComplete="address-line1" className={inputCls} style={inputStyle} placeholder="Ghar ka pura pata, gali, makaan no. *" value={newAddr.line1} onChange={e=>setNewAddr({...newAddr,line1:e.target.value})} required/>
+            <input id="addr-line1" name="address-line1" autoComplete="address-line1" className={inputCls} style={inputStyle} placeholder="Ghar ka pura pata, gali, makaan no. *" value={newAddr.line1} aria-invalid={addrErrField==='line1'?true:undefined} aria-describedby={addrErrField==='line1'?'addr-form-error':undefined} onChange={e=>{setNewAddr({...newAddr,line1:e.target.value});if(addrErrField==='line1')setAddrErrField('');}} required/>
             <label className={labelCls} htmlFor="addr-line2" style={{color:'var(--gray)'}}>Landmark *</label>
-            <input id="addr-line2" name="address-line2" autoComplete="address-line2" className={inputCls} style={inputStyle} placeholder="Mohalla / Landmark *" value={newAddr.line2} onChange={e=>setNewAddr({...newAddr,line2:e.target.value})} required/>
+            <input id="addr-line2" name="address-line2" autoComplete="address-line2" className={inputCls} style={inputStyle} placeholder="Mohalla / Landmark *" value={newAddr.line2} aria-invalid={addrErrField==='line2'?true:undefined} aria-describedby={addrErrField==='line2'?'addr-form-error':undefined} onChange={e=>{setNewAddr({...newAddr,line2:e.target.value});if(addrErrField==='line2')setAddrErrField('');}} required/>
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className={labelCls} htmlFor="addr-city" style={{color:'var(--gray)'}}>City *</label>
-                <input id="addr-city" name="city" autoComplete="address-level2" autoCapitalize="words" className={inputCls} style={inputStyle} placeholder="City *" value={newAddr.city} onChange={e=>setNewAddr({...newAddr,city:e.target.value})} required/>
+                <input id="addr-city" name="city" autoComplete="address-level2" autoCapitalize="words" className={inputCls} style={inputStyle} placeholder="City *" value={newAddr.city} aria-invalid={addrErrField==='city'?true:undefined} aria-describedby={addrErrField==='city'?'addr-form-error':undefined} onChange={e=>{setNewAddr({...newAddr,city:e.target.value});if(addrErrField==='city')setAddrErrField('');}} required/>
               </div>
               <div>
                 <label className={labelCls} htmlFor="addr-pin" style={{color:'var(--gray)'}}>Pincode *</label>
-                <input id="addr-pin" name="postal-code" autoComplete="postal-code" inputMode="numeric" maxLength="6" enterKeyHint="done" className={inputCls} style={inputStyle} placeholder="Pincode *" value={newAddr.pincode} onChange={e=>setNewAddr({...newAddr,pincode:e.target.value.replace(/\D/g,'').slice(0,6)})} required/>
+                <input id="addr-pin" name="postal-code" autoComplete="postal-code" inputMode="numeric" maxLength="6" enterKeyHint="done" className={inputCls} style={inputStyle} placeholder="Pincode *" value={newAddr.pincode} aria-invalid={addrErrField==='pincode'?true:undefined} aria-describedby={addrErrField==='pincode'?'addr-form-error':undefined} onChange={e=>{setNewAddr({...newAddr,pincode:e.target.value.replace(/\D/g,'').slice(0,6)});if(addrErrField==='pincode')setAddrErrField('');}} required/>
               </div>
             </div>
+            {addrErrField&&<div id="addr-form-error" className="text-[11px] font-poppins font-semibold mb-2" style={{color:'var(--red)'}} role="alert">⚠️ {addrErrField==='line1'?'Pura pata zaroori hai':addrErrField==='line2'?'Landmark zaroori hai':addrErrField==='city'?'City zaroori hai':'Sahi 6-digit pincode daalein'}</div>}
             <button className="addr-add-btn w-full rounded-xl py-2.5 text-xs font-bold font-poppins text-white" disabled={savingAddr} onClick={saveNewAddress} style={{background:'var(--primary-dark)'}}>{savingAddr?'Saving…':'💾 Address Save Karke Use Karo'}</button>
             {addresses.length>0&&<button className="addr-add-btn w-full rounded-xl py-2.5 text-xs font-bold font-poppins mt-1.5" style={{color:'var(--gray)'}} onClick={()=>setShowNewForm(false)}>Cancel</button>}
           </div>
