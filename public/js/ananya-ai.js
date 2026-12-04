@@ -1196,8 +1196,12 @@
 
     const welcome =
       `Namaste 👋\n\nMain RK Mart Assistant hoon.\n\nRK Grocery Mart ki smart shopping assistant. 🌸\n\nMain products, orders, delivery aur support mein aapki madad kar sakti hoon.\n\nAaj main aapki kaise madad kar sakti hoon?`;
-    appendMessage('bot', welcome);
-    saveMessage('assistant', welcome);
+    // Welcome sirf display hai, DB mein save NAHI karte — warna har naye
+    // session par admin support list mein bina baatcheet wala session
+    // last_message=welcome ke saath bhar jata tha. Asal baatcheet user ke
+    // pehle message se save hoti hai. Typing delay ke dauraan user ne khud
+    // message bhej diya ho to welcome baad mein ghusakar order na bigaadein.
+    if (state.messages.length === 0) appendMessage('bot', welcome);
   }
 
   function loadSupabaseLib() {
@@ -1306,6 +1310,15 @@
       subscribeToAdminReplies();
     }
     applyAuthGate();
+
+    // Inline (support page) mode: panel pehle se khula hai, openWidget()
+    // kabhi call nahi hota — isliye history/welcome yahin load karo, warna
+    // logged-in user ko hamesha khaali chat dikhta tha. Guests ko sirf
+    // login-gate dikhta hai, unke liye kuch load nahi karna.
+    if (document.getElementById('ananya-inline') && state.userId && !state.historyLoaded) {
+      state.historyLoaded = true;
+      loadInitialConversation();
+    }
 
     // Floating-mode behaviours (auto-open after login / first visit) only make
     // sense when the widget has a floating trigger. In inline (support page)
