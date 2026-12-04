@@ -1360,6 +1360,16 @@ export default function App(){
     window.scrollTo({top:0,left:0,behavior:'auto'});
   },[page]);
 
+  // Shop pagination par page badalne par bhi top par le jao — pagination
+  // buttons list ke neeche hain, isliye page 2/3 click karne par user
+  // neeche hi reh jaata tha aur naye products upar dikhte hi nahi the
+  // (upar wala effect sirf `page` badalne par chalta hai, shopPage par
+  // nahi). Category/search se shopPage 1 par reset hone par bhi top sahi
+  // jagah hai.
+  useEffect(()=>{
+    window.scrollTo({top:0,left:0,behavior:'auto'});
+  },[shopPage]);
+
   // Fix: account.html bottom-nav ke "Shop" link (index.html#shop) ab kaam
   // karta hai — hash routing. Home par aane par #shop hash ho to shop page
   // khul jata hai (pehle ye hash ignore hota tha, hamesha home state).
