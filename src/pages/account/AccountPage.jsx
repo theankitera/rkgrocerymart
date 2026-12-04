@@ -352,13 +352,16 @@ function OrdersTab({ state, showToast, setState }) {
 /* ─── Addresses Tab ───────────────────────── */
 function AddressesTab({ state, setState, showToast }) {
   const [form, setForm] = useState(null); // null = hidden, {} = new, {id,...} = edit
+  const [addrErrField, setAddrErrField] = useState(''); // kis field ki galti hai (aria-invalid ke liye)
 
   async function saveAddr() {
     const line1 = form.line1?.trim();
     const line2 = form.line2?.trim();
     const city  = form.city?.trim();
     const pin   = form.pincode?.trim();
-    if (!line1||!line2||!city||!/^\d{6}$/.test(pin)) { showToast('Address, landmark, city aur 6-digit pincode zaroori hai!'); return; }
+    const badField = !line1?'line1':!line2?'line2':!city?'city':!/^\d{6}$/.test(pin)?'pincode':'';
+    if (badField) { setAddrErrField(badField); showToast('Address, landmark, city aur 6-digit pincode zaroori hai!'); document.getElementById({line1:'acc-addr-line1',line2:'acc-addr-line2',city:'acc-addr-city',pincode:'acc-addr-pin'}[badField])?.focus(); return; }
+    setAddrErrField('');
     const payload = { label:form.label||'Home', line1, line2, city, pincode:pin, is_default:!!form.is_default, id:form.id||undefined };
     let saved;
     if (window.RKProfile) saved = await window.RKProfile.saveAddress(state.user.id, payload);
@@ -428,30 +431,31 @@ function AddressesTab({ state, setState, showToast }) {
             <input className={inputCls} style={inputStyle} name="address-label" aria-label="Address label" autoComplete="off" placeholder="e.g. Home / Office" value={f.label||''} onChange={e=>upd({label:e.target.value})}/>
           </div>
           <div className="mb-3">
-            <label className={labelCls} style={{color:'var(--gray)'}}>Address Line 1 *</label>
-            <input className={inputCls} style={inputStyle} name="address-line1" aria-label="Address Line 1" autoComplete="address-line1" placeholder="House no., Street name" value={f.line1||''} onChange={e=>upd({line1:e.target.value})}/>
+            <label className={labelCls} htmlFor="acc-addr-line1" style={{color:'var(--gray)'}}>Address Line 1 *</label>
+            <input id="acc-addr-line1" className={inputCls} style={inputStyle} name="address-line1" autoComplete="address-line1" placeholder="House no., Street name" value={f.line1||''} aria-invalid={addrErrField==='line1'?true:undefined} aria-describedby={addrErrField==='line1'?'acc-addr-form-error':undefined} onChange={e=>{upd({line1:e.target.value});if(addrErrField==='line1')setAddrErrField('');}} required/>
           </div>
           <div className="mb-3">
-            <label className={labelCls} style={{color:'var(--gray)'}}>Address Line 2 (Landmark) *</label>
-            <input className={inputCls} style={inputStyle} name="address-line2" aria-label="Address Line 2 (Landmark)" autoComplete="address-line2" placeholder="Mohalla, Landmark" value={f.line2||''} onChange={e=>upd({line2:e.target.value})}/>
+            <label className={labelCls} htmlFor="acc-addr-line2" style={{color:'var(--gray)'}}>Address Line 2 (Landmark) *</label>
+            <input id="acc-addr-line2" className={inputCls} style={inputStyle} name="address-line2" autoComplete="address-line2" placeholder="Mohalla, Landmark" value={f.line2||''} aria-invalid={addrErrField==='line2'?true:undefined} aria-describedby={addrErrField==='line2'?'acc-addr-form-error':undefined} onChange={e=>{upd({line2:e.target.value});if(addrErrField==='line2')setAddrErrField('');}} required/>
           </div>
           <div className="grid grid-cols-2 gap-2.5 mb-3">
             <div>
-              <label className={labelCls} style={{color:'var(--gray)'}}>City *</label>
-              <input className={inputCls} style={inputStyle} name="city" aria-label="City" autoComplete="address-level2" autoCapitalize="words" value={f.city||''} onChange={e=>upd({city:e.target.value})}/>
+              <label className={labelCls} htmlFor="acc-addr-city" style={{color:'var(--gray)'}}>City *</label>
+              <input id="acc-addr-city" className={inputCls} style={inputStyle} name="city" autoComplete="address-level2" autoCapitalize="words" value={f.city||''} aria-invalid={addrErrField==='city'?true:undefined} aria-describedby={addrErrField==='city'?'acc-addr-form-error':undefined} onChange={e=>{upd({city:e.target.value});if(addrErrField==='city')setAddrErrField('');}} required/>
             </div>
             <div>
-              <label className={labelCls} style={{color:'var(--gray)'}}>Pincode *</label>
-              <input className={inputCls} style={inputStyle} name="postal-code" aria-label="Pincode" autoComplete="postal-code" inputMode="numeric" placeholder="6-digit pincode" type="tel" value={f.pincode||''} maxLength={6} onChange={e=>upd({pincode:e.target.value.replace(/\D/g,'').slice(0,6)})}/>
+              <label className={labelCls} htmlFor="acc-addr-pin" style={{color:'var(--gray)'}}>Pincode *</label>
+              <input id="acc-addr-pin" className={inputCls} style={inputStyle} name="postal-code" autoComplete="postal-code" inputMode="numeric" placeholder="6-digit pincode" type="tel" value={f.pincode||''} maxLength={6} aria-invalid={addrErrField==='pincode'?true:undefined} aria-describedby={addrErrField==='pincode'?'acc-addr-form-error':undefined} onChange={e=>{upd({pincode:e.target.value.replace(/\D/g,'').slice(0,6)});if(addrErrField==='pincode')setAddrErrField('');}} required/>
             </div>
           </div>
+          {addrErrField&&<div id="acc-addr-form-error" className="text-[11px] font-poppins font-semibold -mt-1 mb-3" style={{color:'var(--red)'}} role="alert">⚠️ {addrErrField==='line1'?'Pura pata zaroori hai':addrErrField==='line2'?'Landmark zaroori hai':addrErrField==='city'?'City zaroori hai':'Sahi 6-digit pincode daalein'}</div>}
           <div className="flex items-center gap-2.5 mb-4">
             <Toggle on={!!f.is_default} label="Set as default delivery address" onClick={()=>upd({is_default:!f.is_default})}/>
             <span className="text-[13px] font-semibold font-poppins" style={{color:'var(--text)'}}>Set as default delivery address</span>
           </div>
           <button className="w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm" style={btnPrimaryStyle} onClick={saveAddr}>💾 Save Address</button>
           <div className="h-2.5"/>
-          <button className="w-full font-bold font-poppins rounded-xl py-3 text-sm" style={btnSecondaryStyle} onClick={()=>setForm(null)}>Cancel</button>
+          <button className="w-full font-bold font-poppins rounded-xl py-3 text-sm" style={btnSecondaryStyle} onClick={()=>{setForm(null);setAddrErrField('');}}>Cancel</button>
         </Card>
       )}
     </>
@@ -465,6 +469,7 @@ function ProfileTab({ state, setState, showToast }) {
   const [preview, setPreview] = useState(null);
   const [file, setFile]    = useState(null);
   const [saving, setSaving]= useState(false);
+  const [errField, setErrField] = useState(''); // 'name' | 'phone' (aria-invalid ke liye)
 
   const p = state.profile||{};
 
@@ -477,8 +482,9 @@ function ProfileTab({ state, setState, showToast }) {
   }
 
   async function saveProfile() {
-    if (!name.trim()) { showToast('Naam zaroori hai!'); return; }
-    if (phone.trim() && !/^[6-9]\d{9}$/.test(phone.trim())) { showToast('Sahi 10-digit mobile number daalein!'); return; }
+    if (!name.trim()) { setErrField('name'); showToast('Naam zaroori hai!'); document.getElementById('acc-profile-name')?.focus(); return; }
+    if (phone.trim() && !/^[6-9]\d{9}$/.test(phone.trim())) { setErrField('phone'); showToast('Sahi 10-digit mobile number daalein!'); document.getElementById('acc-profile-phone')?.focus(); return; }
+    setErrField('');
     setSaving(true);
     let avatar_url = p.avatar_url||null;
     if (file) {
@@ -516,16 +522,18 @@ function ProfileTab({ state, setState, showToast }) {
       <input type="file" id="avatarInput" accept="image/*" className="hidden" onChange={previewAvatar}/>
 
       <div className="mb-3">
-        <label className={labelCls} style={{color:'var(--gray)'}}>Full Name *</label>
-        <input className={inputCls} style={inputStyle} name="name" aria-label="Full Name" autoComplete="name" autoCapitalize="words" value={name} onChange={e=>setName(e.target.value)} placeholder="Aapka naam"/>
+        <label className={labelCls} htmlFor="acc-profile-name" style={{color:'var(--gray)'}}>Full Name *</label>
+        <input id="acc-profile-name" className={inputCls} style={inputStyle} name="name" autoComplete="name" autoCapitalize="words" value={name} aria-invalid={errField==='name'?true:undefined} aria-describedby={errField==='name'?'acc-profile-name-error':undefined} onChange={e=>{setName(e.target.value);if(errField==='name')setErrField('');}} placeholder="Aapka naam" required/>
+        {errField==='name'&&<div id="acc-profile-name-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert">⚠️ Naam zaroori hai</div>}
       </div>
       <div className="mb-3">
         <label className={labelCls} style={{color:'var(--gray)'}}>Email</label>
         <input className={inputCls} style={{...inputStyle, background:'var(--light)', color:'var(--gray)', cursor:'not-allowed'}} name="email" aria-label="Email" autoComplete="email" type="email" value={p.email||''} readOnly placeholder="Email"/>
       </div>
       <div className="mb-3">
-        <label className={labelCls} style={{color:'var(--gray)'}}>Phone Number</label>
-        <input className={inputCls} style={inputStyle} name="phone" aria-label="Phone Number" autoComplete="tel-national" inputMode="numeric" value={phone} onChange={e=>setPhone(e.target.value.replace(/\D/g,'').slice(0,10))} placeholder="10-digit mobile" type="tel" maxLength={10}/>
+        <label className={labelCls} htmlFor="acc-profile-phone" style={{color:'var(--gray)'}}>Phone Number</label>
+        <input id="acc-profile-phone" className={inputCls} style={inputStyle} name="phone" autoComplete="tel-national" inputMode="numeric" value={phone} aria-invalid={errField==='phone'?true:undefined} aria-describedby={errField==='phone'?'acc-profile-phone-error':undefined} onChange={e=>{setPhone(e.target.value.replace(/\D/g,'').slice(0,10));if(errField==='phone')setErrField('');}} placeholder="10-digit mobile" type="tel" maxLength={10}/>
+        {errField==='phone'&&<div id="acc-profile-phone-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert">⚠️ Sahi 10-digit mobile number daalein (jaise 9876543210)</div>}
       </div>
       <div className="rounded-xl px-3.5 py-3 text-[12px] font-poppins leading-relaxed mb-3.5" style={{background:'var(--tint-neutral-bg)', border:'1.5px solid var(--tint-neutral-border)', color:'var(--tint-neutral-text)'}}>
         📅 Member since: <b>{memberSince(p.created_at||state.user?.created_at)}</b>
