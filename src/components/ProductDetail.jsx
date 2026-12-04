@@ -188,7 +188,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
             style={{background:'var(--light)',border:'1.5px solid var(--border)'}}
             onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}
             onMouseDown={handleMouseDown} onMouseUp={handleMouseUp} onMouseLeave={handleMouseLeave}>
-            <ProdImg src={mainSrc} alt={product.name} className={oos?'grayscale':''}/>
+            <ProdImg src={mainSrc} alt={product.name} eager className={oos?'grayscale':''}/>
             {disc&&!oos&&(
               <span className="absolute top-3 left-3 text-white text-xs font-bold font-poppins px-2.5 py-1 rounded-lg" style={{background:'var(--red)'}}>{disc}% OFF</span>
             )}
