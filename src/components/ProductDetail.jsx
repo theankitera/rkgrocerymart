@@ -75,6 +75,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   const [rvRating,setRvRating]=useState(5);
   const [rvComment,setRvComment]=useState('');
   const [rvSending,setRvSending]=useState(false);
+  const [rvMsg,setRvMsg]=useState(null); // {ok,text} — submit ka success/error feedback
   const loadReviews=useCallback(async (pid)=>{
     try{
       const {data}=await supabase.from('reviews')
@@ -88,9 +89,10 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
 
   const submitReview=async ()=>{
     const {data:{session}}=await supabase.auth.getSession();
-    if(!session?.user){ openLogin?.(); return; }
+    if(!session?.user){ setRvMsg({ok:false,text:'Review bhejne ke liye pehle login karein.'}); openLogin?.(); return; }
     const text=rvComment.trim();
-    if(text.length<3){ return; }
+    if(text.length<3){ setRvMsg({ok:false,text:'Kam se kam 3 akshar likhein, phir review bhejein.'}); return; }
+    setRvMsg(null);
     setRvSending(true);
     const meta=session.user.user_metadata||{};
     const {error}=await supabase.from('reviews').insert({
@@ -102,7 +104,8 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
       status:'pending',
     });
     setRvSending(false);
-    if(error) return;
+    if(error){ setRvMsg({ok:false,text:'Review nahi bheja gaya — dobara try karein.'}); return; }
+    setRvMsg({ok:true,text:'Dhanyavaad! Review bhej diya gaya — admin approval ke baad public dikhega.'});
     setRvComment('');
     setTimeout(()=>loadReviews(product.id),2500);
   };
@@ -323,7 +326,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                 ))}
                 <span className="text-xs font-poppins ml-2" style={{color:'var(--gray)'}}>{rvRating}/5</span>
               </div>
-              <textarea value={rvComment} onChange={e=>setRvComment(e.target.value)} rows={2} name="review" aria-label="Apna review likhein"
+              <textarea value={rvComment} onChange={e=>{setRvComment(e.target.value);if(rvMsg)setRvMsg(null);}} rows={2} name="review" aria-label="Apna review likhein" aria-describedby="review-comment-hint"
                 placeholder="Product ka experience share karein…"
                 className="w-full rounded-xl px-3 py-2.5 text-sm font-poppins outline-none resize-none"
                 style={{border:'1.5px solid var(--border)',background:'var(--card-bg)',color:'var(--dark)'}}/>
@@ -332,8 +335,9 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                 style={{background:'linear-gradient(135deg,var(--primary),var(--primary-dark))',color:'var(--on-primary)'}}>
                 {rvSending?'Bhej rahe hain…':'📨 Review Bhejein'}
               </button>
-              <p className="text-[10px] font-poppins mt-1.5" style={{color:'var(--gray)'}}>
-                Review admin approval ke baad public dikhta hai.
+              {rvMsg&&<p id="review-submit-msg" role={rvMsg.ok?'status':'alert'} className="text-xs font-poppins font-semibold rounded-xl px-3 py-2.5 mt-2.5" style={rvMsg.ok?{background:'var(--primary-light)',color:'var(--primary-dark)'}:{background:'var(--tint-red-bg)',color:'var(--tint-red-text)'}}>{rvMsg.ok?'✅ ':'⚠️ '}{rvMsg.text}</p>}
+              <p id="review-comment-hint" className="text-[10px] font-poppins mt-1.5" style={{color:'var(--gray)'}}>
+                {rvComment.trim().length<3?'Kam se kam 3 akshar likhein — phir Review Bhejein button chalega. ':''}Review admin approval ke baad public dikhta hai.
               </p>
             </div>
 
