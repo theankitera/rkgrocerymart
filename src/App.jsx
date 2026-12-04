@@ -1314,6 +1314,12 @@ export default function App(){
   const cartCloseRef=useRef(null);
   const filterCloseRef=useRef(null);
   const drawerPrevFocusRef=useRef(null);
+  // Search clear (✕) button search khaali hote hi unmount ho jaata hai, isliye
+  // keyboard focus body par gir jaata tha. Clear ke baad focus wapas usi
+  // search input par bhejo (desktop/mobile alag input hain).
+  const desktopSearchRef=useRef(null);
+  const mobileSearchRef=useRef(null);
+  const clearSearch=(inputRef)=>{setSearch('');setShopPage(1);inputRef.current?.focus();};
   const sortFilterProds=(list)=>{
     return inStockOnly?list.filter(p=>!(p.stock_quantity<=0)):list;
   };
@@ -1930,12 +1936,12 @@ export default function App(){
               <div className="search-box w-full flex items-center gap-3 rounded-2xl p-2.5"
                 style={{background:'var(--light)',border:'1.5px solid var(--border)',opacity:searchDisabled?0.5:1}}>
                 <Search size={18} style={{color:'var(--gray)'}} className="flex-shrink-0"/>
-                <input name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
+                <input ref={desktopSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
                   spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
                   onClick={()=>{if(searchDisabled)showToast('Pehle yeh kaam poora karein 🙏');}}
                   onChange={e=>{setSearch(e.target.value);setPage('shop');setShopPage(1);}}
                   className="search-input flex-1 bg-transparent text-sm font-poppins outline-none" style={{color:'var(--dark)'}}/>
-                {search&&!searchDisabled&&<button aria-label="Search saaf karein" onClick={()=>setSearch('')} style={{color:'#A0AEC0',background:'none'}}>✕</button>}
+                {search&&!searchDisabled&&<button aria-label="Search saaf karein" onClick={()=>clearSearch(desktopSearchRef)} style={{color:'#A0AEC0',background:'none'}}>✕</button>}
               </div>
             </div>
 
@@ -1977,12 +1983,12 @@ export default function App(){
             <div className="search-box w-full flex items-center gap-3 rounded-2xl p-3"
               style={{background:'var(--light)',border:'1.5px solid var(--border)',opacity:searchDisabled?0.5:1}}>
               <Search size={16} style={{color:'var(--gray)'}} className="flex-shrink-0"/>
-              <input name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
+              <input ref={mobileSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
                 spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
                 onClick={()=>{if(searchDisabled)showToast('Pehle yeh kaam poora karein 🙏');}}
                 onChange={e=>{setSearch(e.target.value);setPage('shop');setShopPage(1);}}
                 className="search-input flex-1 bg-transparent text-sm font-poppins outline-none" style={{color:'var(--dark)',fontSize:16}}/>
-              {search&&!searchDisabled&&<button aria-label="Search saaf karein" onClick={()=>setSearch('')} style={{color:'#A0AEC0',background:'none'}}>✕</button>}
+              {search&&!searchDisabled&&<button aria-label="Search saaf karein" onClick={()=>clearSearch(mobileSearchRef)} style={{color:'#A0AEC0',background:'none'}}>✕</button>}
             </div>
           </div>
         </div>
