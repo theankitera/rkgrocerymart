@@ -152,6 +152,7 @@ self.addEventListener("push", (event) => {
       body: payload.body || "",
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-96.png",
+      vibrate: [200, 100, 200],
       data: payload.url || "/index.html",
     })
   );

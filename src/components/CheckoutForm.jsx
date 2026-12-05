@@ -57,12 +57,23 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   // isliye admin ke banaye coupons kabhi customer use nahi kar paata tha.
   const {validate:validateCoupon,checking:couponChecking}=useCouponValidator();
   const [couponCode,setCouponCode]=useState('');
-  const [appliedCoupon,setAppliedCoupon]=useState(null); // {code,discount}
+  const [appliedCoupon,setAppliedCoupon]=useState(null); // {code,type,value,max,min}
   const [couponError,setCouponError]=useState('');
   // ── Reward points redeem: 100 pts = ₹10 (server-side create_order RPC validate karta hai) ──
   const [rewardBalance,setRewardBalance]=useState(0);   // redeemable points (server-computed)
   const [rewardApplied,setRewardApplied]=useState(0);   // user ne kitne points apply kiye
-  const couponDiscount=appliedCoupon?.discount||0;
+  // Coupon apply ke baad bhi cart badal sakta hai (checkout par "Cart
+  // Dekhein" drawer se qty) — discount purane total par atka rehta tha:
+  // percent coupon galat ₹ deta tha, aur total coupon ke min_order se
+  // neeche jaane par bhi code server ko jaata tha (order reject ho sakta
+  // tha). Ab discount har render par asal cartTotal se banta hai
+  // (validator wala hi formula + cap), min se neeche ho to discount 0
+  // aur promoCode server ko nahi jaata.
+  const couponBelowMin=!!(appliedCoupon&&appliedCoupon.min&&cartTotal<appliedCoupon.min);
+  const couponDiscount=!appliedCoupon||couponBelowMin?0:Math.min(
+    appliedCoupon.type==='percent'?Math.round(cartTotal*(appliedCoupon.value/100)):appliedCoupon.value,
+    appliedCoupon.max??Infinity,cartTotal);
+  const promoCode=appliedCoupon&&!couponBelowMin?appliedCoupon.code:null;
   const rewardDiscount=Math.floor(rewardApplied/10);    // 100 pts = ₹10
   const discount=couponDiscount+rewardDiscount;
   // Is order par max kitne points use ho sakte hain (subtotal − coupon tak) —
@@ -83,7 +94,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     setCouponError('');
     const result=await validateCoupon(couponCode,cartTotal,{userId:user?.uid,productIds:cart.map(i=>i.id)});
     if(!result.valid){setCouponError(result.reason);setAppliedCoupon(null);return;}
-    setAppliedCoupon({code:result.code,discount:result.discount});
+    setAppliedCoupon({code:result.code,type:result.coupon?.discount_type,value:Number(result.coupon?.discount_value)||0,max:result.coupon?.max_discount??null,min:result.coupon?.min_order??null});
     showToast(`✅ Coupon applied — ₹${result.discount} OFF`);
   };
   const handleRemoveCoupon=()=>{setAppliedCoupon(null);setCouponCode('');setCouponError('');};
@@ -178,7 +189,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
       const wantKey=JSON.stringify([Math.round(finalAmount*100),addressPayload,locationPayload]);
       let result=(rzpKeyRef.current===wantKey)?rzpOrderRef.current:null;
       if(!result){
-        result=await window.RKOrders.createDraft(user.uid,{cart,cartTotal,address:addressPayload,paymentMethod:'razorpay',promoCode:appliedCoupon?.code||null,discount,rewardsPoints:rewardApplied,...locationPayload});
+        result=await window.RKOrders.createDraft(user.uid,{cart,cartTotal,address:addressPayload,paymentMethod:'razorpay',promoCode,discount,rewardsPoints:rewardApplied,...locationPayload});
         if(!result){setRzpBusy(false);setOrderError('⚠️ Order save nahi hua. Kripya dobara try karein.');return;}
         if(result.migrationRequired){setRzpBusy(false);setOrderError('⚠️ Payment system update pending — thodi der baad try karein ya COD chunein.');return;}
         if(result.blocked){setRzpBusy(false);setOrderError('⚠️ Aapka account blocked hai — admin se sampark karein.');return;}
@@ -296,7 +307,10 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     if(!isPhoneValid){showToast('Sahi 10-digit mobile number daalein!');document.getElementById('co-phone')?.focus();return;}
     if(!pay){showToast('Payment method chunein!');return;}
     if(!selectedAddr){showToast('Delivery address chunein ya add karein!');return;}
-    if(finalAmount < (shopSettings.min_order ?? 499)){showToast(`Minimum order ₹${shopSettings.min_order ?? 499} hai — ₹${((shopSettings.min_order ?? 499)-finalAmount).toFixed(0)} aur add karein.`);return;}
+    // Minimum sirf Admin settings se; value na aayi ho to hardcoded number par
+    // block mat karo — server order validation asal minimum enforce karta hai
+    // aur uska error user ko dikh jaata hai.
+    if(shopSettings.min_order!=null && finalAmount < shopSettings.min_order){showToast(`Minimum order ₹${shopSettings.min_order} hai — ₹${(shopSettings.min_order-finalAmount).toFixed(0)} aur add karein.`);return;}
     const addressPayload={name:f.name.trim(),phone:f.phone.trim(),line1:selectedAddr.line1,line2:selectedAddr.line2||'',city:selectedAddr.city||'',pincode:selectedAddr.pincode||''};
     // GPS is optional and never blocks checkout. If it resolved and the
     // location looks out of the normal delivery range, we don't stop the
@@ -327,7 +341,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
       setPlacing(true);
       try{
         let result=null;
-        if(window.RKOrders&&user)result=await window.RKOrders.createOrder(user.uid,{cart,cartTotal,address:addressPayload,paymentMethod:pay,promoCode:appliedCoupon?.code||null,discount,rewardsPoints:rewardApplied,...locationPayload});
+        if(window.RKOrders&&user)result=await window.RKOrders.createOrder(user.uid,{cart,cartTotal,address:addressPayload,paymentMethod:pay,promoCode,discount,rewardsPoints:rewardApplied,...locationPayload});
         // Order save nahi hua to kabhi success mat dikhao — na random
         // number, na cart clear. User dobara try karega.
         if(!result){
@@ -390,7 +404,9 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
             </div>
           ):(
             <div className="flex justify-between items-center rounded-xl px-3 py-2 text-xs font-poppins" style={{background:'var(--light)'}}>
-              <span>🎟️ <b>{appliedCoupon.code}</b> applied — ₹{appliedCoupon.discount} OFF</span>
+              <span>{couponBelowMin
+                ?<>🎟️ <b>{appliedCoupon.code}</b> — ye coupon ₹{appliedCoupon.min} ya zyada ke order par chalega, abhi discount nahi laga</>
+                :<>🎟️ <b>{appliedCoupon.code}</b> applied — ₹{couponDiscount} OFF</>}</span>
               <button type="button" aria-label="Coupon hatayein" onClick={handleRemoveCoupon} style={{background:'none',border:'none',color:'var(--gray)',cursor:'pointer',padding:'6px 10px',minHeight:32,minWidth:32}}>✕</button>
             </div>
           )}
@@ -428,7 +444,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
         <div className="flex justify-between font-extrabold font-poppins text-sm mt-2 pt-2" style={{borderTop:'1px solid var(--border)'}}>
           <span>Total</span><span style={{color:'var(--primary)'}}>₹{finalAmount.toFixed(0)}</span>
         </div>
-        {finalAmount < (shopSettings.min_order ?? 499) && <div className="text-[11px] font-bold font-poppins mt-1.5" style={{color:'var(--accent-pink)'}}>⚠️ Minimum order ₹{shopSettings.min_order ?? 499} hai — ₹{((shopSettings.min_order ?? 499)-finalAmount).toFixed(0)} aur add karein.</div>}
+        {shopSettings.min_order!=null && finalAmount < shopSettings.min_order && <div className="text-[11px] font-bold font-poppins mt-1.5" style={{color:'var(--accent-pink)'}}>⚠️ Minimum order ₹{shopSettings.min_order} hai — ₹{(shopSettings.min_order-finalAmount).toFixed(0)} aur add karein.</div>}
       </div>
 
       <div className={`co-card ${cardCls}`} style={cardStyle}>
@@ -493,6 +509,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
         )}
         {loadingAddrs?<div className="text-xs font-poppins py-2" style={{color:'var(--gray)'}}>Addresses load ho rahe hain…</div>
           :<>
+            {addresses.length>0&&<div role="radiogroup" aria-label="Saved address chunein">
             {addresses.map(a=>(
               <div key={a.id} onClick={()=>{setSelectedAddrId(a.id);setShowNewForm(false);}} role="radio" aria-checked={selectedAddrId===a.id} tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelectedAddrId(a.id);setShowNewForm(false);}}}
                 className="addr-card rounded-xl p-3 mb-2 cursor-pointer"
@@ -504,6 +521,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
                 <div className="text-xs font-poppins mt-0.5" style={{color:'var(--gray)'}}>{a.line1}{a.line2?', '+a.line2:''}<br/>{a.city}{a.pincode?' - '+a.pincode:''}</div>
               </div>
             ))}
+            </div>}
             {!showNewForm&&<button className="addr-add-btn w-full text-center rounded-xl py-2.5 text-xs font-bold font-poppins" style={{border:'1.5px dashed var(--border)',color:'var(--primary)'}} onClick={()=>setShowNewForm(true)}>+ Naya Address Add Karo</button>}
           </>
         }

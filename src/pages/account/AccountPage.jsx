@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { useShopSettings } from '../../hooks/dataHooks';
 import { uploadToCloudinary } from '../../lib/cloudinary';
+import { cardDisplayUnit, cardDisplayStock } from '../../lib/helpers';
 
 // Web push VAPID public key (browser-safe) — push.js ise read karta hai.
 // Public key hi yahan aata hai; private key sirf server-side (Vercel env) hoti hai.
@@ -508,7 +509,12 @@ function ProfileTab({ state, setState, showToast }) {
 
   return (
     <Card title="Edit Profile" icon="👤">
-      <label htmlFor="avatarInput">
+      {/* File input pehle display:none (hidden) tha — keyboard/screen-reader
+          user photo change kar hi nahi sakta tha (focus kabhi aata hi nahi).
+          Ab sr-only hai (focusable, dikhai nahi deta) aur label se pehle hai
+          taaki account.css ka :focus-visible + label ring kaam kare. */}
+      <input type="file" id="avatarInput" accept="image/*" className="sr-only" onChange={previewAvatar}/>
+      <label htmlFor="avatarInput" className="block rounded-2xl">
         <div className="flex items-center gap-3.5 rounded-2xl p-4 mb-4 cursor-pointer transition-colors" style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>
           <div className="w-16 h-16 rounded-full flex items-center justify-center text-3xl overflow-hidden flex-shrink-0" style={{background:'var(--primary-light)', border:'3px solid var(--primary)'}}>
             {preview ? <img src={preview} alt="" className="w-full h-full object-cover rounded-full"/> : p.avatar_url ? <img src={p.avatar_url} alt="" className="w-full h-full object-cover rounded-full"/> : (p.name?p.name[0].toUpperCase():'👤')}
@@ -519,7 +525,6 @@ function ProfileTab({ state, setState, showToast }) {
           </div>
         </div>
       </label>
-      <input type="file" id="avatarInput" accept="image/*" className="hidden" onChange={previewAvatar}/>
 
       <div className="mb-3">
         <label className={labelCls} htmlFor="acc-profile-name" style={{color:'var(--gray)'}}>Full Name *</label>
@@ -546,50 +551,69 @@ function ProfileTab({ state, setState, showToast }) {
 
 /* ─── Wishlist Tab ────────────────────────── */
 function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
+  // Wishlist row purana snapshot hai (add karte waqt ka naam/daam/unit/photo) —
+  // daam badal jaaye ya multi-unit product ho to dikhne wala daam aur Add par
+  // cart me jaane wala (default pack ka) daam alag ho jaata tha, aur stock
+  // khatm/band product bhi normal dikhta tha. Isliye fresh product laakar
+  // card wala pack hi dikhao; fetch fail ho to snapshot hi rahega.
+  const [fresh,setFresh]=useState({});
+  const [freshLoaded,setFreshLoaded]=useState(false);
+  const wishKey=state.wishlist.map(w=>w.product_id).filter(Boolean).join(',');
+  useEffect(()=>{
+    if(!wishKey){ setFresh({}); setFreshLoaded(false); return; }
+    let alive=true;
+    (async()=>{
+      const {data,error}=await supabase.from('products').select('id,name,selling_price,unit_value,is_active,stock_quantity,units,product_images(image_url,is_default,sort_order)').in('id',wishKey.split(','));
+      if(!alive||error||!data)return;
+      const m={}; data.forEach(p=>{m[p.id]=p;});
+      setFresh(m); setFreshLoaded(true);
+    })();
+    return()=>{alive=false;};
+  },[wishKey]);
   async function addToCart(w) {
     if (!window.RKCart) return;
     // Wishlist snapshot me image nahi hoti — fresh product se primary image le lo
     // (taaki cart drawer me bhi product ka image dikhe, not 🛒 fallback).
-    // Multi-unit: units ho to FIRST variant (units[0]) default unit/price use karo.
-    let image=w.image||null;
-    let unit=w.unit, price=w.price, variant=null;
-    const {data}=await supabase.from('products').select('product_images(image_url,is_default,sort_order),units,unit_value,selling_price').eq('id',w.product_id).maybeSingle();
-    image=image||primaryImgOf(data);
-    const units=(data&&Array.isArray(data.units)&&data.units.length)?data.units:null;
-    if(units){
-      variant=units[0].label;
-      unit=units[0].label;
-      price=units[0].price??w.price;
-    }else if(data){
-      unit=data.unit_value||w.unit;
-      price=data.selling_price??w.price;
-    }
-    await window.RKCart.addToCart({id:w.product_id,k:variant?`${w.product_id}::${variant}`:w.product_id,name:w.name,unit,price,e:w.emoji,cat:w.category,image,variant});
+    // Multi-unit: card wala hi pack (admin ka default pack) cart me jaye —
+    // pehle units[0] jaata tha, isliye card par dikhne wala pack/daam aur
+    // wishlist se add hua pack alag ho jaate the. Ek hi pack ho to variant
+    // nahi (card bhi tab main product hi add karta hai) — warna ek hi
+    // product ki do alag cart line ban jaati thi.
+    const {data}=await supabase.from('products').select('name,is_active,stock_quantity,product_images(image_url,is_default,sort_order),units,unit_value,selling_price').eq('id',w.product_id).maybeSingle();
+    if(!data||!data.is_active){ showToast('Ye product ab available nahi hai'); return; }
+    if(cardDisplayStock(data)<=0){ showToast('Ye product stock mein nahi hai'); return; }
+    const pack=cardDisplayUnit(data);
+    const variant=pack?pack.label:null;
+    const unit=pack?pack.label:(data.unit_value||w.unit);
+    const price=pack?(pack.price??data.selling_price):(data.selling_price??w.price);
+    const image=(pack&&pack.image_url)||w.image||primaryImgOf(data);
+    const name=(pack&&pack.title)||data.name||w.name;
+    await window.RKCart.addToCart({id:w.product_id,k:variant?`${w.product_id}::${variant}`:w.product_id,name,unit,price,e:w.emoji,cat:w.category,image,variant});
     showToast(`${w.name} cart mein add! 🛒`);
   }
   async function addAll() {
     if (!window.RKCart||!state.wishlist.length) return;
-    const inCart = window.RKCart.getCart().map(i=>i.id);
+    // Cart line key (k) se milao — sirf id se milane par multi-unit line
+    // (id::label) kabhi match nahi hoti thi aur Add All dobara add karta tha.
+    const inCart = window.RKCart.getCart().map(i=>i.k||i.id);
     // Buy Again ki tarah FRESH data use karo — stale price/inactive/OOS items
     // cart me mat daalo (checkout ka create_order reject kar deta).
     const ids = state.wishlist.map(w=>w.product_id);
     // product_images + units bhi le lo taaki cart me product image bhi jaye
-    // (drawer me dikhe) aur multi-unit products ka FIRST variant use ho.
+    // (drawer me dikhe) aur multi-unit products ka card wala (default) pack use ho.
     const {data:prods}=await supabase.from('products').select('id,name,selling_price,unit_value,is_active,stock_quantity,units,product_images(image_url,is_default,sort_order)').in('id',ids);
     const fresh={}; (prods||[]).forEach(p=>{fresh[p.id]=p;});
     let added=0, skipped=0;
     for (const w of state.wishlist) {
-      const key=(f)=>{
-        const units=(f&&Array.isArray(f.units)&&f.units.length)?f.units:null;
-        if(units)return `${f.id}::${units[0].label}`;
-        return f.id;
-      };
       const f=fresh[w.product_id];
-      if(inCart.includes(key(f))) continue; // pehle se cart mein hai
-      if(!f||!f.is_active||(f.stock_quantity??0)<=0){ skipped++; continue; }
-      const units=(f.units&&Array.isArray(f.units)&&f.units.length)?f.units:null;
-      const variant=units?units[0].label:null;
-      await window.RKCart.addToCart({id:w.product_id,k:key(f),name:f.name||w.name,unit:units?units[0].label:(f.unit_value||w.unit),price:units?(units[0].price??f.selling_price):(f.selling_price??w.price),e:w.emoji,cat:w.category,image:primaryImgOf(f),variant});
+      const pack=f?cardDisplayUnit(f):null;
+      const key=pack?`${f.id}::${pack.label}`:w.product_id;
+      if(inCart.includes(key)) continue; // pehle se cart mein hai
+      // Stock card par dikhne wale pack ka — sirf main stock dekhne se
+      // khatm pack cart me jaata tha aur kharidne layak pack chhoot jaata tha.
+      if(!f||!f.is_active||cardDisplayStock(f)<=0){ skipped++; continue; }
+      const variant=pack?pack.label:null;
+      await window.RKCart.addToCart({id:w.product_id,k:key,name:(pack&&pack.title)||f.name||w.name,unit:pack?pack.label:(f.unit_value||w.unit),price:pack?(pack.price??f.selling_price):(f.selling_price??w.price),e:w.emoji,cat:w.category,image:(pack&&pack.image_url)||primaryImgOf(f),variant});
       added++;
     }
     showToast(added?`${added} items cart mein add! 🛒`:(skipped?`${skipped} items stock mein nahi hain`:'Sab items pehle se cart mein hain ✅'));
@@ -605,17 +629,29 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
       {state.wishlist.length
         ? state.wishlist.map(w=>{
           const alerted=(priceAlerts||[]).includes(w.product_id);
+          // Fresh product mile to card wala (default) pack dikhao — wahi jo
+          // Add cart me daalega. Fresh load ke baad product na mile = hata
+          // diya gaya/band, snapshot daam par bharosa mat karo.
+          const f=fresh[w.product_id];
+          const pack=f?cardDisplayUnit(f):null;
+          const dName=(pack&&pack.title)||f?.name||w.name;
+          const dUnit=pack?pack.label:(f?(f.unit_value||''):(w.unit||''));
+          const dPrice=pack?(pack.price??f.selling_price):(f?f.selling_price:w.price);
+          const dImage=(pack&&pack.image_url)||(f?primaryImgOf(f):null)||w.image;
+          const unavailable=freshLoaded&&(!f||!f.is_active);
+          const oos=!unavailable&&f&&cardDisplayStock(f)<=0;
           return (
             <div key={w.id} className="flex gap-3 items-center px-4 md:px-5 py-3.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
               <div className="w-[52px] h-[52px] rounded-xl flex items-center justify-center text-2xl flex-shrink-0 overflow-hidden" style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>
-                {w.image
-                  ?<img src={w.image} alt={w.name} className="w-full h-full object-cover"/>
+                {dImage
+                  ?<img src={dImage} alt={dName} className="w-full h-full object-cover"/>
                   :<span>{w.emoji||'🛒'}</span>}
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{w.name}</div>
-                <div className="text-[11px] font-poppins mt-0.5" style={{color:'var(--muted)'}}>{w.unit||''}</div>
-                <div className="text-sm font-extrabold font-poppins mt-0.5" style={{color:'var(--primary)'}}>₹{w.price}</div>
+                <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{dName}</div>
+                <div className="text-[11px] font-poppins mt-0.5" style={{color:'var(--muted)'}}>{dUnit}</div>
+                <div className="text-sm font-extrabold font-poppins mt-0.5" style={{color:'var(--primary)'}}>₹{dPrice}</div>
+                {(unavailable||oos)&&<div className="text-[11px] font-bold font-poppins mt-0.5" style={{color:'var(--red)'}}>{unavailable?'Ab available nahi hai':'Stock khatm hai'}</div>}
               </div>
               <div className="flex flex-col gap-1.5">
                 <button onClick={()=>addToCart(w)} className="text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8" style={{background:'var(--primary)'}}>🛒 Add</button>
@@ -1208,8 +1244,10 @@ export default function AccountPage() {
       </nav>
 
       {/* Toast — KEEPS id="toastEl" (checkout-location.js / account-location-patch.js
-          look up this exact id). */}
-      <div id="toastEl" className="fixed left-1/2 z-[999] px-5 py-2.5 rounded-full text-sm font-semibold font-poppins text-white whitespace-nowrap max-w-[88vw] overflow-hidden text-ellipsis"
+          look up this exact id). role=status isi element par hai (alag sr-only
+          region nahi) taaki bahari JS ka textContent wala toast bhi screen
+          reader ko announce ho — pehle yahan live region tha hi nahi. */}
+      <div id="toastEl" role="status" aria-live="polite" className="fixed left-1/2 z-[999] px-5 py-2.5 rounded-full text-sm font-semibold font-poppins text-white whitespace-nowrap max-w-[88vw] overflow-hidden text-ellipsis"
         style={{
           bottom:'calc(88px + env(safe-area-inset-bottom,0px))',
           transform:'translateX(-50%)',

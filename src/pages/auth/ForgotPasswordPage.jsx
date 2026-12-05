@@ -30,6 +30,7 @@ export default function ForgotPasswordPage() {
   }
 
   async function resendLink() {
+    if (resending) return; // double-click par do reset email na jayein
     setResending(true); setError('');
     const redirectUrl = window.location.origin + '/reset-password.html';
     const { error: err } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl });
@@ -89,13 +90,18 @@ export default function ForgotPasswordPage() {
             <button className="submit-btn" onClick={() => window.location.href = 'login.html'} style={{marginTop:8}}>
               🔑 Login Karein →
             </button>
+            {/* Resend error yahin dikhe — pehle MsgBox sirf email-form wale view mein tha,
+                isliye resend fail (rate limit/network) hone par user ko kuch dikhta hi nahi tha. */}
+            {error && <MsgBox type="error" html={error} id="auth-error"/>}
             <div style={{marginTop:14}}>
-              <span
-                style={{fontSize:'.74rem',color:'var(--primary)',fontWeight:700,cursor:'pointer'}}
+              <button
+                type="button"
+                disabled={resending}
+                style={{fontSize:'.74rem',color:'var(--primary)',fontWeight:700,cursor:resending?'wait':'pointer',background:'none',border:'none',padding:'6px 4px',fontFamily:'inherit'}}
                 onClick={resendLink}
               >
                 {resending ? '⏳ Bhej rahe hain…' : resent ? '✅ Dobara bheja gaya!' : '🔄 Email nahi aaya? Dobara bhejo'}
-              </span>
+              </button>
             </div>
           </div>
         )}

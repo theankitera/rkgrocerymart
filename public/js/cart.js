@@ -201,9 +201,21 @@
       _cart = await mergeGuestCart(_userId);
       notify(_cart);
     } else {
-      if (_cart.length) lsSave(_cart);
+      // BUG FIX: asal logout par logged-in cart ko guest localStorage mein
+      // copy mat karo. Pehle _cart LS mein save hokar guest cart ban jaata
+      // tha — usi phone par doosra customer login kare to pehle wale ka
+      // cart uske DB cart mein merge ho jaata tha, aur guest ko bhi pehle
+      // wale ke items dikhte the. Logged-in cart DB mein surakshit hai,
+      // wahi user dobara login kare to mergeGuestCart wapas le aayega.
+      // _userId null ho (page load par guest session) to guest cart jaisa
+      // hai waisa load karo — use saaf mat karo.
+      if (_userId) {
+        lsClear();
+        _cart = [];
+      } else {
+        _cart = lsLoad();
+      }
       _userId = null;
-      _cart = lsLoad();
       notify(_cart);
     }
   }

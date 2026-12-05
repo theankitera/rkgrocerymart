@@ -120,6 +120,7 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:#3A4A5E;}
 .ticker{background:linear-gradient(90deg,#7F1D1D,#D32F2F,#1A365D,#E53935,#B71C1C,#D32F2F);background-size:400%;animation:gradAnim 8s linear infinite;overflow:hidden;padding:7px 0;}
 @keyframes gradAnim{0%{background-position:0%}100%{background-position:400%}}
 .ticker-track{display:flex;animation:tickerScroll 25s linear infinite;white-space:nowrap;}
+.ticker:hover .ticker-track,.ticker:focus-within .ticker-track{animation-play-state:paused;}
 .ticker-item{color:#fff;font-size:0.72rem;font-weight:600;padding:0 24px;letter-spacing:0.3px;}
 @keyframes tickerScroll{from{transform:translateX(0);}to{transform:translateX(-50%);}}
 .bn-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 0;cursor:pointer;color:var(--gray);transition:color 0.2s;min-height:44px;justify-content:center;}

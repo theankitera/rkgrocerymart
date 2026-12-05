@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react';
 import { Search, ShoppingCart, User, Download, Home, ShoppingBag, SlidersHorizontal, X, Zap, Leaf, BadgePercent, ShieldCheck, Package, Headphones, Send, MessageCircle, ChevronLeft, ChevronRight, Store, Users, Star, Truck, Clock, MapPin, Wallet, RotateCcw, FileText, Lock, Mail, HelpCircle, CheckCircle2, ScrollText } from 'lucide-react';
 import { supabase } from './lib/supabaseClient';
-import { TICKER, calcDiscount, catEmoji } from './lib/helpers';
+import { TICKER, calcDiscount, catEmoji, cardDisplayStock, cardDisplayPrice, cardDisplayUnit } from './lib/helpers';
 import { openAppDownload } from './lib/appDownload';
 import { useCategories, useBanners, useProducts, useSearch, useHomeSections, useHomepageConfig, useReviews, useAdStrips, useShopSettings, DEFAULT_HOMEPAGE_SECTIONS } from './hooks/dataHooks';
 import { SkelCard, SkelBanner } from './components/Skeletons';
@@ -140,12 +140,15 @@ function HeroBanner({banners,bannersLoading,bannerIdx,setBannerIdx,wrapRef,handl
         {bannersLoading
           ?<SkelBanner/>
           :banners.map((b,bi)=>(
-            <div key={b.id} role="button" tabIndex={0} aria-label={b.title||'Banner'}
-              className="relative w-full h-full flex-shrink-0 snap-start snap-always cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            <div key={b.id}
+              className="relative w-full h-full flex-shrink-0 snap-start snap-always cursor-pointer"
               style={{background:b.bg_gradient||'linear-gradient(135deg,#7F1D1D,#B91C1C)'}}
-              onClick={()=>handleBannerClick(b)}
-              onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();handleBannerClick(b);}}}>
-              {b.image_url&&<img src={b.image_url} alt={b.title} width={1200} height={360} loading={bi===0?'eager':'lazy'} decoding="async" className="absolute inset-0 w-full h-full object-cover opacity-70"/>}
+              onClick={()=>handleBannerClick(b)}>
+              {/* Poora slide mouse/touch se clickable hai, lekin role=button nahi:
+                  andar asli button pehle se hai — nested interactive screen reader
+                  aur keyboard dono ko uljha deta tha (ek hi kaam ke do tab stop).
+                  Keyboard/SR ke liye neeche wala button hi ekmatra control hai. */}
+              {b.image_url&&<img src={b.image_url} alt="" width={1200} height={360} loading={bi===0?'eager':'lazy'} decoding="async" className="absolute inset-0 w-full h-full object-cover opacity-70"/>}
               {/* Fix #5 (preserved): decorative emoji only when there's no real banner image */}
               {!b.image_url&&<div className="absolute right-2 bottom-2 text-6xl opacity-20">🛒</div>}
               {/* NOTE: gradient overlay div par max-w-md NAHI lagana — woh inset-0 ke
@@ -159,8 +162,8 @@ function HeroBanner({banners,bannersLoading,bannerIdx,setBannerIdx,wrapRef,handl
                   {(/off|offer|discount|%|sale|deal|free|bachat|chhoot/i.test((b.title||'')+' '+(b.subtitle||'')))&&<span className="inline-block bg-white/20 text-white text-[10px] md:text-xs font-bold font-poppins px-2 py-1 rounded-lg mb-1 w-fit">LIMITED OFFER</span>}
                   <p className="text-white font-bold text-base md:text-3xl font-poppins leading-tight">{b.title}</p>
                   {b.subtitle&&<p className="text-white/80 text-xs md:text-base mt-0.5">{b.subtitle}</p>}
-                  <button onClick={e=>{e.stopPropagation();handleBannerClick(b);}}
-                    className="mt-2 md:mt-4 inline-flex w-fit items-center gap-1 bg-white text-charcoal text-xs md:text-sm font-bold font-poppins px-3 py-1.5 rounded-xl">
+                  <button type="button" aria-label={`${b.button_text||'Shop Now'}${b.title?': '+b.title:''}`} onClick={e=>{e.stopPropagation();handleBannerClick(b);}}
+                    className="mt-2 md:mt-4 inline-flex w-fit items-center gap-1 bg-white text-charcoal text-xs md:text-sm font-bold font-poppins px-3 py-1.5 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80">
                     {b.button_text||'Shop Now'} →
                   </button>
                 </div>
@@ -654,10 +657,11 @@ function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,sh
                 <p className="mt-2.5 font-semibold font-poppins text-sm" style={{color:'var(--gray)'}}>"{search||activeCatName}" mein koi product nahi mila</p>
                 {inStockOnly&&<button onClick={()=>setInStockOnly(false)} className="text-xs font-bold font-poppins mt-2" style={{color:'var(--primary)'}}>"In stock only" filter hataayein</button>}
               </div>
-              :<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4">{prods.map(p=><PCard key={p.id} p={p} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>)}</div>
+              :<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4">{prods.map(p=><PCard key={p._cardKey||p.id} p={p} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>)}</div>
           }
           {!search&&totalPages>1&&(
-            <div className="flex justify-center flex-wrap gap-2 mt-6">
+            <div className="flex justify-center items-center flex-wrap gap-2 mt-6">
+              {shopPage>1&&<button onClick={()=>setShopPage(p=>p-1)} aria-label="Pichhla page" className="w-8 h-8 rounded-lg font-bold font-poppins text-sm flex items-center justify-center" style={{border:'1.5px solid var(--border)',background:'transparent',color:'var(--dark)'}}>←</button>}
               {pageWindow(totalPages,shopPage).map((p,i)=>p==='…' ? (
                   <span key={'e'+i} className="w-8 h-8 flex items-center justify-center text-[13px] font-bold" style={{color:'var(--gray)'}}>…</span>
                 ) : (
@@ -667,6 +671,7 @@ function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,sh
                     {p}
                   </button>
                 ))}
+              {shopPage<totalPages&&<button onClick={()=>setShopPage(p=>p+1)} aria-label="Agla page" className="w-8 h-8 rounded-lg font-bold font-poppins text-sm text-white flex items-center justify-center" style={{border:'1.5px solid var(--primary-dark)',background:'var(--primary-dark)'}}>→</button>}
             </div>
           )}
         </div>
@@ -705,7 +710,10 @@ function FlashSale({prods,loading,cart,addToCart,updQty,onDetail,wishlistIds,onW
           <h2 className="text-white font-extrabold font-poppins text-base md:text-xl">Flash Sale</h2>
           <span className="hidden sm:inline-block text-white/90 text-xs font-poppins">Roz naye deals!</span>
         </div>
-        <div className="flex items-center gap-1.5" role="timer" aria-label="Flash sale countdown">
+        {/* aria-label children ko override karta hai, isliye bacha samay
+            label mein hi hai (second nahi — SR chatter na ho; role=timer
+            ka aria-live default off hai, har second announce nahi hoga) */}
+        <div className="flex items-center gap-1.5" role="timer" aria-label={`Flash sale khatm hone mein ${h} ghante ${m} minute baaki`}>
           <span className="text-white/90 text-[10px] md:text-xs font-bold font-poppins mr-1">Aaj raat 12 baje tak</span>
           {chips.map(t=>(
             <div key={t.l} className="flex flex-col items-center bg-white/15 backdrop-blur rounded-xl px-2 py-1 md:px-3 md:py-1.5 min-w-[50px]">
@@ -1321,7 +1329,21 @@ export default function App(){
   const mobileSearchRef=useRef(null);
   const clearSearch=(inputRef)=>{setSearch('');setShopPage(1);inputRef.current?.focus();};
   const sortFilterProds=(list)=>{
-    return inStockOnly?list.filter(p=>!(p.stock_quantity<=0)):list;
+    // Card par dikhne wale pack ka stock (search/default pack) — sirf main
+    // product ka stock dekhne se in-stock list mein Out of Stock card aa
+    // jaata tha aur kharidne layak pack wala card chhup jaata tha.
+    const out=inStockOnly?list.filter(p=>!(cardDisplayStock(p)<=0)):list;
+    // Search ke dauraan list client-side aati hai (relevance order) aur
+    // server sort lagu nahi hota tha — "Price: Low to High" chunne par bhi
+    // order nahi badalta tha. Search results poori list hain (pagination
+    // nahi), isliye yahin card par dikhne wale pack ke daam se sort karo.
+    // Bina search ke server sort (poori catalogue) jaisa hai waisa rehta hai.
+    if(search.trim().length>1&&(sortBy==='price-low'||sortBy==='price-high')){
+      return [...out].sort((a,b)=>sortBy==='price-low'
+        ?cardDisplayPrice(a)-cardDisplayPrice(b)
+        :cardDisplayPrice(b)-cardDisplayPrice(a));
+    }
+    return out;
   };
   const isPWA = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true || document.referrer.includes('android-app://');
   const [theme]=useState(()=>{
@@ -1452,6 +1474,26 @@ export default function App(){
   const {reviews:dbReviews}=useReviews();
   const {strips:adStrips}=useAdStrips();
   const {settings:shopSettings}=useShopSettings();
+
+  // Browser tab ka title page ke saath badle — pehle SPA ke har page
+  // (Shop/Checkout/Product/info) par ek hi home wala title rehta tha, isliye
+  // kai tab khule hon to kaun sa tab kya hai pata nahi chalta tha aur screen
+  // reader bhi page badalne par purana hi naam sunata tha.
+  useEffect(()=>{
+    const brand=shopSettings.shop_name||'RK Grocery Mart';
+    const titles={
+      home:`${brand} - Online Grocery Delivery`,
+      shop:search.trim()?`"${search.trim()}" ke results — ${brand}`:`Shop — ${brand}`,
+      detail:detailProduct?.name?`${detailProduct.name} — ${brand}`:`Product — ${brand}`,
+      checkout:`Checkout — ${brand}`,
+      success:`Order ho gaya — ${brand}`,
+      about:`About Us — ${brand}`,
+      privacy:`Privacy Policy — ${brand}`,
+      terms:`Terms & Conditions — ${brand}`,
+      shipping:`Delivery & Shipping — ${brand}`,
+    };
+    document.title=titles[page]||titles.home;
+  },[page,detailProduct,search,shopSettings.shop_name]);
 
   // Ad strip image click → category ya product par redirect
   const handleAdClick=async (img)=>{
@@ -1619,6 +1661,25 @@ export default function App(){
 
   useEffect(()=>{
     if(window.RKCart)window.RKCart.init();
+    // Kharid price sirf admin/manager (authorize role) ko dikhe, customer ko nahi
+    const checkCostAccess=async(authUser)=>{
+      window.__rkCanSeeCost=false;
+      try{
+        const metaRole=authUser.app_metadata?.role;
+        let allowed=['super_admin','admin','manager'].includes(metaRole);
+        if(!allowed){
+          const {data}=await supabase.from('admin_team').select('role,is_active').eq('user_id',authUser.id).maybeSingle();
+          allowed=!!(data&&data.is_active&&['super_admin','admin','manager'].includes(data.role));
+        }
+        if(allowed){
+          window.__rkCanSeeCost=true;
+          // Kharid price admin-only table se (RLS: sirf manager/admin)
+          const {data:costs}=await supabase.from('product_unit_costs').select('product_id,unit_label,cost_price');
+          window.__rkUnitCosts=Object.fromEntries((costs||[]).map(c=>[`${c.product_id}::${c.unit_label}`,c.cost_price]));
+          setUser(u=>u?{...u}:u);
+        }
+      }catch(_){/* customer hi rahega */}
+    };
     supabase.auth.getSession().then(({data:{session}})=>{
       if(session?.user){
         const meta=session.user.user_metadata;
@@ -1626,6 +1687,7 @@ export default function App(){
         setUser(u);
         if(window.RKCart)window.RKCart.setUser(u);
         if(window.RKProfile)window.RKProfile.loadProfile(session.user.id);
+        checkCostAccess(session.user);
       }
     });
     const {data:{subscription}}=supabase.auth.onAuthStateChange((_,session)=>{
@@ -1634,7 +1696,8 @@ export default function App(){
         const u={uid:session.user.id,email:session.user.email,name:meta?.name||session.user.email.split('@')[0]};
         setUser(u);
         if(window.RKCart)window.RKCart.setUser(u);
-      } else {setUser(null);if(window.RKCart)window.RKCart.setUser(null);}
+        checkCostAccess(session.user);
+      } else {setUser(null);window.__rkCanSeeCost=false;if(window.RKCart)window.RKCart.setUser(null);}
     });
     return()=>subscription.unsubscribe();
   },[]);
@@ -1701,8 +1764,20 @@ export default function App(){
         const have=new Set(rows.map(r=>r.product_id));
         const fresh=guest.filter(id=>!have.has(id));
         if(fresh.length){
-          const {data:prods}=await supabase.from('products').select('id,name,selling_price,primary_image,categories(name)').in('id',fresh);
-          const toInsert=(prods||[]).map(p=>({user_id:user.uid,product_id:p.id,name:p.name,price:p.selling_price,category:p.categories?.name||null,image:p.primary_image||null}));
+          // BUG FIX: products table me primary_image column hai hi nahi (wo
+          // product_images se client par banta hai) — purana select har baar
+          // 400 deta tha, isliye guest wishlist login par DB me merge hi nahi
+          // hoti thi (localStorage kabhi clear nahi, har login par retry).
+          // Snapshot bhi toggleWishlist jaisa card wala (admin default) pack
+          // ka — main product ka daam lene se wishlist daam aur Add par cart
+          // pack/daam alag ho jaate the; unit bhi ab save hota hai.
+          const {data:prods}=await supabase.from('products').select('id,name,selling_price,unit_value,units,categories(name),product_images(image_url,is_default,sort_order)').in('id',fresh);
+          const toInsert=(prods||[]).map(p=>{
+            const pack=cardDisplayUnit(p);
+            const imgs=(p.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);
+            const primary=(imgs.find(i=>i.is_default)||imgs[0])?.image_url||null;
+            return {user_id:user.uid,product_id:p.id,name:(pack&&pack.title)||p.name,unit:pack?pack.label:p.unit_value,price:pack?(pack.price??p.selling_price):p.selling_price,emoji:null,category:p.categories?.name||null,image:(pack&&pack.image_url)||primary};
+          });
           if(toInsert.length){
             const {data:ins,error}=await supabase.from('wishlist').insert(toInsert).select();
             if(!error&&ins&&ins.length){ rows=[...ins,...rows]; try{ localStorage.removeItem('rk_guest_wishlist'); }catch{} }
@@ -1753,11 +1828,19 @@ export default function App(){
         // .select() zaroori: insert ke baad REAL DB id chahiye (delete/state sync
         // ke liye). Pehle 'tmp-' id use karte the — delete par DB me match nahi
         // hota tha aur heart remove nahi hota tha.
+        // Snapshot card wala (admin default) pack ka — main product ka daam/unit
+        // lene se wishlist me dikhne wala daam aur Add par cart me jaane wala
+        // pack/daam alag ho jaate the. Search wala pack nahi (wishlist Add
+        // hamesha default pack leta hai), isliye _searchUnit hata kar.
+        const pack=cardDisplayUnit({...p,_searchUnit:null});
         const {data,error}=await supabase.from('wishlist').insert({
-          user_id:user.uid,product_id:p.id,name:p.name,unit:p.unit_value,
-          price:p.selling_price,emoji:null,category:p.categories?.name||null,
-          // Wishlist rows me product ka image bhi (Account → Wishlist me dikhe)
-          image:p.primary_image||null,
+          user_id:user.uid,product_id:p.id,name:(pack&&pack.title)||p.name,
+          unit:pack?pack.label:p.unit_value,
+          price:pack?(pack.price??p.selling_price):p.selling_price,
+          emoji:null,category:p.categories?.name||null,
+          // Wishlist rows me pack ki bind photo, warna product ka image
+          // (Account → Wishlist me dikhe)
+          image:(pack&&pack.image_url)||p.primary_image||null,
         }).select();
         if(!error&&data&&data[0]){setWishlist(l=>[...l,data[0]]);showToast(`${p.name} wishlist mein add ho gaya ❤️`);}
         else showToast('Wishlist update nahi hua — dobara try karein');
@@ -1996,14 +2079,19 @@ export default function App(){
       {/* Ticker */}
       <div className="ticker">
         <div className="ticker-track">
-          {(shopSettings.announcement
-            ?[shopSettings.announcement,shopSettings.announcement]
-            :[...TICKER,...TICKER]
-              .map(t=>t.includes('{min_order}')
-                ?(shopSettings.min_order?t.replace('{min_order}',shopSettings.min_order):null)
-                :t)
-              .filter(Boolean)
-          ).map((t,i)=><span key={i} className="ticker-item">✦ {t}</span>)}
+          {(()=>{
+            const items=shopSettings.announcement
+              ?[shopSettings.announcement,shopSettings.announcement]
+              :[...TICKER,...TICKER]
+                .map(t=>t.includes('{min_order}')
+                  ?(shopSettings.min_order?t.replace('{min_order}',shopSettings.min_order):null)
+                  :t)
+                .filter(Boolean);
+            // Dusri copy sirf loop ke liye hai — screen reader use dobara na padhe.
+            // Separator '✦' kuch fonts mein box (toota glyph) dikhta tha, isliye '•'.
+            const half=items.length/2;
+            return items.map((t,i)=><span key={i} className="ticker-item" aria-hidden={i>=half||undefined}><span aria-hidden="true">• </span>{t}</span>);
+          })()}
         </div>
       </div>
 
@@ -2019,8 +2107,13 @@ export default function App(){
 
       <main className="page-pad" id="main-content" tabIndex={-1}>
         {/* A11y: single document h1 — screen readers ke liye page ka main heading
-             (logo button visual heading hai; h1 visually hidden rahta hai) */}
-        <h1 className="sr-only">{shopSettings.shop_name||'RK Grocery Mart'} — online grocery store</h1>
+             (logo button visual heading hai; h1 visually hidden rahta hai).
+             Info pages (About/Privacy/Terms/Shipping) aur product detail ka apna
+             visible h1 hai, wahan ye hidden h1 duplicate ho jaata tha — sirf
+             bina-h1 wale pages (home/shop/checkout/success) par dikhao. */}
+        {!['about','privacy','terms','shipping'].includes(page)&&!(page==='detail'&&detailProduct)&&(
+          <h1 className="sr-only">{shopSettings.shop_name||'RK Grocery Mart'} — online grocery store</h1>
+        )}
 
         {/* ── HOME (Module 3: single unified Tailwind homepage, no more
              separate mobile/desktop markup — see HomeContent above) ── */}
@@ -2100,7 +2193,7 @@ export default function App(){
                   :<>
                     {visibleShopProds.length>0
                       ?<div className="grid grid-cols-2 gap-2.5">
-                        {visibleShopProds.map(p=><PCard key={p.id} p={p} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={openDetail} wishlistIds={wishlistIds} onWishlist={toggleWishlist}/>)}
+                        {visibleShopProds.map(p=><PCard key={p._cardKey||p.id} p={p} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={openDetail} wishlistIds={wishlistIds} onWishlist={toggleWishlist}/>)}
                       </div>
                       :<div className="text-center py-10">
                         <div style={{fontSize:'3rem'}}>🔍</div>
@@ -2241,13 +2334,13 @@ export default function App(){
                         <div className="text-[13px] font-bold font-poppins truncate" style={{color:'var(--dark)'}}>{i.name} <span className="font-normal" style={{color:'var(--gray)',fontSize:'0.7rem'}}>({i.unit})</span></div>
                         <div className="text-xs font-poppins font-semibold mt-0.5" style={{color:'var(--primary)'}}>₹{i.price} × {i.qty} = <b>₹{(i.price*i.qty).toFixed(0)}</b></div>
                         {atMax&&<div className="text-[10px] font-poppins font-semibold mt-0.5" style={{color:'var(--red)'}}>Sirf {knownStock} stock mein hai</div>}
-                        <button onClick={()=>saveForLater(i)} className="text-[10px] font-semibold font-poppins mt-1 flex items-center gap-0.5 rounded-md px-2 py-1 transition-colors" style={{color:'var(--gray)',background:'var(--light)',border:'1px solid var(--border)'}}>🔖 Save for Later</button>
+                        <button onClick={()=>saveForLater(i)} aria-label={`${i.name} baad ke liye save karein`} className="text-[10px] font-semibold font-poppins mt-1 flex items-center gap-0.5 rounded-md px-2 py-1 transition-colors" style={{color:'var(--gray)',background:'var(--light)',border:'1px solid var(--border)'}}>🔖 Save for Later</button>
                       </div>
                       <div className="flex items-center rounded-lg overflow-hidden flex-shrink-0" style={{border:'1.5px solid var(--primary)'}}>
-                        <button aria-label="Quantity kam karein" onClick={()=>updQty(i.id,-1,null,i.k||i.id)}
+                        <button aria-label={`${i.name} ki quantity kam karein`} onClick={()=>updQty(i.id,-1,null,i.k||i.id)}
                           className="w-9 h-9 flex items-center justify-center text-white font-bold" style={{background:'var(--primary-dark)'}}>−</button>
                         <span className="w-6 text-center text-xs font-bold font-poppins" style={{color:'var(--dark)'}}>{i.qty}</span>
-                        <button aria-label="Quantity badhayein" disabled={atMax} onClick={()=>!atMax&&updQty(i.id,1,knownStock,i.k||i.id)}
+                        <button aria-label={`${i.name} ki quantity badhayein`} disabled={atMax} onClick={()=>!atMax&&updQty(i.id,1,knownStock,i.k||i.id)}
                           className="w-9 h-9 flex items-center justify-center text-white font-bold disabled:opacity-40" style={{background:'var(--primary-dark)'}}>+</button>
                       </div>
                     </div>
@@ -2266,11 +2359,11 @@ export default function App(){
                 <div className="mt-2 text-[11px] leading-relaxed" style={{color:'var(--muted)'}}>
                   🚚 Delivery: {deliveryChargeText(shopSettings)} — final charge checkout par aapke location se pata chalega.
                 </div>
-                {total < (shopSettings.min_order ?? 499) && <div className="mt-1 text-[11px] font-bold" style={{color:'var(--accent-pink)'}}>⚠️ Minimum order ₹{shopSettings.min_order ?? 499} hai — ₹{((shopSettings.min_order ?? 499)-total).toFixed(0)} aur add karein.</div>}
-                {total >= (shopSettings.min_order ?? 499) && <div className="mt-1 text-[11px] font-bold" style={{color:'var(--primary-dark)'}}>✅ Minimum order ₹{shopSettings.min_order ?? 499} poora ho gaya.</div>}
-                <button onClick={goToCheckout} disabled={total < (shopSettings.min_order ?? 499)}
+                {shopSettings.min_order!=null && total < shopSettings.min_order && <div className="mt-1 text-[11px] font-bold" style={{color:'var(--accent-pink)'}}>⚠️ Minimum order ₹{shopSettings.min_order} hai — ₹{(shopSettings.min_order-total).toFixed(0)} aur add karein.</div>}
+                {shopSettings.min_order!=null && total >= shopSettings.min_order && <div className="mt-1 text-[11px] font-bold" style={{color:'var(--primary-dark)'}}>✅ Minimum order ₹{shopSettings.min_order} poora ho gaya.</div>}
+                <button onClick={goToCheckout} disabled={shopSettings.min_order!=null && total < shopSettings.min_order}
                   className="w-full text-white font-extrabold font-poppins rounded-2xl py-3.5 text-sm disabled:cursor-not-allowed"
-                  style={{background:'linear-gradient(135deg, var(--primary), var(--primary-dark))',boxShadow:'0 6px 16px rgba(211,47,47,0.35)',color:'var(--on-primary)',opacity:total < (shopSettings.min_order ?? 499)?0.55:1}}>
+                  style={{background:'linear-gradient(135deg, var(--primary), var(--primary-dark))',boxShadow:'0 6px 16px rgba(211,47,47,0.35)',color:'var(--on-primary)',opacity:(shopSettings.min_order!=null && total < shopSettings.min_order)?0.55:1}}>
                   {user?`Checkout — ₹${total.toFixed(0)} →`:'Login & Checkout →'}
                 </button>
               </div>
@@ -2325,7 +2418,12 @@ export default function App(){
         </div>
       </div>
 
-      {toast&&<div className="toast" role="status" aria-live="polite">{toast}</div>}
+      {/* Toast: dikhai dene wala pill aria-hidden hai aur asal announcement
+          hamesha-mounted sr-only live region se hoti hai — conditional render
+          wala live region (content ke saath DOM mein aana) screen reader par
+          aksar announce hi nahi hota tha. */}
+      {toast&&<div className="toast" aria-hidden="true">{toast}</div>}
+      <div className="sr-only" role="status" aria-live="polite">{toast}</div>
 
       {/* ── AUTH MODAL (Module 7) ── */}        {authModal&&(
           <AuthModal mode={authModal} onClose={()=>setAuthModal(null)} onSwitchMode={m=>setAuthModal(m)}/>

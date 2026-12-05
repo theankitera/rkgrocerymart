@@ -5,6 +5,7 @@ import { PCard } from './PCard';
 import { SkelCard } from './Skeletons';
 import { useProducts } from '../hooks/dataHooks';
 import { supabase } from '../lib/supabaseClient';
+import { calcDiscount } from '../lib/helpers';
 
 // ── Product Detail Page (Module 5: Tailwind restyle — same product-fetch,
 //    add-to-cart, and stock-guard logic as before. Only new *data* usage is
@@ -35,7 +36,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   // Multi-unit (2026-08): products.units = [{label,price,mrp,stock}]. Chips se
   // unit choose hota hai — selected unit ki price/stock/add-use hoti hai.
   const units=(product.units&&Array.isArray(product.units)&&product.units.length)?product.units:null;
-  const [selUnit,setSelUnit]=useState(0);
+  const [selUnit,setSelUnit]=useState(()=>{if(!units)return 0;const si=units.findIndex(u=>u&&product._searchUnit&&u.label===product._searchUnit);if(si>=0)return si;const di=units.findIndex(u=>u&&u.default);return di>=0?di:0;}); // search wala pack, warna default
   const sel=units&&units[selUnit]?units[selUnit]:null;
   const lineKey=sel?`${product.id}::${sel.label}`:product.id;
   const inC=cart.find(i=>(i.k||i.id)===lineKey);
@@ -43,11 +44,13 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   const mrp=sel?sel.mrp:product.original_price;
   const unitLabel=sel?sel.label:product.unit_value;
   const stockQty=sel?(typeof sel.stock==='number'?sel.stock:product.stock_quantity):product.stock_quantity;
-  const disc=product.discount;
+  // % OFF badge selected pack ke price/mrp se bane — product.discount main
+  // product ka hai, dusra pack chune par badge galat % bolta tha.
+  const disc=calcDiscount(price,mrp);
   const oos=stockQty<=0;
   const atMax=inC&&typeof stockQty==='number'&&inC.qty>=stockQty;
   const savings=mrp&&mrp>price?mrp-price:0;
-  const addPayload=sel?{...product,_variant:sel.label,selling_price:sel.price,unit_value:sel.label,original_price:sel.mrp??product.original_price,stock_quantity:stockQty}:product;
+  const addPayload=sel?{...product,_variant:sel.label,selling_price:sel.price,unit_value:sel.label,original_price:sel.mrp??product.original_price,stock_quantity:stockQty,primary_image:sel.image_url||product.primary_image,name:sel.title||product.name}:product;
   const touchStartX=useRef(null);
   const touchStartY=useRef(null);
   const isDragging=useRef(false);
@@ -56,8 +59,19 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   // product.images nahi bhejte — sirf primary_image. Agar images khaali ho to
   // primary_image se ek single-image gallery bana do, taaki detail page par
   // kabhi bhi image missing na dikhe (🛒 placeholder). Default image front par.
-  const images=buildGalleryImages(product);
+  const galleryBase=buildGalleryImages(product);
+  // Unit se bind photo gallery me na ho to jod do, taaki slide ho sake
+  const boundUrls=(units||[]).map(u=>u&&u.image_url).filter(Boolean);
+  const images=[...galleryBase,...boundUrls.filter(url=>!galleryBase.some(i=>i.image_url===url)).map((url,i)=>({image_url:url,sort_order:100+i}))];
   const mainSrc=images[selImg]?.image_url||null;
+  // Unit badle to photo bhi usi unit se bind wali par slide ho jaye
+  useEffect(()=>{
+    const url=sel&&sel.image_url;
+    if(!url)return;
+    const idx=images.findIndex(i=>i.image_url===url);
+    if(idx>=0)setSelImg(idx);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[selUnit]);
   const alerted=priceAlerts&&priceAlerts.includes(product.id);
 
   // Component is remounted (via key={product.id} at the call site) whenever a
@@ -151,12 +165,12 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   const AddToCartControl=({full})=>(
     inC
       ?<div className={`flex items-center rounded-xl overflow-hidden flex-shrink-0 ${full?'flex-1':''}`} style={{border:'2px solid var(--primary)'}}>
-        <button aria-label="Quantity kam karein" onClick={()=>updQty(product.id,-1,null,lineKey)}
+        <button aria-label={`${product.name} ki quantity kam karein`} onClick={()=>updQty(product.id,-1,null,lineKey)}
           className="w-11 h-11 flex items-center justify-center text-white flex-shrink-0" style={{background:'var(--primary-dark)'}}>
           <Minus size={17}/>
         </button>
         <span className="flex-1 text-center font-extrabold font-poppins text-base" style={{color:'var(--dark)'}}>{inC.qty}</span>
-        <button aria-label="Quantity badhayein" disabled={atMax} onClick={()=>!atMax&&updQty(product.id,1,stockQty,lineKey)}
+        <button aria-label={`${product.name} ki quantity badhayein`} disabled={atMax} onClick={()=>!atMax&&updQty(product.id,1,stockQty,lineKey)}
           className="w-11 h-11 flex items-center justify-center text-white flex-shrink-0 disabled:opacity-40" style={{background:'var(--primary-dark)'}}>
           <Plus size={17}/>
         </button>
@@ -235,8 +249,11 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
         {/* ── Info ── */}
         <div className="min-w-0">
           {product.categories&&<div className="text-[11px] font-bold font-poppins uppercase tracking-wide mb-1.5" style={{color:'var(--primary)'}}>{product.categories.name}</div>}
-          <h1 className="text-xl md:text-2xl font-extrabold font-poppins leading-snug" style={{color:'var(--dark)'}}>{product.name}</h1>
+          <h1 className="text-xl md:text-2xl font-extrabold font-poppins leading-snug" style={{color:'var(--dark)'}}>{(sel&&sel.title)||product.name}</h1>
           <div className="text-xs font-poppins mt-1" style={{color:'var(--gray)'}}>{unitLabel}</div>
+          {typeof window!=='undefined'&&window.__rkCanSeeCost&&window.__rkUnitCosts&&window.__rkUnitCosts[`${product.id}::${sel?sel.label:(product.unit_value||'1 pack')}`]!=null&&(
+            <div className="text-xs font-bold font-poppins mt-1" style={{color:'#6d4c00'}}>🔐 Kharid price: ₹{window.__rkUnitCosts[`${product.id}::${sel?sel.label:(product.unit_value||'1 pack')}`]}</div>
+          )}
 
           {/* Unit selector — multi-unit products ke liye chips */}
           {units&&units.length>1&&(

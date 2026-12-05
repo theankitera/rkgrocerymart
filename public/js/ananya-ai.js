@@ -22,9 +22,13 @@
       whatsapp:  '6393196765',
       address:   'RK Grocery Mart, Uttar Pradesh, India',
       email:     'support@rkgrocerymart.com',
-      delivery:  '8 km ke andar same-day delivery hoti hai (0–5 km FREE, 5–8 km ₹30)',
-      minOrder:  '₹499 minimum order delivery ke liye',
-      freeDeliv: '0–5 km FREE delivery, 5–8 km ₹30',
+      // Delivery area/charge bhi sirf Admin settings se sync hota hai —
+      // settings na aayein to hardcoded km/₹ mat bolo.
+      delivery:  'same-day delivery hoti hai — delivery area aur charge checkout par dikh jayega',
+      // Minimum order sirf Admin/Supabase settings se (loadLiveSettings sync
+      // karta hai) — settings na aayein to hardcoded number mat bolo.
+      minOrder:  'minimum order checkout par dikh jayega',
+      freeDeliv: 'Delivery charge doori ke hisaab se checkout par dikh jayega',
       payment:   'Cash on Delivery ya Online Payment via Razorpay (UPI, cards, net banking uske andar)',
       returns:   'Fresh items: 24 ghante | Packaged: 7 din',
       firstOffer:'Abhi koi active offer nahi hai — naye offers ke liye bane rahiye!',
@@ -35,7 +39,7 @@
       { q: 'Store timings kya hain?',
         a: '🕐 Hamare store ke timings:\nRoz: subah 5:30 – raat 12:00 (5:30 AM – 12:00 AM)\n\nOnline order kabhi bhi place kar sakte hain — delivery subah 5:30 se raat 12 ke beech hoti hai! 😊' },
       { q: 'Delivery kitni door tak hoti hai?',
-        a: '🚚 Hum 8 km ke andar same-day delivery karte hain.\n\n✅ 0–5 km FREE delivery, 5–8 km ₹30\n⏱️ Delivery time: 20–55 minute\n📦 Order track kar sakte hain account mein.' },
+        a: '🚚 Hum same-day delivery karte hain — delivery area aur charge checkout par dikh jayega.\n\n⏱️ Delivery time: 20–55 minute\n📦 Order track kar sakte hain account mein.' },
       { q: 'Kaunse payment methods accepted hain?',
         a: '💳 Hum ye payment methods accept karte hain:\n\n• Cash on Delivery (COD)\n• Online Payment via Razorpay — uske andar UPI, debit/credit cards aur net banking' },
       { q: 'Return policy kya hai?',
@@ -45,14 +49,14 @@
       { q: 'Koi discount ya offer hai?',
         a: '🎉 Current Offers:\n\nAbhi koi active offer nahi hai — naye offers ke liye bane rahiye!\n📱 App install karo — weekly special offers' },
       { q: 'Minimum order kya hai?',
-        a: '📦 Delivery ke liye minimum order ₹499 hai.\n\nIn-store shopping ke liye koi minimum nahi.\n\n💡 Tip: 0–5 km ke andar delivery FREE hai!' },
+        a: '📦 Delivery ke liye minimum order checkout par dikh jayega.\n\nIn-store shopping ke liye koi minimum nahi.' },
       { q: 'Organic products available hain?',
         a: '🌿 Haan! Hamare paas organic products available hain:\n\n• Organic fruits & vegetables\n• Organic dal & atta\n• Natural spices\n\n"Organic" filter use karke products search karein.' },
     ],
 
     infoCards: [
       { icon: '🕐', title: 'Store Timings',  body: 'Roz: 5:30 AM – 12:00 AM' },
-      { icon: '🚚', title: 'Delivery',        body: 'Same-day within 8 km\n0–5 km FREE, 5–8 km ₹30' },
+      { icon: '🚚', title: 'Delivery',        body: 'Same-day delivery\nCharge checkout par dikhega' },
       { icon: '💳', title: 'Payment Methods', body: 'COD · Online Payment\n(Razorpay)' },
       { icon: '↩️', title: 'Return Policy',   body: 'Fresh items: 24 hours\nPackaged goods: 7 days' },
       { icon: '📞', title: 'Contact',         body: '+91 63931 96765\n(WhatsApp available)' },
@@ -108,7 +112,7 @@
       {
         keys: ['minimum','min order','kitna order','minimum order'],
         reply: ({ storeInfo: s }) =>
-          `📦 *Minimum Order:*\n\nDelivery ke liye: ${s.minOrder}\nIn-store: Koi minimum nahi!\n\n💡 0–5 km ke andar delivery FREE hai! ✅`,
+          `📦 *Minimum Order:*\n\nDelivery ke liye: ${s.minOrder}\nIn-store: Koi minimum nahi!\n\n💡 ${s.freeDeliv} ✅`,
       },
       {
         keys: ['organic','natural','fresh','healthy','pesticide free','jaivik'],
@@ -379,22 +383,29 @@
         const tc = CONFIG.infoCards.find((c) => c.title === 'Store Timings');
         if (tc) tc.body = 'Roz: ' + fmtT(data.open_time) + ' – ' + fmtT(data.close_time);
       }
-      if (data.delivery_radius) {
-        s.delivery = data.delivery_radius + ' km ke andar same-day delivery hoti hai (0–5 km FREE, 5–8 km ₹' + (data.delivery_charge ?? 30) + ')';
-        s.freeDeliv = '0–5 km FREE delivery, 5–8 km ₹' + (data.delivery_charge ?? 30);
+      const dRadius = Number(data.delivery_radius);
+      if (dRadius > 0) {
+        // Wahi tier rule jo checkout/App lagata hai: 0–5 km FREE, uske baad
+        // radius tak Admin ka delivery_charge. Charge settings mein na ho
+        // to koi ₹ number mat bolo (hardcoded ₹30 fallback nahi).
+        const dCharge = data.delivery_charge != null ? Number(data.delivery_charge) : NaN;
+        if (dRadius <= 5) s.freeDeliv = '0–' + dRadius + ' km FREE delivery';
+        else if (!Number.isNaN(dCharge)) s.freeDeliv = '0–5 km FREE delivery, 5–' + dRadius + ' km ' + (dCharge > 0 ? '₹' + dCharge : 'FREE');
+        s.delivery = dRadius + ' km ke andar same-day delivery hoti hai (' + s.freeDeliv + ')';
         const fq = CONFIG.faqs.find((f) => /delivery kitni door/i.test(f.q));
-        if (fq) fq.a = '🚚 Hum ' + data.delivery_radius + ' km ke andar same-day delivery karte hain.\n\n✅ ' + s.freeDeliv + '\n⏱️ Delivery time: 20–55 minute\n📦 Order track kar sakte hain account mein.';
+        if (fq) fq.a = '🚚 Hum ' + dRadius + ' km ke andar same-day delivery karte hain.\n\n✅ ' + s.freeDeliv + '\n⏱️ Delivery time: 20–55 minute\n📦 Order track kar sakte hain account mein.';
         const dc = CONFIG.infoCards.find((c) => c.title === 'Delivery');
-        if (dc) dc.body = 'Same-day within ' + data.delivery_radius + ' km\n' + s.freeDeliv;
+        if (dc) dc.body = 'Same-day within ' + dRadius + ' km\n' + s.freeDeliv;
       }
       // Minimum order + delivery charge Admin settings se — support page FAQ
-      // aur assistant ka jawab dono live values dikhayein (static ₹499/₹30
-      // sirf settings load na hone par rehta hai, jaisa hours ke saath hai).
+      // aur assistant ka jawab dono live values dikhayein. Settings load na
+      // hon to minimum ka koi hardcoded number nahi bolte (checkout par
+      // asal value dikhti hai).
       const minOrder = Number(data.min_order);
       if (minOrder > 0) {
         s.minOrder = '₹' + minOrder + ' minimum order delivery ke liye';
         const mf = CONFIG.faqs.find((f) => /minimum order/i.test(f.q));
-        if (mf) mf.a = '📦 Delivery ke liye minimum order ₹' + minOrder + ' hai.\n\nIn-store shopping ke liye koi minimum nahi.\n\n💡 Tip: 0–5 km ke andar delivery FREE hai!';
+        if (mf) mf.a = '📦 Delivery ke liye minimum order ₹' + minOrder + ' hai.\n\nIn-store shopping ke liye koi minimum nahi.\n\n💡 Tip: ' + s.freeDeliv + '!';
       }
       const spFaq = document.getElementById('sp-delivery-faq');
       if (spFaq && (minOrder > 0 || data.delivery_charge != null)) {

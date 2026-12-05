@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
-import { calcDiscount } from '../lib/helpers';
+import { calcDiscount, cardDisplayStock, cardDisplayDiscount } from '../lib/helpers';
 
 // ── Data Hooks ────────────────────────────────────────────
 export function useCategories(){
@@ -104,7 +104,12 @@ const SHOP_SETTINGS_DEFAULTS = {
   whatsapp: '',
   delivery_radius: 8,
   delivery_charge: 30,
-  min_order: 499,
+  // Minimum order sirf Admin/Supabase se — hardcoded ₹499 default se settings
+  // load hone se pehle (ya admin ne value badli ho to) galat minimum dikhta
+  // tha aur cart/checkout usi par block ho jaata tha. Null rakho; UI minimum
+  // tabhi dikhata/block karta hai jab asal value aa jaye, aur server-side
+  // order validation hamesha asal minimum enforce karta hai.
+  min_order: null,
   base_city: '',
   base_pincode: '',
   // Timing sirf Admin/Supabase se — hardcoded default se DB load se pehle
@@ -144,7 +149,7 @@ export function useShopSettings(){
         whatsapp:data.whatsapp||'',
         delivery_radius:data.delivery_radius??SHOP_SETTINGS_DEFAULTS.delivery_radius,
         delivery_charge:data.delivery_charge??SHOP_SETTINGS_DEFAULTS.delivery_charge,
-        min_order:data.min_order??SHOP_SETTINGS_DEFAULTS.min_order,
+        min_order:data.min_order??null,
         base_city:data.base_city||'',
         base_pincode:data.base_pincode||'',
         open_time:data.open_time||'',
@@ -241,13 +246,18 @@ export function useHomeSections(){
         const imgs=(p.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);
         return{
           ...p,
-          discount:calcDiscount(p.selling_price,p.original_price),
+          // Flash/Deals ka discount card par dikhne wale (default) pack se —
+          // main discount se bina-OFF-badge wala pack Deals mein aa jaata tha
+          // aur discount wala default pack chhoot jaata tha.
+          discount:cardDisplayDiscount(p),
           images:imgs,
           // primary_image = admin ka ⭐ DEFAULT image (is_default) — fallback imgs[0].
           primary_image:(imgs.find(i=>i.is_default)||imgs[0])?.image_url||null,
         };
       });
-      const inStock=enriched.filter(p=>p.stock_quantity>0);
+      // Card par dikhne wale (default) pack ka stock — main stock >0 par bhi
+      // default pack khatm ho to Flash/Deals mein Out of Stock card aata tha.
+      const inStock=enriched.filter(p=>cardDisplayStock(p)>0);
       // Flash Sale: admin ke is_flash_sale flag wale products (preferred);
       // agar koi flag nahi to purana behaviour — 20%+ discount wale.
       const flaggedFlash=inStock.filter(p=>p.is_flash_sale);
@@ -387,7 +397,41 @@ const SEARCH_SYNONYMS={
   tamatar:['tomato'],kela:['banana'],seb:['apple'],angur:['grapes'],
   nimbu:['lemon'],dhaniya:['coriander'],jeera:['cumin'],
 };
-const expandSearchWords=words=>words.map(w=>[w,...(SEARCH_SYNONYMS[w]||[])]);
+// Number shabd Hindi/English/Hinglish: "das wala doodh", "ten rupees milk"
+const NUMBER_WORDS={ek:'1',do:'2',tin:'3',teen:'3',char:'4',panch:'5',paanch:'5',chhe:'6',chhah:'6',sat:'7',saat:'7',ath:'8',aath:'8',nau:'9',das:'10',dus:'10',gyarah:'11',barah:'12',terah:'13',chaudah:'14',pandrah:'15',solah:'16',satrah:'17',atharah:'18',unnis:'19',bis:'20',bees:'20',pachis:'25',pachchis:'25',tis:'30',tees:'30',chalis:'40',pachas:'50',pachaas:'50',sath:'60',sattar:'70',assi:'80',nabbey:'90',nabbay:'90',sau:'100',one:'1',two:'2',three:'3',four:'4',five:'5',six:'6',seven:'7',eight:'8',nine:'9',ten:'10',twenty:'20',thirty:'30',forty:'40',fifty:'50',hundred:'100'};
+// Filler shabd jo matlab nahi badalte: "10 wala doodh", "doodh ka packet"
+const SEARCH_STOPWORDS=new Set(['wala','wali','wale','ka','ki','ke','me','mein','hai','chahiye','packet','pack','rs','rupees','rupaye','rupay','rupya','rupee','price','daam','dam','kitne','kitna']);
+const expandSearchWords=words=>words.map(w=>[w,...(SEARCH_SYNONYMS[w]||[]),...(NUMBER_WORDS[w]?[NUMBER_WORDS[w]]:[])]);
+
+
+// Pack label ke saare search roop: "2L" -> 2 l / 2l / 2 litre / 2000 ml,
+// "1/2L" -> half litre / 500 ml, "1kg" -> 1 kg / 1000 g. Search me saari
+// unit dikhni chahiye, sirf default nahi.
+function packSearchTokens(label){
+  const raw=String(label||'').toLowerCase().trim();
+  if(!raw)return'';
+  const out=new Set([raw,raw.replace(/\s+/g,'')]);
+  const m=raw.replace(/\s+/g,'').match(/^(\d+(?:\.\d+)?|1\/2|1\/4)(ml|l|litre|liter|g|gram|kg|kilo)?$/);
+  if(m){
+    let n=m[1]==='1/2'?0.5:m[1]==='1/4'?0.25:Number(m[1]);
+    const u=m[2]||'';
+    const add=(a,b)=>{out.add(`${a} ${b}`);out.add(`${a}${b}`);};
+    if(u==='l'||u==='litre'||u==='liter'){add(n,'l');add(n,'litre');add(n,'liter');add(Math.round(n*1000),'ml');if(n===0.5)out.add('half litre');}
+    else if(u==='ml'){add(n,'ml');if(n>=1000)add(n/1000,'l');if(n===500)out.add('half litre');}
+    else if(u==='kg'||u==='kilo'){add(n,'kg');add(Math.round(n*1000),'g');add(Math.round(n*1000),'gram');if(n===0.5)out.add('half kg');}
+    else if(u==='g'||u==='gram'){add(n,'g');add(n,'gram');if(n>=1000)add(n/1000,'kg');if(n===500)out.add('half kg');}
+    else add(n,'');
+  }
+  return [...out].join(' ');
+}
+function productPriceTokens(p){
+  const prices=[p.selling_price,...(Array.isArray(p.units)?p.units.map(u=>u&&u.price):[])];
+  return prices.filter(x=>x!=null&&x!=='').map(x=>`${Math.round(Number(x))} ${Math.round(Number(x))}rs`).join(' ');
+}
+function productPackTokens(p){
+  const labels=[p.unit_value,...(Array.isArray(p.units)?p.units.map(u=>u&&u.label):[])];
+  return labels.map(packSearchTokens).join(' ');
+}
 
 function enrichSearchProduct(p){
   return{
@@ -420,7 +464,7 @@ function getSearchIndex(){
       .eq('is_active',true).order('created_at',{ascending:false}).limit(500)
       .then(({data,error})=>{
         if(error) throw error;
-        const index=(data||[]).map(p=>({...enrichSearchProduct(p),_hay:normalizeSearchText(`${p.name||''} ${p.description||''} ${p.categories?.name||''}`)}));
+        const index=(data||[]).map(p=>({...enrichSearchProduct(p),_hay:normalizeSearchText(`${p.name||''} ${p.description||''} ${p.categories?.name||''} ${productPackTokens(p)} ${productPriceTokens(p)} ${(Array.isArray(p.units)?p.units.map(u=>u&&u.title||'').join(' '):'')}`)}));
         // Fetch chalte waqt realtime change aaya ho to purana response cache
         // mat karo; refresh wala naya search fresh index layega.
         if(generation===searchIndexGeneration){
@@ -469,7 +513,9 @@ export function useSearch(query,active){
     timer.current=setTimeout(async()=>{
       if(fid!==loadId.current) return;
       setLoading(true);
-      const words=normalizeSearchText(query).split(' ').filter(Boolean);
+      const rawWords=normalizeSearchText(query).split(' ').filter(Boolean);
+      const kept=rawWords.filter(w=>!SEARCH_STOPWORDS.has(w));
+      const words=kept.length?kept:rawWords;
       const index=await getSearchIndex();
       if(fid!==loadId.current) return;
       // Har query-word haystack mein substring hona chahiye ("lal aloo" →
@@ -481,7 +527,13 @@ export function useSearch(query,active){
       const groups=expandSearchWords(words);
       const exact=index.filter(p=>{const hw=p._hay.split(' ');return groups.every(g=>g.some(w=>hw.includes(w)));});
       const hits=(exact.length?exact:index.filter(p=>groups.every(g=>g.some(w=>p._hay.includes(w))))).slice(0,40);
-      setResults(hits.map(({_hay,...p})=>p));
+      // Search par saare unit alag-alag card bankar aayein, har card apne
+      // unit se bind photo/price ke saath (PCard _searchUnit padhta hai).
+      setResults(hits.flatMap(({_hay,...p})=>{
+        const units=Array.isArray(p.units)?p.units.filter(u=>u&&u.label):[];
+        if(units.length<2)return[p];
+        return units.map(u=>({...p,_searchUnit:u.label,_cardKey:`${p.id}::${u.label}`}));
+      }));
       setLoading(false);
     },350);
     return()=>clearTimeout(timer.current);

@@ -100,15 +100,24 @@ function buildStoreContext(settings, coupons) {
   const name = s.shop_name || 'RK Grocery Mart';
   const open = s.open_time ? formatTime12(s.open_time) : '5:30 AM';
   const close = s.close_time ? formatTime12(s.close_time) : '12:00 AM';
-  const radius = s.delivery_radius || 8;
-  const charge = s.delivery_charge != null ? s.delivery_charge : 30;
-  const freeKm = s.free_delivery_km != null ? s.free_delivery_km : 5;
-  const minOrder = s.min_order || 499;
+  // Delivery area/charge bhi sirf Admin/Supabase se — settings na milein
+  // to hardcoded km/₹ AI ko mat do, warna woh galat charge bol degi.
+  const radius = Number(s.delivery_radius) > 0 ? Number(s.delivery_radius) : null;
+  const charge = s.delivery_charge != null && !Number.isNaN(Number(s.delivery_charge)) ? Number(s.delivery_charge) : null;
+  // freeKm ka 5 checkout/App wala tier rule hai (0–5 km FREE), Admin value
+  // mile to wahi lagega.
+  const freeKm = s.free_delivery_km != null && Number(s.free_delivery_km) >= 0 ? Number(s.free_delivery_km) : 5;
+  const deliveryTier = (radius != null && charge != null)
+    ? (radius <= freeKm ? `FREE delivery 0–${radius} km` : `FREE delivery 0–${freeKm} km, ${charge > 0 ? `₹${charge}` : 'FREE'} for ${freeKm}–${radius} km`)
+    : 'delivery area/charge abhi available nahi hai — koi km ya ₹ number mat bolo, customer ko bolo ki delivery charge checkout par dikh jayega';
+  // Minimum order sirf Admin/Supabase se — settings na milein to hardcoded
+  // number AI ko mat do, warna woh galat minimum bol degi.
+  const minOrder = Number(s.min_order) > 0 ? Number(s.min_order) : null;
   const contact = s.contact || '6393196765';
   const lines = [
     `Store name: ${name} (tagline: Delivery in 5 minutes)`,
     `Timings: Every day ${open} – ${close}`,
-    `Delivery: Same-day delivery within ${radius} km, ₹${minOrder} minimum order, FREE delivery 0–${freeKm} km, ₹${charge} for ${freeKm}–${radius} km, delivery time 20–55 minutes`,
+    `Delivery: Same-day delivery${radius != null ? ` within ${radius} km` : ''}, ${minOrder != null ? `₹${minOrder} minimum order` : 'minimum order amount abhi available nahi hai — koi number mat bolo, customer ko bolo ki minimum order checkout par dikh jayega'}, ${deliveryTier}, delivery time 20–55 minutes`,
     `Payment: Cash on Delivery, Online Payment via Razorpay (UPI, cards, net banking inside Razorpay)`,
     `Returns: Fresh items 24 hours, Packaged goods 7 days`,
   ];
@@ -328,8 +337,25 @@ async function resolveUserIdFromToken(accessToken) {
   finally { clearTimeout(timer); }
 }
 
+// Multi-unit product ke pack (2+ hon tabhi; ek pack = main product hi hai,
+// website ke cardDisplayUnit jaisa niyam). Assistant pehle units padhti hi
+// nahi thi — main product ka daam/unit/stock bolti thi, jabki card par
+// default pack dikhta hai; "under ₹50" par chhota pack hote hue bhi product
+// chhoot jaata tha (main daam zyada) ya ulta galat daam quote hota tha.
+function packsOf(p) {
+  const units = (p && Array.isArray(p.units) && p.units.length > 1)
+    ? p.units.filter(u => u && u.label && u.price != null)
+    : null;
+  return units && units.length > 1 ? units : null;
+}
+
 function matchProducts(list, keywords, priceCeiling) {
-  const priced = list.filter(p => priceCeiling == null || (p.selling_price != null && p.selling_price <= priceCeiling));
+  const priced = list.filter(p => {
+    if (priceCeiling == null) return true;
+    const packs = packsOf(p);
+    const prices = packs ? packs.map(u => Number(u.price)) : [p.selling_price];
+    return prices.some(v => v != null && Number.isFinite(Number(v)) && Number(v) <= priceCeiling);
+  });
   // Exact-word match ko prathmikta: "aalu" (→"alu") par "Aluminium Foil"
   // sirf substring ki wajah se aa jata tha. Exact hits milen to wahi,
   // warna purana substring fallback (website search jaisa hi niyam).
@@ -362,7 +388,7 @@ async function searchProducts(message, priceCeiling) {
     // har keyword se match karo. Server-side ilike se nahi hota — "aalu"
     // (normalized "alu") DB ke "Aloo" se ilike mein kabhi match nahi karta,
     // kyunki DB side normalize nahi hota. ~153 products — ek query, halka hai.
-    const path = `products?select=name,selling_price,original_price,is_active,stock_quantity,unit_value,categories(name)&is_active=eq.true&order=created_at.desc&limit=500`;
+    const path = `products?select=name,selling_price,original_price,is_active,stock_quantity,unit_value,units,categories(name)&is_active=eq.true&order=created_at.desc&limit=500`;
     const data = await supabaseSelect(path, { signal: controller.signal });
     const list = Array.isArray(data) ? data : [];
     const perSegmentCap = segments.length > 1 ? 3 : 8;
@@ -463,11 +489,22 @@ function buildOrdersDataBlock(userId, orders, orderNumberAsked) {
 }
 
 function formatProductLine(p) {
+  const cat = p.categories?.name ? ` [${p.categories.name}]` : '';
+  const packs = packsOf(p);
+  if (packs) {
+    // Har pack ka apna daam/unit/stock — sirf main product ka daam bolne se
+    // customer ko card par dikhne wale (default) pack se alag daam sunta tha.
+    const parts = packs.map(u => {
+      const mrp = u.mrp && u.mrp > u.price ? ` (MRP ₹${u.mrp})` : '';
+      const oos = u.stock === 0 ? ' OUT OF STOCK' : '';
+      return `${u.label} ₹${u.price}${mrp}${oos}`;
+    });
+    return `• ${p.name}${cat}: ${parts.join(', ')}`;
+  }
   const price = p.selling_price != null ? `₹${p.selling_price}` : 'price on website';
   const original = p.original_price && p.original_price > p.selling_price ? ` (MRP ₹${p.original_price})` : '';
   const unit = p.unit_value ? `/${p.unit_value}` : '';
   const stock = p.stock_quantity === 0 ? ' — currently OUT OF STOCK' : '';
-  const cat = p.categories?.name ? ` [${p.categories.name}]` : '';
   return `• ${p.name}${cat}: ${price}${unit}${original}${stock}`;
 }
 
