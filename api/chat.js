@@ -266,7 +266,9 @@ function isPlainObject(v) {
 function normalizeSearchText(t) {
   return String(t || '').toLowerCase()
     .replace(/aa/g, 'a').replace(/ee/g, 'i').replace(/oo/g, 'u')
-    .replace(/(.)\1+/g, '$1')
+    // Sirf akshar double→single, ank nahi — website search jaisa hi niyam
+    // ("100"→"10" banne se galat daam/pack match hota tha).
+    .replace(/([a-z])\1+/g, '$1')
     .replace(/[^a-z0-9]+/g, ' ').trim();
 }
 

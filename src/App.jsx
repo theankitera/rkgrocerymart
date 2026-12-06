@@ -1314,6 +1314,14 @@ export default function App(){
   const [success,setSuccess]=useState(null);
   const [user,setUser]=useState(null);
   const [detailProduct,setDetailProduct]=useState(null);
+  // Detail page kahan se khula tha — "Wapas Jao" hamesha shop bhejta tha,
+  // home ke Flash Sale/Featured card se aaya customer bhi purani
+  // category/search wale shop par pahunch jaata tha. Origin page + uski
+  // scroll position yaad rakho; related product kholne par origin nahi
+  // badalta, taaki back asal list par hi le jaye.
+  const [detailFrom,setDetailFrom]=useState('shop');
+  const detailScrollRef=useRef(null);
+  const detailBackRef=useRef(false);
   const [shopPage,setShopPage]=useState(1);
   // Module 4: listing-page in-stock filter. Bina search ke ye useProducts
   // mein poori list par lagta hai (page/total/pagination sahi rahen);
@@ -1410,6 +1418,22 @@ export default function App(){
     window.scrollTo({top:0,left:0,behavior:'auto'});
   },[shopPage]);
 
+  // Detail se "Wapas Jao" dabakar aane par origin page ki wahi scroll
+  // position wapas (upar wala top-scroll effect pehle chalta hai, ye
+  // uske baad restore karta hai). Logo/bottom-nav/checkout se jaane par
+  // restore nahi — purani position saaf kar do, warna baad mein
+  // home/shop khulte hi achanak beech mein scroll ho jayega.
+  useEffect(()=>{
+    const saved=detailScrollRef.current;
+    if(!saved||page==='detail')return;
+    detailScrollRef.current=null;
+    const viaBack=detailBackRef.current;
+    detailBackRef.current=false;
+    if(!viaBack||saved.page!==page)return;
+    const raf=requestAnimationFrame(()=>window.scrollTo({top:saved.y,left:0,behavior:'auto'}));
+    return()=>cancelAnimationFrame(raf);
+  },[page]);
+
   // Fix: account.html bottom-nav ke "Shop" link (index.html#shop) ab kaam
   // karta hai — hash routing. Home par aane par #shop hash ho to shop page
   // khul jata hai (pehle ye hash ignore hota tha, hamesha home state).
@@ -1423,6 +1447,18 @@ export default function App(){
       if(['about','privacy','terms','shipping'].includes(legalHash)) setPage(legalHash);
     };
     applyHash();
+    // PWA Cart shortcut purane installed manifest se ?action=cart par aata
+    // hai — pehle ye parameter padha hi nahi jaata tha, isliye shortcut
+    // cart ki jagah home kholta tha. Cart kholkar parameter URL se hata
+    // do, warna refresh par band kiya hua cart dobara khul jayega.
+    try{
+      const url=new URL(window.location.href);
+      if(url.searchParams.get('action')==='cart'){
+        setCartOpen(true);
+        url.searchParams.delete('action');
+        window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash);
+      }
+    }catch(e){}
     window.addEventListener('hashchange',applyHash);
     return()=>window.removeEventListener('hashchange',applyHash);
   },[]);
@@ -1513,23 +1549,39 @@ export default function App(){
   // Ad strip image click → category ya product par redirect
   const handleAdClick=async (img)=>{
     if(img.link_type==='category'&&img.link_value){
-      setActiveCatId(img.link_value);
+      // Category Admin mein band/delete ho chuki ho to purani ad usee par
+      // le jaati thi — shop mein woh category sidebar mein hai hi nahi aur
+      // list khaali/ajeeb dikhti thi. Cats load ho chuki hon aur id unmein
+      // na mile to saaf batao aur saare products dikhao. Cats abhi load na
+      // hui hon (khaali) to purana raasta hi rakho, galat "band hai" na bolo.
+      if(cats.length&&!cats.some(c=>String(c.id)===String(img.link_value))){
+        showToast('Ye category ab available nahi hai 🙏');
+        setActiveCatId('all');
+      }else setActiveCatId(img.link_value);
       setSearch('');
       setShopPage(1);
       setPage('shop');
       window.scrollTo(0,0);
     }else if(img.link_type==='product'&&img.link_value){
       try{
-        const {data}=await supabase.from('products')
+        // is_active filter zaroori: Admin ne product band kar diya ho lekin
+        // purani ad strip abhi bhi usi par point kare to detail khul jaata
+        // tha aur band product cart mein bhi ja sakta tha (baaki har jagah
+        // sirf active product dikhte hain).
+        const {data,error}=await supabase.from('products')
           .select('*,categories(id,name,slug),product_images(id,image_url,is_default,sort_order)')
-          .eq('id',img.link_value).maybeSingle();
+          .eq('id',img.link_value).eq('is_active',true).maybeSingle();
+        if(error)showToast('Product khul nahi paya — dobara try karein 🙏');
+        else if(!data)showToast('Ye product ab available nahi hai 🙏');
         if(data){
           const imgs=(data.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);
+          // Ad strip home par hai — back bhi home par hi jaye (openDetail jaisa)
+          if(page!=='detail'){const from=(page==='home'||page==='shop')?page:'shop';setDetailFrom(from);detailScrollRef.current={page:from,y:window.scrollY};}
           setDetailProduct({...data,discount:calcDiscount(data.selling_price,data.original_price),images:imgs,primary_image:(imgs.find(i=>i.is_default)||imgs[0])?.image_url||null});
           setPage('detail');
           window.scrollTo(0,0);
         }
-      }catch(_){/* ignore */}
+      }catch(_){showToast('Product khul nahi paya — dobara try karein 🙏');}
     }
   };
 
@@ -1971,7 +2023,12 @@ export default function App(){
 
   const goToCheckout=()=>{setCartOpen(false);if(user)setPage('checkout');else openLoginForCheckout();};
 
-  const openDetail=p=>{setDetailProduct(p);setPage('detail');};
+  const openDetail=p=>{
+    // Sirf pehli baar origin yaad karo — detail ke andar related product
+    // kholne par origin/scroll wahi purani list ka rahe.
+    if(page!=='detail'){const from=(page==='home'||page==='shop')?page:'shop';setDetailFrom(from);detailScrollRef.current={page:from,y:window.scrollY};}
+    setDetailProduct(p);setPage('detail');
+  };
 
   // Home ke generic "See All" (Deals/Featured/Best Sellers/New Arrivals/
   // categories) saare products dikhane ke liye hain — pehle sirf
@@ -2284,7 +2341,7 @@ export default function App(){
 
         {/* ── PRODUCT DETAIL ── */}
         {page==='detail'&&detailProduct&&(
-          <ProductDetail key={detailProduct.id} product={detailProduct} cart={cart} addToCart={addToCart} updQty={updQty} onBack={()=>setPage('shop')} onDetail={openDetail} wishlistIds={wishlistIds} onWishlist={toggleWishlist} priceAlerts={priceAlerts} onToggleAlert={toggleAlert} openLogin={openLogin}/>
+          <ProductDetail key={detailProduct.id} product={detailProduct} cart={cart} addToCart={addToCart} updQty={updQty} onBack={()=>{detailBackRef.current=true;setPage(detailFrom);}} onDetail={openDetail} wishlistIds={wishlistIds} onWishlist={toggleWishlist} priceAlerts={priceAlerts} onToggleAlert={toggleAlert} openLogin={openLogin}/>
         )}
 
         {/* ── CHECKOUT ── */}

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useCouponValidator, useShopSettings } from '../hooks/dataHooks';
 import { supabase } from '../lib/supabaseClient';
+import { normalizePhone, phoneInputValue } from '../lib/helpers';
 
 /* ══════════════════════════════════════════════════════════
    CheckoutForm (Module 8: Tailwind restyle)
@@ -114,7 +115,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
         // been set true on an earlier run, the form stayed open even after a saved
         // address loaded — showing both the address card and the empty form together.
         if(def){setSelectedAddrId(def.id);setShowNewForm(false);}else setShowNewForm(true);
-        setF(prev=>({name:prev.name||profile?.name||'',phone:prev.phone||profile?.phone||''}));
+        setF(prev=>({name:prev.name||profile?.name||'',phone:prev.phone||normalizePhone(profile?.phone)||''}));
       }catch(err){if(active)setShowNewForm(true);}
       finally{if(active)setLoadingAddrs(false);}
     })();
@@ -147,7 +148,8 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   // (GPS auto-trigger hata diya gaya hai — permission sirf "Use Current
   // Location" button dabane par manga jata hai.)
 
-  const isPhoneValid=/^[6-9]\d{9}$/.test(f.phone.trim());
+  const phone10=normalizePhone(f.phone);
+  const isPhoneValid=/^[6-9]\d{9}$/.test(phone10);
   const selectedAddr=addresses.find(a=>a.id===selectedAddrId)||null;
   const saveNewAddress=async()=>{
     const badField=!newAddr.line1.trim()?'line1':!newAddr.line2.trim()?'line2':!newAddr.city.trim()?'city':!/^\d{6}$/.test(newAddr.pincode.trim())?'pincode':'';
@@ -246,7 +248,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
               amount:payPaise/100,
               userId:user?.uid||null,
               customer_name:f.name.trim(),
-              mobile:f.phone.trim(),
+              mobile:phone10,
             }),
           });
           const vr=await v.json().catch(()=>({}));
@@ -277,7 +279,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
           },
         },
         theme:{color:'#D32F2F'},
-        prefill:{name:f.name.trim(),contact:f.phone.trim(),email:user?.email||''},
+        prefill:{name:f.name.trim(),contact:phone10,email:user?.email||''},
       });
       rzp.on('payment.failed',(resp)=>{
         if(rzpPaidRef.current)return;
@@ -311,7 +313,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     // block mat karo — server order validation asal minimum enforce karta hai
     // aur uska error user ko dikh jaata hai.
     if(shopSettings.min_order!=null && finalAmount < shopSettings.min_order){showToast(`Minimum order ₹${shopSettings.min_order} hai — ₹${(shopSettings.min_order-finalAmount).toFixed(0)} aur add karein.`);return;}
-    const addressPayload={name:f.name.trim(),phone:f.phone.trim(),line1:selectedAddr.line1,line2:selectedAddr.line2||'',city:selectedAddr.city||'',pincode:selectedAddr.pincode||''};
+    const addressPayload={name:f.name.trim(),phone:phone10,line1:selectedAddr.line1,line2:selectedAddr.line2||'',city:selectedAddr.city||'',pincode:selectedAddr.pincode||''};
     // GPS is optional and never blocks checkout. If it resolved and the
     // location looks out of the normal delivery range, we don't stop the
     // order — we just flag it so the admin can verify and accept/reject.
@@ -457,7 +459,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
         <input id="co-name" name="name" autoComplete="name" autoCapitalize="words" className={inputCls} style={inputStyle} placeholder="Aapka naam *" value={f.name} aria-invalid={nameTouched&&!f.name.trim()?true:undefined} aria-describedby={nameTouched&&!f.name.trim()?'co-name-error':undefined} onChange={e=>setF({...f,name:e.target.value})} onBlur={()=>setNameTouched(true)}/>
         {nameTouched&&!f.name.trim()&&<div id="co-name-error" className="text-[11px] font-poppins font-semibold -mt-2 mb-3" style={{color:'var(--red)'}} role="alert">⚠️ Naam zaroori hai</div>}
         <label className={labelCls} htmlFor="co-phone" style={{color:'var(--gray)'}}>Mobile number</label>
-        <input id="co-phone" name="phone" autoComplete="tel-national" enterKeyHint="next" className={inputCls} style={inputStyle} type="tel" inputMode="numeric" maxLength="10" placeholder="10-digit mobile number *" value={f.phone} aria-invalid={phoneTouched&&!isPhoneValid?true:undefined} aria-describedby={phoneTouched&&!isPhoneValid?'co-phone-error':undefined} onChange={e=>setF({...f,phone:e.target.value.replace(/\D/g,'').slice(0,10)})} onBlur={()=>setPhoneTouched(true)}/>
+        <input id="co-phone" name="phone" autoComplete="tel-national" enterKeyHint="next" className={inputCls} style={inputStyle} type="tel" inputMode="numeric" maxLength="15" placeholder="10-digit mobile number *" value={f.phone} aria-invalid={phoneTouched&&!isPhoneValid?true:undefined} aria-describedby={phoneTouched&&!isPhoneValid?'co-phone-error':undefined} onChange={e=>setF({...f,phone:phoneInputValue(e.target.value)})} onBlur={()=>setPhoneTouched(true)}/>
         {phoneTouched&&!isPhoneValid&&<div id="co-phone-error" className="text-[11px] font-poppins font-semibold -mt-2" style={{color:'var(--red)'}} role="alert">⚠️ Sahi 10-digit mobile number daalein (jaise 9876543210)</div>}
       </div>
 

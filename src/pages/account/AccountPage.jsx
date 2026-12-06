@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { useShopSettings } from '../../hooks/dataHooks';
 import { uploadToCloudinary } from '../../lib/cloudinary';
-import { cardDisplayUnit, cardDisplayStock } from '../../lib/helpers';
+import { cardDisplayUnit, cardDisplayStock, normalizePhone, phoneInputValue } from '../../lib/helpers';
 
 // Web push VAPID public key (browser-safe) — push.js ise read karta hai.
 // Public key hi yahan aata hai; private key sirf server-side (Vercel env) hoti hai.
@@ -447,8 +447,11 @@ function AddressesTab({ state, setState, showToast }) {
       let ok;
       if (window.RKProfile) ok = await window.RKProfile.deleteAddress(state.user.id, id);
       else { const {data,error}=await supabase.from('addresses').delete().eq('id',id).eq('user_id',state.user.id).select(); ok=!error&&data&&data.length>0; }
-      if (ok) { await reloadAddrs(); showToast('Address delete ho gaya!'); }
-      else showToast('Address delete nahi hua — dobara try karein');
+      // Fail par bhi list DB se fresh: address doosri tab se pehle hi delete
+      // ho chuka ho to purani list mein wo dikhta rehta tha aur har retry
+      // phir fail hota tha.
+      await reloadAddrs();
+      showToast(ok?'Address delete ho gaya!':'Address delete nahi hua — dobara try karein');
     } finally { setAddrBusy(false); }
   }
 
@@ -459,8 +462,10 @@ function AddressesTab({ state, setState, showToast }) {
       let ok;
       if (window.RKProfile) ok = await window.RKProfile.setDefaultAddress(state.user.id, id);
       else {
-        const {error}=await supabase.from('addresses').update({is_default:true}).eq('id',id).eq('user_id',state.user.id);
-        if (!error) { const {error:e2}=await supabase.from('addresses').update({is_default:false}).eq('user_id',state.user.id).neq('id',id); ok=!e2; }
+        // .select() + row check: stale id par 0-row update bhi error=null
+        // deta tha, phir unset asal default hata deta tha (zero default).
+        const {data,error}=await supabase.from('addresses').update({is_default:true}).eq('id',id).eq('user_id',state.user.id).select('id');
+        if (!error&&data&&data.length) { const {error:e2}=await supabase.from('addresses').update({is_default:false}).eq('user_id',state.user.id).neq('id',id); ok=!e2; }
         else ok=false;
       }
       await reloadAddrs();
@@ -536,7 +541,7 @@ function AddressesTab({ state, setState, showToast }) {
 /* ─── Profile Tab ─────────────────────────── */
 function ProfileTab({ state, setState, showToast }) {
   const [name, setName]    = useState(state.profile?.name||'');
-  const [phone, setPhone]  = useState(state.profile?.phone||'');
+  const [phone, setPhone]  = useState(normalizePhone(state.profile?.phone));
   const [preview, setPreview] = useState(null);
   const [file, setFile]    = useState(null);
   const [saving, setSaving]= useState(false);
@@ -553,28 +558,44 @@ function ProfileTab({ state, setState, showToast }) {
   }
 
   async function saveProfile() {
+    if (saving) return; // double-click par photo/profile do baar save na ho
     if (!name.trim()) { setErrField('name'); showToast('Naam zaroori hai!'); document.getElementById('acc-profile-name')?.focus(); return; }
-    if (phone.trim() && !/^[6-9]\d{9}$/.test(phone.trim())) { setErrField('phone'); showToast('Sahi 10-digit mobile number daalein!'); document.getElementById('acc-profile-phone')?.focus(); return; }
+    const phone10 = normalizePhone(phone);
+    if (phone.trim() && !/^[6-9]\d{9}$/.test(phone10)) { setErrField('phone'); showToast('Sahi 10-digit mobile number daalein!'); document.getElementById('acc-profile-phone')?.focus(); return; }
     setErrField('');
     setSaving(true);
     let avatar_url = p.avatar_url||null;
+    // Photo upload fail ho to naam/phone save ho sakta hai, lekin aakhir mein
+    // sirf "Profile update ho gaya" bolne se user samajhta tha nayi photo bhi
+    // save ho gayi — jabki purani photo hi rehti thi. Fail yaad rakho aur
+    // final message mein saaf batao; file rakho taaki dobara try ho sake.
+    let photoFailed=false;
     if (file) {
       try {
         const { url, error: upErr } = await uploadToCloudinary(file, `myshop/avatars/${state.user.id}`);
-        if (upErr || !url) showToast('⚠️ Photo upload fail');
+        if (upErr || !url) photoFailed=true;
         else avatar_url = url;
-      } catch(err) { showToast('⚠️ Photo upload error'); }
+      } catch(err) { photoFailed=true; }
     }
     let updated=null;
     try {
-      if (window.RKProfile) updated=await window.RKProfile.updateProfile(state.user.id,{name:name.trim(),phone,avatar_url});
+      if (window.RKProfile) updated=await window.RKProfile.updateProfile(state.user.id,{name:name.trim(),phone:phone10,avatar_url});
       if (!updated) {
-        const {data,error}=await supabase.from('profiles').upsert({id:state.user.id,name:name.trim(),phone,avatar_url,email:state.user.email,updated_at:new Date().toISOString()}).select().single();
+        const {data,error}=await supabase.from('profiles').upsert({id:state.user.id,name:name.trim(),phone:phone10,avatar_url,email:state.user.email,updated_at:new Date().toISOString()}).select().single();
         if (error) showToast('⚠️ Save error: '+error.message); else updated=data;
       }
     } catch(err) { showToast('⚠️ Error: '+(err.message||err)); }
     setSaving(false);
-    if (updated) { setState(s=>({...s,profile:updated})); showToast('Profile update ho gaya! ✅'); }
+    if (updated) {
+      setState(s=>({...s,profile:updated}));
+      if (photoFailed) showToast('Profile save ho gaya, lekin photo upload nahi hua — photo dobara chunein ya Save dobara dabayein ⚠️');
+      else {
+        // Save ho chuki photo state mein reh jaaye to agle Save par wahi
+        // photo bina wajah dobara upload hoti thi.
+        if (file) { setFile(null); setPreview(null); const inp=document.getElementById('avatarInput'); if (inp) inp.value=''; }
+        showToast('Profile update ho gaya! ✅');
+      }
+    } else if (photoFailed) showToast('⚠️ Photo upload fail — profile bhi save nahi hua, dobara try karein');
   }
 
   return (
@@ -607,7 +628,7 @@ function ProfileTab({ state, setState, showToast }) {
       </div>
       <div className="mb-3">
         <label className={labelCls} htmlFor="acc-profile-phone" style={{color:'var(--gray)'}}>Phone Number</label>
-        <input id="acc-profile-phone" className={inputCls} style={inputStyle} name="phone" autoComplete="tel-national" inputMode="numeric" value={phone} aria-invalid={errField==='phone'?true:undefined} aria-describedby={errField==='phone'?'acc-profile-phone-error':undefined} onChange={e=>{setPhone(e.target.value.replace(/\D/g,'').slice(0,10));if(errField==='phone')setErrField('');}} placeholder="10-digit mobile" type="tel" maxLength={10}/>
+        <input id="acc-profile-phone" className={inputCls} style={inputStyle} name="phone" autoComplete="tel-national" inputMode="numeric" value={phone} aria-invalid={errField==='phone'?true:undefined} aria-describedby={errField==='phone'?'acc-profile-phone-error':undefined} onChange={e=>{setPhone(phoneInputValue(e.target.value));if(errField==='phone')setErrField('');}} placeholder="10-digit mobile" type="tel" maxLength={15}/>
         {errField==='phone'&&<div id="acc-profile-phone-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert">⚠️ Sahi 10-digit mobile number daalein (jaise 9876543210)</div>}
       </div>
       <div className="rounded-xl px-3.5 py-3 text-[12px] font-poppins leading-relaxed mb-3.5" style={{background:'var(--tint-neutral-bg)', border:'1.5px solid var(--tint-neutral-border)', color:'var(--tint-neutral-text)'}}>
@@ -699,6 +720,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
   async function remove(w) {
     const {error}=await supabase.from('wishlist').delete().eq('id',w.id).eq('user_id',state.user.id);
     if (!error) { setState(s=>({...s,wishlist:s.wishlist.filter(x=>x.id!==w.id)})); showToast('Wishlist se hata diya'); }
+    else showToast('Wishlist se nahi hata — dobara try karein');
   }
   return (
     <Card title={`My Wishlist (${state.wishlist.length})`} icon="❤️"
@@ -753,11 +775,16 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
 function NotificationsTab({ state, setState, showToast }) {
   async function markRead(n) {
     if (n.is_read) return;
-    await supabase.from('notifications').update({is_read:true}).eq('id',n.id);
+    // Update fail ho to screen par read mat dikhao — pehle error check hi
+    // nahi tha, isliye fail hone par bhi notification read dikhta tha aur
+    // reload par unread wapas aa jaata tha.
+    const {error}=await supabase.from('notifications').update({is_read:true}).eq('id',n.id).eq('user_id',state.user.id);
+    if (error) { showToast('Notification read mark nahi hua — dobara try karein'); return; }
     setState(s=>({...s,notifications:s.notifications.map(x=>x.id===n.id?{...x,is_read:true}:x)}));
   }
   async function markAll() {
-    await supabase.from('notifications').update({is_read:true}).eq('user_id',state.user.id).eq('is_read',false);
+    const {error}=await supabase.from('notifications').update({is_read:true}).eq('user_id',state.user.id).eq('is_read',false);
+    if (error) { showToast('Notifications read mark nahi hue — dobara try karein'); return; }
     setState(s=>({...s,notifications:s.notifications.map(n=>({...n,is_read:true}))}));
     showToast('Sab notifications read mark ho gaye ✅');
   }

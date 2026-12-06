@@ -87,7 +87,7 @@
       "name": "Cart",
       "short_name": "Cart",
       "description": "Apna cart kholen",
-      "url": "/index.html?action=cart",
+      "url": "/index.html#cart",
       "icons": [
         {
           "src": "icons/icon-96.png",

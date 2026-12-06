@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { X, Mail, Lock, Eye, EyeOff, User as UserIcon, Phone, Loader2 } from 'lucide-react';
 import { supabase, setRememberPreference } from '../lib/supabaseClient';
 import { GoogleIcon, FacebookIcon, useSocialProviders, SOCIAL_DISABLED_MSG, signInWithProvider } from '../lib/socialAuth.jsx';
+import { normalizePhone } from '../lib/helpers';
 
 // ── Auth Modal (Module 7) ──────────────────────────────────────────────
 // This REPLACES the primary login/signup entry point inside the SPA
@@ -127,7 +128,8 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
     if (suPassword.length < 6)          { fail('suPassword', 'Password kam se kam 6 characters ka hona chahiye!'); return; }
     if (suPassword !== confirm)         { fail('confirm', 'Dono passwords match nahi kar rahe!'); return; }
     if (!terms)                         { fail('terms', 'Terms & Conditions accept karein!'); return; }
-    if (phone.trim() && !/^[6-9]\d{9}$/.test(phone.trim())) { fail('phone', 'Sahi 10-digit mobile number daalein!'); return; }
+    const phone10 = normalizePhone(phone);
+    if (phone.trim() && !/^[6-9]\d{9}$/.test(phone10)) { fail('phone', 'Sahi 10-digit mobile number daalein!'); return; }
     const fullName = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
     // Fix: referral link (?ref=CODE) user_metadata mein — DB trigger register karta hai
     const refCode = new URLSearchParams(window.location.search).get('ref') || '';
@@ -135,7 +137,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
     const { data, error: err } = await supabase.auth.signUp({
       email: suEmail, password: suPassword,
       options: {
-        data: { name: fullName, ...(phone.trim() ? { phone: phone.trim() } : {}), ...(refCode.trim() ? { referral_code: refCode.trim().toUpperCase() } : {}) },
+        data: { name: fullName, ...(phone10 ? { phone: phone10 } : {}), ...(refCode.trim() ? { referral_code: refCode.trim().toUpperCase() } : {}) },
         emailRedirectTo: window.location.origin + '/email-verified.html',
       },
     });

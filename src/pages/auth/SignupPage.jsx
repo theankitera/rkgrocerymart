@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import AuthLayout, { BrandBar, MsgBox, FeatureChips, escapeHtml } from './AuthLayout.jsx';
 import { GoogleIcon, FacebookIcon, useSocialProviders, SOCIAL_DISABLED_MSG, signInWithProvider } from '../../lib/socialAuth.jsx';
+import { normalizePhone } from '../../lib/helpers';
 
 function getStrength(pw) {
   let s = 0;
@@ -56,7 +57,8 @@ export default function SignupPage() {
     if (password.length < 6)        { setError('Password kam se kam 6 characters ka hona chahiye!'); setErrField('password'); return; }
     if (password !== confirm)       { setError('Dono passwords match nahi kar rahe!'); setErrField('confirm'); return; }
     if (!terms)                     { setError('Terms & Conditions accept karein!'); setErrField('terms'); return; }
-    if (phone.trim() && !/^[6-9]\d{9}$/.test(phone.trim())) { setError('Sahi 10-digit mobile number daalein!'); setErrField('phone'); return; }
+    const phone10 = normalizePhone(phone);
+    if (phone.trim() && !/^[6-9]\d{9}$/.test(phone10)) { setError('Sahi 10-digit mobile number daalein!'); setErrField('phone'); return; }
     const fullName = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
     // Fix: referral link (?ref=CODE) se aaya code user_metadata mein — DB trigger
     // signup par hi referral register kar deta hai (real referral system).
@@ -65,7 +67,7 @@ export default function SignupPage() {
     const { data, error: err } = await supabase.auth.signUp({
       email, password,
       options: {
-        data: { name: fullName, ...(phone.trim() ? { phone: phone.trim() } : {}), ...(refCode.trim() ? { referral_code: refCode.trim().toUpperCase() } : {}) },
+        data: { name: fullName, ...(phone10 ? { phone: phone10 } : {}), ...(refCode.trim() ? { referral_code: refCode.trim().toUpperCase() } : {}) },
         emailRedirectTo: window.location.origin + '/email-verified.html',
       },
     });

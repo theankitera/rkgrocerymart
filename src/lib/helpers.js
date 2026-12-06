@@ -40,3 +40,19 @@ export const cardDisplayDiscount=(p)=>{
 // ── Category emoji fallback resolver ──────────────────────
 // Priority: image_url (handled by caller) → category's own icon_emoji (from DB) → generic 🛒
 export const catEmoji=c=>(c&&c.icon_emoji)?c.icon_emoji:'🛒';
+
+// Mobile number ek hi roop mein: log aksar +91 / 0 prefix ya beech mein
+// space ke saath likhte/paste karte hain ("+91 98765 43210") — pehle ye
+// sahi number bhi "Sahi 10-digit mobile number daalein" par ruk jaata tha,
+// aur checkout par paste karne se pehle 10 ank (9198765432) kat kar galat
+// number validation pass kar leta tha. Ab prefix/space hatakar asal
+// 10-digit number banta hai; save/order mein wahi jaata hai.
+export const normalizePhone=(v)=>{
+  let d=String(v||'').replace(/\D/g,'');
+  if(d.length===12&&d.startsWith('91'))d=d.slice(2);
+  else if(d.length===11&&d.startsWith('0'))d=d.slice(1);
+  return d;
+};
+// Type/paste karte samay ke liye: poora +91/0 wala number ek saath aaye to
+// prefix hat jaye, 10 se zyada ank na badhein.
+export const phoneInputValue=(v)=>normalizePhone(v).slice(0,10);

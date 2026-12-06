@@ -93,6 +93,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   const [rvRating,setRvRating]=useState(5);
   const [rvComment,setRvComment]=useState('');
   const [rvSending,setRvSending]=useState(false);
+  const rvBusyRef=useRef(false); // double-click guard — state update se pehle dusra click bhi ruk jaye
   const [rvMsg,setRvMsg]=useState(null); // {ok,text} — submit ka success/error feedback
   const loadReviews=useCallback(async (pid)=>{
     try{
@@ -106,26 +107,37 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   useEffect(()=>{ loadReviews(product.id); },[product.id,loadReviews]);
 
   const submitReview=async ()=>{
-    const {data:{session}}=await supabase.auth.getSession();
-    if(!session?.user){ setRvMsg({ok:false,text:'Review bhejne ke liye pehle login karein.'}); openLogin?.(); return; }
+    // Guard sabse pehle: pehle rvSending session-check ke BAAD lagta tha,
+    // isliye dheeme network par double-click se ek hi review do baar
+    // insert ho jaata tha (admin ke paas duplicate pending reviews).
+    if(rvBusyRef.current)return;
     const text=rvComment.trim();
     if(text.length<3){ setRvMsg({ok:false,text:'Kam se kam 3 akshar likhein, phir review bhejein.'}); return; }
-    setRvMsg(null);
+    rvBusyRef.current=true;
     setRvSending(true);
-    const meta=session.user.user_metadata||{};
-    const {error}=await supabase.from('reviews').insert({
-      product_id:product.id,
-      user_id:session.user.id,
-      customer_name:meta.name||session.user.email?.split('@')[0]||'Customer',
-      rating:rvRating,
-      comment:text,
-      status:'pending',
-    });
-    setRvSending(false);
-    if(error){ setRvMsg({ok:false,text:'Review nahi bheja gaya — dobara try karein.'}); return; }
-    setRvMsg({ok:true,text:'Dhanyavaad! Review bhej diya gaya — admin approval ke baad public dikhega.'});
-    setRvComment('');
-    setTimeout(()=>loadReviews(product.id),2500);
+    setRvMsg(null);
+    try{
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session?.user){ setRvMsg({ok:false,text:'Review bhejne ke liye pehle login karein.'}); openLogin?.(); return; }
+      const meta=session.user.user_metadata||{};
+      const {error}=await supabase.from('reviews').insert({
+        product_id:product.id,
+        user_id:session.user.id,
+        customer_name:meta.name||session.user.email?.split('@')[0]||'Customer',
+        rating:rvRating,
+        comment:text,
+        status:'pending',
+      });
+      if(error){ setRvMsg({ok:false,text:'Review nahi bheja gaya — dobara try karein.'}); return; }
+      setRvMsg({ok:true,text:'Dhanyavaad! Review bhej diya gaya — admin approval ke baad public dikhega.'});
+      setRvComment('');
+      setTimeout(()=>loadReviews(product.id),2500);
+    }catch(_){
+      setRvMsg({ok:false,text:'Review nahi bheja gaya — dobara try karein.'});
+    }finally{
+      rvBusyRef.current=false;
+      setRvSending(false);
+    }
   };
 
   // Touch (mobile)

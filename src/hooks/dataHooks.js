@@ -380,14 +380,18 @@ export function useAdStrips(){
   const fetch=useCallback(async()=>{
     try{
       const {data,error}=await supabase.from('homepage_ad_sections')
-        .select('id,title,position,homepage_ad_images(id,image_url,link_type,link_value,sort_order)')
+        .select('id,title,position,homepage_ad_images(id,image_url,link_type,link_value,sort_order,is_active)')
         .eq('is_active',true)
         .order('position',{ascending:true});
       if(error)return;
       const out=(data||[])
         .map(s=>({
           ...s,
-          images:(s.homepage_ad_images||[]).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)),
+          // Admin Homepage Builder mein image Hide (is_active=false) karne
+          // par bhi woh shop par dikhti rehti thi — sirf strip ka is_active
+          // check hota tha, har image ka nahi. Purani row mein is_active
+          // null ho to dikhao (sirf pakka false chhupao).
+          images:(s.homepage_ad_images||[]).filter(img=>img.is_active!==false).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)),
         }))
         .filter(s=>s.images.length>0);
       setStrips(out);
@@ -406,7 +410,11 @@ export function useAdStrips(){
 // ban jate hain; "pyaaz"/"pyaz" dono "pyaz"; "ghee"/"ghi" dono "ghi".
 export const normalizeSearchText=t=>String(t||'').toLowerCase()
   .replace(/aa/g,'a').replace(/ee/g,'i').replace(/oo/g,'u')
-  .replace(/(.)\1+/g,'$1')
+  // Sirf akshar double→single karo, ank nahi: pehle (.)\1+ se "100"→"10"
+  // aur "500g"→"50g" ban jaata tha, isliye "10 wala doodh" ₹100 wale par
+  // aur "50g" 500g pack par bhi match ho jaata tha (daam/pack tokens hay
+  // mein hain). Ank jaise hain waise rahein.
+  .replace(/([a-z])\1+/g,'$1')
   .replace(/[^a-z0-9]+/g,' ').trim();
 
 // Hindi naam → English product naam. Catalogue mein "Amul Taaza Milk" hai,
