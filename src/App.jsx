@@ -510,7 +510,7 @@ function Footer({shopSettings,onNav}){
   );
 }
 
-function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBannerIdx,bannerWrapRef,handleBannerClick,homeSections,homeLoading,cart,addToCart,updQty,onDetail,cats,catsLoading,catEmoji,sectionProds,sectionProdsReady,featLoading,featuredProds,dbReviews,shopSettings,showToast,setPage,onPickCategory,wishlistIds,onWishlist,adStrips,onAdClick}){
+function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBannerIdx,bannerWrapRef,handleBannerClick,homeSections,homeLoading,cart,addToCart,updQty,onDetail,cats,catsLoading,catEmoji,sectionProds,sectionProdsReady,featLoading,featuredProds,dbReviews,shopSettings,showToast,setPage,onSeeAllShop,onPickCategory,wishlistIds,onWishlist,adStrips,onAdClick}){
   return(
     <div className="max-w-site mx-auto px-2 md:px-8 pt-4 pb-6 md:pb-8">
       {/* Admin Homepage Builder: sections configured order mein + sirf enabled walay */}
@@ -547,11 +547,11 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
         const sectionsMap = {
           hero: <HeroBanner banners={banners} bannersLoading={bannersLoading} bannerIdx={bannerIdx} setBannerIdx={setBannerIdx} wrapRef={bannerWrapRef} handleBannerClick={handleBannerClick}/>,
           flash_sale: <FlashSale prods={homeSections.flash} loading={homeLoading} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
-          today_deals: <ProductRail title="🔥 Today's Deals" loading={homeLoading} products={homeSections.deals} onSeeAll={()=>setPage('shop')} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
-          categories: <CategoryRail heading="Shop by Category" cats={cats} catsLoading={catsLoading} catEmoji={catEmoji} onClick={onPickCategory} onSeeAll={()=>setPage('shop')} tileClass="w-20 md:w-24"/>,
-          featured: <ProductRail title="⭐ Featured Products" loading={featLoading} products={featuredProds} onSeeAll={()=>setPage('shop')} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
-          best_sellers: <ProductRail title="🏆 Best Sellers" loading={homeLoading} products={homeSections.bestSellers} onSeeAll={()=>setPage('shop')} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
-          new_arrivals: <ProductRail title="✨ New Arrivals" loading={homeLoading} products={homeSections.newArrivals} onSeeAll={()=>setPage('shop')} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
+          today_deals: <ProductRail title="🔥 Today's Deals" loading={homeLoading} products={homeSections.deals} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
+          categories: <CategoryRail heading="Shop by Category" cats={cats} catsLoading={catsLoading} catEmoji={catEmoji} onClick={onPickCategory} onSeeAll={onSeeAllShop} tileClass="w-20 md:w-24"/>,
+          featured: <ProductRail title="⭐ Featured Products" loading={featLoading} products={featuredProds} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
+          best_sellers: <ProductRail title="🏆 Best Sellers" loading={homeLoading} products={homeSections.bestSellers} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
+          new_arrivals: <ProductRail title="✨ New Arrivals" loading={homeLoading} products={homeSections.newArrivals} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
           // Aggregate fallback: sirf wo categories jinka apna Section Order row
           // NAHI hai (nayi categories — admin sync na karne tak yahan dikhti hain).
           category_sections: cats.filter(c=>!ownCatIds.has(c.id)).map(catRail),
@@ -626,7 +626,7 @@ function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,sh
   const prods=visibleShopProds;
   const isLoading=shopIsLoading;
   const activeCatName=allCats.find(c=>c.id===activeCatId)?.name||'All Products';
-  const countLabel=isLoading?'Loading…':(inStockOnly?`${prods.length} in stock`:`${isSearchActive?searchResults.length:shopTotal} Products`);
+  const countLabel=isLoading?'Loading…':(inStockOnly?`${isSearchActive?prods.length:shopTotal} in stock`:`${isSearchActive?searchResults.length:shopTotal} Products`);
   return(
     <div className="flex items-start max-w-site mx-auto px-4 md:px-7">
       <DesktopSidebar allCats={allCats} activeCatId={activeCatId} catEmoji={catEmoji} counts={catCounts} onPick={onSidebarPick}/>
@@ -659,7 +659,10 @@ function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,sh
               </div>
               :<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4">{prods.map(p=><PCard key={p._cardKey||p.id} p={p} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>)}</div>
           }
-          {!search&&totalPages>1&&(
+          {/* Ek-akshar search par list useProducts se aati hai (search hook
+              2+ akshar par chalta hai) — pagination wahan bhi dikhe, warna
+              pehle 24 ke aage ke products tak pahuncha hi nahi ja sakta tha. */}
+          {!isSearchActive&&totalPages>1&&(
             <div className="flex justify-center items-center flex-wrap gap-2 mt-6">
               {shopPage>1&&<button onClick={()=>setShopPage(p=>p-1)} aria-label="Pichhla page" className="w-8 h-8 rounded-lg font-bold font-poppins text-sm flex items-center justify-center" style={{border:'1.5px solid var(--border)',background:'transparent',color:'var(--dark)'}}>←</button>}
               {pageWindow(totalPages,shopPage).map((p,i)=>p==='…' ? (
@@ -956,7 +959,7 @@ function ICall({title,children,icon:Icon=HelpCircle}){
 }
 
 // ── Default page content (admin shop_settings se override hota hai) ──
-function AboutBody({s,pc}){
+function AboutBody({s,pc,cc}){
   return(
     <div>
       <IP><strong style={{color:'var(--dark)'}}>RK Grocery Mart</strong> ek modern online grocery store hai jahan mahine bhar ke phal-sabzi se lekar roz ki dairy, rashan, snacks aur ghar ki zaroori cheezein ek hi jagah milti hain — seedha aapke darwaze par. Hum maante hain grocery shopping kabhi boring nahi honi chahiye: na lambi line, na bhaari bag, na expiry date ki chinta.</IP>
@@ -975,7 +978,7 @@ function AboutBody({s,pc}){
 
       <IHead icon={Users}>Parivaar Humein Kyun Pasand Karte Hain</IHead>
       <IBullets items={[
-        '<strong style="color:var(--dark)">Har ghar ke liye poori dukaan</strong> — '+(pc>0?pc+'+':'150+')+' products, 16 categories mein: fresh phal-sabzi, dairy aur ande, rashan (aata, chawal, daal), snacks, beverages, chocolates, personal care, home cleaning aur baby care.',
+        '<strong style="color:var(--dark)">Har ghar ke liye poori dukaan</strong> — '+(pc>0?pc+'+ products':'roz ke products')+(cc>0?', '+cc+' categories mein':', har category mein')+': fresh phal-sabzi, dairy aur ande, rashan (aata, chawal, daal), snacks, beverages, chocolates, personal care, home cleaning aur baby care.',
         '<strong style="color:var(--dark)">Har order par quality check</strong> — pack karne se pehle hamari team har item ki expiry date, packaging aur freshness check karti hai.',
         '<strong style="color:var(--dark)">Local vendors ka saath</strong> — jahan ho sake hum local kisaano aur distributors se lete hain, taaki aapko zyada fresh mile aur unhe sahi daam.',
         '<strong style="color:var(--dark)">Aasaan payment</strong> — Razorpay se online payment (UPI, cards, net banking) ya Cash on Delivery — jo aapke liye aasaan ho.',
@@ -984,8 +987,8 @@ function AboutBody({s,pc}){
 
       <IHead icon={Zap}>Numbers Mein</IHead>
       <IStats items={[
-        {v:(pc>0?pc+'+':'150+'),l:'Products'},
-        {v:'16',l:'Categories'},
+        {v:(pc>0?pc+'+':'—'),l:'Products'},
+        {v:(cc>0?String(cc):'—'),l:'Categories'},
         {v:'20-55 min',l:'Avg. Delivery'},
         {v:(s?.open_time&&s?.close_time)?`${fmtT(s.open_time)}–${fmtT(s.close_time)}`:'Roz',l:'Roz Khula'},
       ]}/>
@@ -1312,11 +1315,20 @@ export default function App(){
   const [user,setUser]=useState(null);
   const [detailProduct,setDetailProduct]=useState(null);
   const [shopPage,setShopPage]=useState(1);
-  // Module 4: listing-page in-stock filter (display-layer only).
-  // Sorting server-side hoti hai (shopOpts.sort → useProducts → Supabase
-  // .order()), poori list par — yahan dobara sort karna bekaar tha.
+  // Module 4: listing-page in-stock filter. Bina search ke ye useProducts
+  // mein poori list par lagta hai (page/total/pagination sahi rahen);
+  // search ke dauraan sortFilterProds client-side list ko filter karta hai.
+  // Sorting bhi useProducts mein hoti hai, poori list par — price sort card
+  // par dikhne wale default pack ke daam se, baaki server order se.
   const [sortBy,setSortBy]=useState('default');
   const [inStockOnly,setInStockOnly]=useState(false);
+  // Filter badalne par pehle page par wapas — warna aakhiri page par
+  // filter lagane se filtered list chhoti hokar khaali page dikhta tha.
+  const toggleInStockOnly=(v)=>{setInStockOnly(v);setShopPage(1);};
+  // Sort badalne par bhi pehle page par wapas — page 3 par "Price: Low to
+  // High" chunne se sabse saste products page 1 par chale jaate the aur
+  // user beech wali list dekh kar samajhta tha sort kaam nahi kar raha.
+  const changeSort=(v)=>{setSortBy(v);setShopPage(1);};
   const [filterDrawerOpen,setFilterDrawerOpen]=useState(false);
   // Drawer/sheet focus management ke refs (neeche effect dekho).
   const cartCloseRef=useRef(null);
@@ -1337,7 +1349,7 @@ export default function App(){
     // server sort lagu nahi hota tha — "Price: Low to High" chunne par bhi
     // order nahi badalta tha. Search results poori list hain (pagination
     // nahi), isliye yahin card par dikhne wale pack ke daam se sort karo.
-    // Bina search ke server sort (poori catalogue) jaisa hai waisa rehta hai.
+    // Bina search ke yahi price sort useProducts poori list par karta hai.
     if(search.trim().length>1&&(sortBy==='price-low'||sortBy==='price-high')){
       return [...out].sort((a,b)=>sortBy==='price-low'
         ?cardDisplayPrice(a)-cardDisplayPrice(b)
@@ -1454,6 +1466,9 @@ export default function App(){
     search:search.trim().length>=1?search:'',
     page:shopPage,pageSize:24,
     sort:sortBy,
+    // Search active ho to list searchResults se aati hai aur wahi filter
+    // hoti hai — useProducts ko full-list fetch par mat bhejo.
+    inStockOnly:inStockOnly&&search.trim().length<=1,
   };
   const {products:shopProds,loading:shopLoading,total:shopTotal,totalPages}=useProducts(shopOpts);
 
@@ -1577,8 +1592,12 @@ export default function App(){
   // hidden (0 ka flash nahi aata), ready hone par real count aa jata hai.
   const catCounts={};
   if(sectionProdsReady){
-    catCounts.all=0;
-    for(const c of cats){const n=(sectionProds[c.id]||[]).length;catCounts[c.id]=n;catCounts.all+=n;}
+    // 'all' sirf jaani-pehchani categories ka jod nahi — inactive ya bina
+    // category wale active products bhi All Products list mein dikhte hain,
+    // isliye sidebar ka All badge aur About page ka product count shop ke
+    // asal total se kam aa jaata tha. Saare sectionProds ginno.
+    catCounts.all=Object.values(sectionProds).reduce((n,list)=>n+list.length,0);
+    for(const c of cats){catCounts[c.id]=(sectionProds[c.id]||[]).length;}
   }
 
   // Auto-advance: har 4s next slide. Lekin jab user touch/swipe kar raha ho to interval
@@ -1954,6 +1973,14 @@ export default function App(){
 
   const openDetail=p=>{setDetailProduct(p);setPage('detail');};
 
+  // Home ke generic "See All" (Deals/Featured/Best Sellers/New Arrivals/
+  // categories) saare products dikhane ke liye hain — pehle sirf
+  // setPage('shop') hota tha, isliye purani category/search lagi reh jaati
+  // thi (jaise "milk" search karke home aao, phir See All dabao to shop
+  // mein phir wahi milk results, saare products nahi). #shop hash wala
+  // hi niyam: category All, search saaf, page 1.
+  const goShopAll=()=>{setActiveCatId('all');setSearch('');setShopPage(1);setPage('shop');};
+
   // "All" virtual category
   const allCats=[{id:'all',name:'All',image_url:null,icon_emoji:'🛍️',slug:'all'},...cats];
 
@@ -1965,7 +1992,7 @@ export default function App(){
   //  • blank ya unresolved  → fallback: generic shop page
   const handleBannerClick=useCallback((b)=>{
     const link=(b?.link_url||'').trim();
-    if(!link){setPage('shop');setShopPage(1);return;}
+    if(!link){setActiveCatId('all');setSearch('');setPage('shop');setShopPage(1);return;}
     if(/^https?:\/\//i.test(link)){window.open(link,'_blank','noopener');return;}
     const catMatch=link.match(/^\/?category\/([\w-]+)\/?$/i);
     if(catMatch){
@@ -1973,8 +2000,9 @@ export default function App(){
       const found=cats.find(c=>c.slug===key||String(c.id)===key);
       if(found){setActiveCatId(found.id);setPage('shop');setShopPage(1);setSearch('');return;}
     }
-    // Unrecognised path — safe fallback so the click never feels broken
-    setPage('shop');setShopPage(1);
+    // Unrecognised path — safe fallback so the click never feels broken.
+    // Generic shop hai, isliye purani category/search saaf (See All jaisa).
+    setActiveCatId('all');setSearch('');setPage('shop');setShopPage(1);
   },[cats]);
 
   // HeroBanner & CategoryRail → hoisted to module level (Module 13: scroll-reset fix).
@@ -2127,14 +2155,14 @@ export default function App(){
           cats={cats} catsLoading={catsLoading} catEmoji={catEmoji}
           sectionProds={sectionProds} sectionProdsReady={sectionProdsReady} featLoading={featLoading} featuredProds={featuredProds}
           dbReviews={dbReviews} shopSettings={shopSettings} showToast={showToast}
-          setPage={setPage}
+          setPage={setPage} onSeeAllShop={goShopAll}
           onPickCategory={(id)=>{setActiveCatId(id);setPage('shop');setShopPage(1);setSearch('');}}
           wishlistIds={wishlistIds} onWishlist={toggleWishlist}
           adStrips={adStrips} onAdClick={handleAdClick}
         />}
         {page==='about'&&<InfoPage title="About Us" activeKey="about" onNav={setPage}
           subtitle="Hamari kahani, hamara mission aur har order ke saath nibhaye jaane wale vaade."
-          body={shopSettings.about_text} fallback={<AboutBody s={shopSettings} pc={shopTotal}/>}>
+          body={shopSettings.about_text} fallback={<AboutBody s={shopSettings} pc={catCounts.all||0} cc={cats.length}/>}>
           <div className="mt-6 md:mt-8"><Footer shopSettings={shopSettings} onNav={setPage}/></div>
         </InfoPage>}
         {page==='privacy'&&<InfoPage title="Privacy Policy" activeKey="privacy" onNav={setPage}
@@ -2160,8 +2188,8 @@ export default function App(){
               allCats={allCats} activeCatId={activeCatId} catEmoji={catEmoji} catCounts={catCounts}
               visibleShopProds={visibleShopProds} shopIsLoading={shopIsLoading}
               isSearchActive={isSearchActive} searchResults={searchResults} shopTotal={shopTotal}
-              inStockOnly={inStockOnly} setInStockOnly={setInStockOnly} search={search}
-              sortBy={sortBy} setSortBy={setSortBy}
+              inStockOnly={inStockOnly} setInStockOnly={toggleInStockOnly} search={search}
+              sortBy={sortBy} setSortBy={changeSort}
               cart={cart} addToCart={addToCart} updQty={updQty} onDetail={openDetail}
               totalPages={totalPages} shopPage={shopPage} setShopPage={setShopPage}
               onSidebarPick={(id)=>{setActiveCatId(id);setShopPage(1);setSearch('');}}
@@ -2178,7 +2206,7 @@ export default function App(){
                 <div className="flex items-center justify-between gap-2 mb-2.5">
                   <div className="min-w-0">
                     <div className="font-extrabold font-poppins text-sm" style={{color:'var(--dark)'}} role="status" aria-live="polite">
-                      {shopIsLoading?'Loading…':(inStockOnly?`${visibleShopProds.length} in stock`:`${isSearchActive?searchResults.length:shopTotal} products`)}
+                      {shopIsLoading?'Loading…':(inStockOnly?`${isSearchActive?visibleShopProds.length:shopTotal} in stock`:`${isSearchActive?searchResults.length:shopTotal} products`)}
                     </div>
                     <div className="text-[11px] font-poppins truncate" style={{color:'var(--gray)'}}>{allCats.find(c=>c.id===activeCatId)?.name||'All'}{search?` • "${search}"`:''}</div>
                   </div>
@@ -2198,12 +2226,13 @@ export default function App(){
                       :<div className="text-center py-10">
                         <div style={{fontSize:'3rem'}}>🔍</div>
                         <p className="mt-2 text-[0.88rem] font-semibold font-poppins" style={{color:'var(--gray)'}}>Koi product nahi mila</p>
-                        {inStockOnly&&<button onClick={()=>setInStockOnly(false)} className="text-xs font-bold font-poppins mt-2" style={{color:'var(--primary)'}}>"In stock only" filter hataayein</button>}
+                        {inStockOnly&&<button onClick={()=>toggleInStockOnly(false)} className="text-xs font-bold font-poppins mt-2" style={{color:'var(--primary)'}}>"In stock only" filter hataayein</button>}
                       </div>
                     }
                   </>
                 }
-                {!search&&totalPages>1&&(
+                {/* Ek-akshar search par bhi pagination (desktop jaisa hi niyam) */}
+                {!isSearchActive&&totalPages>1&&(
                   <div className="flex justify-center items-center flex-wrap gap-1.5 py-3">
                     {shopPage>1&&<button onClick={()=>setShopPage(p=>p-1)} aria-label="Pichhla page" className="px-3 py-2 rounded-lg font-bold font-poppins text-sm" style={{border:'1.5px solid var(--border)',background:'transparent',color:'var(--dark)'}}>←</button>}
                     {pageWindow(totalPages,shopPage).map((p,i)=>p==='…' ? (
@@ -2231,7 +2260,7 @@ export default function App(){
                     <div className="text-xs font-bold font-poppins mb-2 uppercase tracking-wide" style={{color:'var(--gray)'}}>Sort by</div>
                     <div className="flex flex-col gap-1.5">
                       {SORT_OPTIONS.map(o=>(
-                        <button key={o.v} onClick={()=>setSortBy(o.v)} aria-pressed={sortBy===o.v}
+                        <button key={o.v} onClick={()=>changeSort(o.v)} aria-pressed={sortBy===o.v}
                           className="text-left text-sm font-poppins px-3 py-2.5 rounded-xl"
                           style={{background:sortBy===o.v?'var(--primary-light)':'transparent',color:sortBy===o.v?'var(--primary-dark)':'var(--dark)',fontWeight:sortBy===o.v?700:500}}>
                           {o.l}
@@ -2240,12 +2269,12 @@ export default function App(){
                     </div>
                   </div>
                   <label className="flex items-center gap-2 text-sm font-poppins cursor-pointer mb-6" style={{color:'var(--dark)'}}>
-                    <input type="checkbox" checked={inStockOnly} onChange={e=>setInStockOnly(e.target.checked)} style={{accentColor:'var(--primary)',width:16,height:16}}/>
+                    <input type="checkbox" checked={inStockOnly} onChange={e=>toggleInStockOnly(e.target.checked)} style={{accentColor:'var(--primary)',width:16,height:16}}/>
                     In stock only
                   </label>
                   <button onClick={()=>setFilterDrawerOpen(false)}
                     className="w-full text-white font-bold font-poppins py-3 rounded-xl" style={{background:'var(--primary-dark)'}}>
-                    {visibleShopProds.length} results dikhayein
+                    {isSearchActive?visibleShopProds.length:shopTotal} results dikhayein
                   </button>
                 </div>
               </div>

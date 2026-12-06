@@ -257,7 +257,7 @@
    */
   async function reorder(orderId) {
     const order = await getOrderDetails(orderId);
-    if (!order?.items?.length) return [];
+    if (!order?.items?.length) return { products: [], added: 0, skipped: 0 };
 
     const productIds = order.items.map(i => i.product_id).filter(Boolean);
 
@@ -266,7 +266,7 @@
     if (productIds.length) {
       const { data: freshProducts } = await getDB()
         .from('products')
-        .select('id,name,selling_price,unit_value,is_active,stock_quantity,units,product_images(image_url,is_default,sort_order)')
+        .select('id,name,selling_price,original_price,unit_value,is_active,stock_quantity,units,product_images(image_url,is_default,sort_order)')
         .in('id', productIds);
 
       (freshProducts || []).forEach(p => { freshPrices[p.id] = p; });
@@ -276,9 +276,16 @@
       const fresh = freshPrices[i.product_id];
       // Multi-unit: saved order unit (i.unit) agar product ke units me match kare
       // to us variant ki fresh price/stock use karo — warna product-level default.
+      // Sirf 2+ pack hon tabhi variant mana jaata hai (card/detail/wishlist ka
+      // yahi niyam hai): ek hi pack ho to woh main product hi hai, variant line
+      // (id::label) banane se card se add ki gayi line (sirf id) se alag dusri
+      // cart line ban jaati thi aur card par quantity bhi nahi dikhti thi.
       const savedUnit = i.unit || '';
-      const unitMatch = (fresh?.units && Array.isArray(fresh.units))
-        ? fresh.units.find(u => String(u.label || '') === savedUnit)
+      const units = (fresh && Array.isArray(fresh.units))
+        ? fresh.units.filter(u => u && u.label)
+        : [];
+      const unitMatch = units.length > 1
+        ? units.find(u => String(u.label || '') === savedUnit)
         : null;
       const stock = unitMatch
         ? (typeof unitMatch.stock === 'number' ? unitMatch.stock : (fresh?.stock_quantity ?? 0))
@@ -288,15 +295,17 @@
       const img = (imgs.find(x => x.is_default) || imgs[0])?.image_url || null;
       return {
         id   : i.product_id,
-        name : fresh?.name || i.name,
+        // Pack ka bind title/photo (card/detail jaisa) — warna cart mein
+        // dusre pack ka naam/photo dikhta tha.
+        name : (unitMatch && unitMatch.title) || fresh?.name || i.name,
         unit : unitMatch ? unitMatch.label : (fresh?.unit_value || i.unit),
         variant: unitMatch ? unitMatch.label : null,
         // Use fresh price — fall back to saved price only if product no longer in DB
         price: unitMatch ? unitMatch.price : (fresh?.selling_price ?? i.price),
-        old  : unitMatch?.mrp || i.old_price,
+        old  : unitMatch ? (unitMatch.mrp ?? fresh?.original_price ?? i.old_price) : (fresh?.original_price ?? i.old_price),
         e    : i.emoji,
         cat  : i.category,
-        image: img,
+        image: (unitMatch && unitMatch.image_url) || img,
         qty  : i.qty || 1,
         // Deleted/inactive/OOS product = unavailable (checkout create_order reject karega)
         _unavailable: !fresh || !fresh.is_active || stock <= 0,
@@ -304,18 +313,39 @@
       };
     });
 
+    // Asal mein kitna add hua, caller ko batao — pehle caller bina dekhe
+    // "Items cart mein add ho gaye!" bol deta tha, saare item band/khatm
+    // hon tab bhi, aur home bhej deta tha khaali cart ke saath.
+    let added = 0, skipped = 0;
     if (window.RKCart) {
+      // Stock cap cart mein pehle se padi quantity ke upar lage — pehle
+      // sirf order ki qty cap hoti thi, isliye cart mein pehle se stock
+      // jitna pada ho to Buy Again uske upar aur jod deta tha aur
+      // checkout par create_order stock se zyada qty reject karta tha.
+      const inCartQty = {};
+      const existing = window.RKCart.getCart ? window.RKCart.getCart() : [];
+      for (const i of existing) {
+        const key = i.k || (i.variant ? i.id + '::' + i.variant : i.id);
+        inCartQty[key] = (inCartQty[key] || 0) + (i.qty || 1);
+      }
       for (const p of products) {
-        if (p._unavailable) continue; // skip deleted / inactive / out-of-stock silently
-        const qty = Math.min(p.qty, Math.max(p._stock, 1)); // stock cap (min 1)
+        if (p._unavailable) { skipped++; continue; } // deleted / inactive / out-of-stock
+        const key = p.variant ? p.id + '::' + p.variant : p.id;
+        const room = Math.max(0, p._stock - (inCartQty[key] || 0));
+        const qty = Math.min(p.qty, room);
+        if (qty <= 0) { skipped++; continue; } // cart mein pehle se stock jitna hai
         const { _unavailable, _stock, ...clean } = p; // helper props cart item me mat le jao
         for (let q = 0; q < qty; q++) {
-          await window.RKCart.addToCart(clean);
+          await window.RKCart.addToCart({ ...clean, k: key });
         }
+        inCartQty[key] = (inCartQty[key] || 0) + qty;
+        added += qty;
       }
+    } else {
+      skipped = products.length;
     }
 
-    return products;
+    return { products, added, skipped };
   }
 
   window.RKOrders = {

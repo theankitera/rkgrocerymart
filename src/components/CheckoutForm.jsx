@@ -384,12 +384,16 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
       <div className={`co-card ${cardCls}`} style={cardStyle}>
         <div className="co-card-title font-extrabold font-poppins text-sm mb-2.5" style={{color:'var(--dark)'}}>📋 Order Summary</div>
         {cart.slice(0,4).map(i=>(
-          <div key={i.id} className="osi flex justify-between items-center gap-2 text-xs font-poppins py-1" style={{color:'var(--dark)'}}>
+          // Key line key (k) se — ek hi product ke do pack (500ml + 1L) ki
+          // alag cart line hoti hain, sirf id key par dono ki key ek ho
+          // jaati thi. Unit bhi dikhao (cart drawer jaisa) taaki dono pack
+          // summary mein alag pehchane jaayein.
+          <div key={i.k||i.id} className="osi flex justify-between items-center gap-2 text-xs font-poppins py-1" style={{color:'var(--dark)'}}>
             <span className="flex items-center gap-2 min-w-0">
               {i.image
                 ?<img src={i.image} alt={i.name} width={32} height={32} loading="lazy" decoding="async" className="w-8 h-8 rounded-lg object-cover flex-shrink-0" style={{background:'var(--light)'}}/>
                 :<div className="w-8 h-8 rounded-lg flex items-center justify-center text-base flex-shrink-0" style={{background:'var(--light)'}}>🛒</div>}
-              <span className="truncate">{i.name} ×{i.qty}</span>
+              <span className="truncate">{i.name}{i.unit?<span style={{color:'var(--gray)'}}> ({i.unit})</span>:null} ×{i.qty}</span>
             </span>
             <span className="flex-shrink-0"><b>₹{(i.price*i.qty).toFixed(0)}</b></span>
           </div>

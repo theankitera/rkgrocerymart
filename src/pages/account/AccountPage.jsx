@@ -221,6 +221,7 @@ function OrdersTab({ state, showToast, setState }) {
   },[modal]);
   const [orderLimit,setOrderLimit]=useState(25);
   const [loadingMore,setLoadingMore]=useState(false);
+  const [cancelling,setCancelling]=useState(false);
 
   async function loadMoreOrders(){
     setLoadingMore(true);
@@ -230,39 +231,84 @@ function OrdersTab({ state, showToast, setState }) {
   }
 
   async function viewOrder(o) {
-    const { data: items } = await supabase.from('order_items').select('*').eq('order_id', o.id);
-    const statuses = ['pending','confirmed','out_for_delivery','delivered'];
-    const curIdx   = statuses.indexOf(o.status);
+    // List page khule hue der ho gayi ho to o.status purana ho sakta hai —
+    // store ne beech mein pack/out-for-delivery kar diya ho tab bhi modal
+    // purana status aur Cancel button dikhata tha. Fresh order row laakar
+    // wahi dikhao; fetch fail ho to list wala hi rahega.
+    const [{ data: items }, { data: fresh }] = await Promise.all([
+      supabase.from('order_items').select('*').eq('order_id', o.id),
+      supabase.from('orders').select('*').eq('id', o.id).eq('user_id', state.user?.id).maybeSingle(),
+    ]);
+    const ord = fresh || o;
+    if (fresh && setState) setState(prev=>({...prev,orders:prev.orders.map(x=>x.id===ord.id?{...x,...fresh}:x)}));
+    // 'packed' status timeline mein tha hi nahi — pack ho chuke order par
+    // curIdx -1 aata tha aur saare step "Awaited" dikhte the, Order Placed
+    // bhi (badge sahi "Pack ho gaya" bolta tha, timeline ulta).
+    const statuses = ['pending','confirmed','packed','out_for_delivery','delivered'];
+    const curIdx   = statuses.indexOf(ord.status);
     const tlSteps  = [
-      { icon:'✅', label:'Order Placed',    sub:fmtTime(o.created_at) },
+      { icon:'✅', label:'Order Placed',    sub:fmtTime(ord.created_at) },
       { icon:'🏪', label:'Confirmed',        sub:'Store ne accept kiya' },
+      { icon:'📦', label:'Pack ho gaya',     sub:'Order pack ho gaya hai' },
       { icon:'🚴', label:'Out for Delivery', sub:'Delivery boy on the way' },
       { icon:'🎉', label:'Delivered',        sub:'Order deliver ho gaya' },
     ];
-    setModal({ o, items:items||[], tlSteps, curIdx });
+    setModal({ o:ord, items:items||[], tlSteps, curIdx });
   }
 
   async function reorder(orderId) {
-    if (window.RKOrders) { await window.RKOrders.reorder(orderId); showToast('Items cart mein add ho gaye! 🛒'); setTimeout(()=>window.location.href='index.html',1600); }
+    if (!window.RKOrders) { showToast('Buy Again abhi nahi chala — dobara try karein'); return; }
+    // Asal added count dekho — saare item band/stock-khatm hon to pehle bhi
+    // "add ho gaye" bolkar khaali cart ke saath home bhej deta tha.
+    const res = await window.RKOrders.reorder(orderId);
+    const added = res?.added || 0, skipped = res?.skipped || 0;
+    if (added > 0) {
+      showToast(skipped ? `${added} items cart mein add ho gaye, ${skipped} item stock mein nahi mila 🛒` : 'Items cart mein add ho gaye! 🛒');
+      setTimeout(()=>window.location.href='index.html',1600);
+    } else {
+      showToast('Is order ke items ab stock mein nahi hain');
+    }
   }
 
   async function cancelOrder(o){
-    if(!window.confirm('Kya aap ye order cancel karna chahte hain? Paise wapas mil jayenge (refund 3-5 working days).'))return;
-    const {error}=await supabase.from('orders').update({status:'cancelled'}).eq('id',o.id).eq('user_id',state.user?.id);
+    if(cancelling)return;
+    // COD par paise diye hi nahi hote — refund ka vaada galat tha.
+    const isCod=o.payment_method==='cod';
+    if(!window.confirm(isCod?'Kya aap ye order cancel karna chahte hain?':'Kya aap ye order cancel karna chahte hain? Paise wapas mil jayenge (refund 3-5 working days).'))return;
+    setCancelling(true);
+    // Sirf pending/confirmed order hi cancel ho — screen purani ho aur store
+    // ne beech mein pack/out-for-delivery kar diya ho to bina is shart ke
+    // woh order bhi cancel ho jaata tha. Koi row update na ho = status
+    // aage badh chuka hai; fresh status laakar screen par wahi dikhao.
+    const {data,error}=await supabase.from('orders').update({status:'cancelled'})
+      .eq('id',o.id).eq('user_id',state.user?.id)
+      .in('status',['pending','confirmed'])
+      .select('id,status');
+    setCancelling(false);
     if(error){showToast('Order cancel nahi hua — dobara try karein.');return;}
+    if(!data||!data.length){
+      const {data:fresh}=await supabase.from('orders').select('*').eq('id',o.id).eq('user_id',state.user?.id).maybeSingle();
+      if(fresh){
+        if(setState)setState(prev=>({...prev,orders:prev.orders.map(x=>x.id===o.id?{...x,...fresh}:x)}));
+        const statuses=['pending','confirmed','packed','out_for_delivery','delivered'];
+        setModal(m=>m?{...m,o:fresh,curIdx:statuses.indexOf(fresh.status)}:m);
+      }
+      showToast('Ye order ab cancel nahi ho sakta — store ne ise aage badha diya hai.');
+      return;
+    }
     if(setState)setState(prev=>({...prev,orders:prev.orders.map(x=>x.id===o.id?{...x,status:'cancelled'}:x)}));
     setModal(m=>m?{...m,o:{...m.o,status:'cancelled'}}:m);
-    showToast('Order cancel ho gaya. Refund 3-5 working days mein milega.');
+    showToast(isCod?'Order cancel ho gaya.':'Order cancel ho gaya. Refund 3-5 working days mein milega.');
   }
 
   return (
     <>
-      <Card title={`My Orders (${state.orders.length})`} icon="📦" noBody>
+      <Card title={`My Orders (${state.orderStats?.total ?? state.orders.length})`} icon="📦" noBody>
         {state.orders.length
           ? state.orders.map(o=><OrderRow key={o.id} o={o} onClick={()=>viewOrder(o)} onReorder={reorder}/>)
           : <EmptyState icon="📦" title="Koi order nahi mila" sub="Pehla order place karo!" cta="Shop Now →" onCta={()=>window.location.href='index.html'}/>}
       </Card>
-      {state.orders.length>=orderLimit&&(
+      {state.orders.length>=orderLimit&&(state.orderStats?.total==null||state.orders.length<state.orderStats.total)&&(
         <div className="text-center mt-3">
           <button onClick={loadMoreOrders} disabled={loadingMore}
             className="text-[13px] font-bold font-poppins px-5 py-2.5 rounded-xl min-h-10"
@@ -293,8 +339,8 @@ function OrdersTab({ state, showToast, setState }) {
                 <div className="text-[11px] font-bold font-poppins uppercase tracking-wide" style={{color:'var(--muted)'}}>Order Status</div>
                 {modal.o.updated_at&&<div className="text-[10px] font-poppins" style={{color:'var(--muted)'}}>Last update: {fmtTime(modal.o.updated_at)}</div>}
               </div>
-              {modal.o.status==='cancelled'
-                ? <div className="rounded-xl p-3.5 mb-5 text-center text-[13px] font-bold font-poppins" style={{background:'var(--tint-red-bg)',color:'var(--tint-red-text)',border:'1.5px solid var(--tint-red-border)'}}>❌ Ye order cancel kar diya gaya hai. Refund 3-5 working days mein milega.</div>
+              {(modal.o.status==='cancelled'||modal.o.status==='returned')
+                ? <div className="rounded-xl p-3.5 mb-5 text-center text-[13px] font-bold font-poppins" style={{background:'var(--tint-red-bg)',color:'var(--tint-red-text)',border:'1.5px solid var(--tint-red-border)'}}>{modal.o.status==='returned'?'↩️ Ye order wapas (return) ho gaya hai.':(modal.o.payment_method==='cod'?'❌ Ye order cancel kar diya gaya hai.':'❌ Ye order cancel kar diya gaya hai. Refund 3-5 working days mein milega.')}</div>
                 : <div className="mb-5">
                 {modal.tlSteps.map((step,i)=>{
                   let cls = i<modal.curIdx?'done':i===modal.curIdx?'active':'waiting';
@@ -338,7 +384,7 @@ function OrdersTab({ state, showToast, setState }) {
                 {modal.o.status==='delivered'
                   ? <button className="w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm" style={btnPrimaryStyle} onClick={()=>{reorder(modal.o.id);setModal(null);}}>🔁 Reorder</button>
                   : (modal.o.status==='pending'||modal.o.status==='confirmed')
-                    ? <button className="w-full font-extrabold font-poppins rounded-xl py-3 text-sm" style={btnDangerStyle} onClick={()=>cancelOrder(modal.o)}>❌ Order Cancel Karein</button>
+                    ? <button className="w-full font-extrabold font-poppins rounded-xl py-3 text-sm disabled:opacity-60" style={btnDangerStyle} disabled={cancelling} onClick={()=>cancelOrder(modal.o)}>{cancelling?'⏳ Cancel ho raha hai...':'❌ Order Cancel Karein'}</button>
                     : <div/>}
                 <button className="w-full font-bold font-poppins rounded-xl py-3 text-sm" style={btnSecondaryStyle} onClick={()=>setModal(null)}>Close</button>
               </div>
@@ -354,8 +400,15 @@ function OrdersTab({ state, showToast, setState }) {
 function AddressesTab({ state, setState, showToast }) {
   const [form, setForm] = useState(null); // null = hidden, {} = new, {id,...} = edit
   const [addrErrField, setAddrErrField] = useState(''); // kis field ki galti hai (aria-invalid ke liye)
+  const [addrBusy, setAddrBusy] = useState(false); // save/delete/default double-click guard
+
+  async function reloadAddrs() {
+    const {data}=await supabase.from('addresses').select('*').eq('user_id',state.user.id).order('is_default',{ascending:false});
+    if (data) setState(s=>({...s,addresses:data}));
+  }
 
   async function saveAddr() {
+    if (addrBusy) return;
     const line1 = form.line1?.trim();
     const line2 = form.line2?.trim();
     const city  = form.city?.trim();
@@ -364,38 +417,55 @@ function AddressesTab({ state, setState, showToast }) {
     if (badField) { setAddrErrField(badField); showToast('Address, landmark, city aur 6-digit pincode zaroori hai!'); document.getElementById({line1:'acc-addr-line1',line2:'acc-addr-line2',city:'acc-addr-city',pincode:'acc-addr-pin'}[badField])?.focus(); return; }
     setAddrErrField('');
     const payload = { label:form.label||'Home', line1, line2, city, pincode:pin, is_default:!!form.is_default, id:form.id||undefined };
-    let saved;
-    if (window.RKProfile) saved = await window.RKProfile.saveAddress(state.user.id, payload);
-    if (!saved) {
-      if (payload.is_default) await supabase.from('addresses').update({is_default:false}).eq('user_id',state.user.id);
-      if (payload.id) { const {data}=await supabase.from('addresses').update(payload).eq('id',payload.id).select().single(); saved=data; }
-      else { const {data}=await supabase.from('addresses').insert({...payload,user_id:state.user.id}).select().single(); saved=data; }
-    }
-    if (saved) {
-      showToast('Address save ho gaya! 📍');
-      const {data}=await supabase.from('addresses').select('*').eq('user_id',state.user.id).order('is_default',{ascending:false});
-      setState(s=>({...s,addresses:data||[]}));
-      setForm(null);
-    } else { showToast('Error! Dobara try karo.'); }
+    setAddrBusy(true);
+    try {
+      let saved;
+      if (window.RKProfile) saved = await window.RKProfile.saveAddress(state.user.id, payload);
+      if (!saved) {
+        if (payload.is_default) await supabase.from('addresses').update({is_default:false}).eq('user_id',state.user.id);
+        if (payload.id) { const {data}=await supabase.from('addresses').update(payload).eq('id',payload.id).eq('user_id',state.user.id).select().single(); saved=data; }
+        else { const {data}=await supabase.from('addresses').insert({...payload,user_id:state.user.id}).select().single(); saved=data; }
+      }
+      if (saved) {
+        showToast('Address save ho gaya! 📍');
+        await reloadAddrs();
+        setForm(null);
+      } else { showToast('Error! Dobara try karo.'); }
+    } finally { setAddrBusy(false); }
   }
 
   async function deleteAddr(id) {
+    if (addrBusy) return;
     if (!confirm('Yeh address delete karein?')) return;
-    if (window.RKProfile) await window.RKProfile.deleteAddress(state.user.id, id);
-    else await supabase.from('addresses').delete().eq('id',id).eq('user_id',state.user.id);
-    setState(s=>({...s,addresses:s.addresses.filter(a=>a.id!==id)}));
-    showToast('Address delete ho gaya!');
+    setAddrBusy(true);
+    try {
+      // Pehle result dekhe bina hi local list se hata kar success toast
+      // jaata tha — DB delete fail ho to address reload par wapas aa
+      // jaata tha. Default delete hone par RKProfile doosre address ko
+      // default banata hai, isliye success par list DB se fresh laao
+      // (warna DEFAULT badge reload tak kahin nahi dikhta tha).
+      let ok;
+      if (window.RKProfile) ok = await window.RKProfile.deleteAddress(state.user.id, id);
+      else { const {data,error}=await supabase.from('addresses').delete().eq('id',id).eq('user_id',state.user.id).select(); ok=!error&&data&&data.length>0; }
+      if (ok) { await reloadAddrs(); showToast('Address delete ho gaya!'); }
+      else showToast('Address delete nahi hua — dobara try karein');
+    } finally { setAddrBusy(false); }
   }
 
   async function setDefault(id) {
-    if (window.RKProfile) await window.RKProfile.setDefaultAddress(state.user.id, id);
-    else {
-      await supabase.from('addresses').update({is_default:false}).eq('user_id',state.user.id);
-      await supabase.from('addresses').update({is_default:true}).eq('id',id);
-    }
-    const {data}=await supabase.from('addresses').select('*').eq('user_id',state.user.id).order('is_default',{ascending:false});
-    setState(s=>({...s,addresses:data||[]}));
-    showToast('Default address set ho gaya! ✅');
+    if (addrBusy) return;
+    setAddrBusy(true);
+    try {
+      let ok;
+      if (window.RKProfile) ok = await window.RKProfile.setDefaultAddress(state.user.id, id);
+      else {
+        const {error}=await supabase.from('addresses').update({is_default:true}).eq('id',id).eq('user_id',state.user.id);
+        if (!error) { const {error:e2}=await supabase.from('addresses').update({is_default:false}).eq('user_id',state.user.id).neq('id',id); ok=!e2; }
+        else ok=false;
+      }
+      await reloadAddrs();
+      showToast(ok?'Default address set ho gaya! ✅':'Default set nahi hua — dobara try karein');
+    } finally { setAddrBusy(false); }
   }
 
   const f = form||{};
@@ -416,8 +486,8 @@ function AddressesTab({ state, setState, showToast }) {
                 <div className="text-[11px] font-poppins leading-snug" style={{color:'var(--gray)'}}>{a.line1}{a.line2?', '+a.line2:''}<br/>{a.city}{a.pincode?' - '+a.pincode:''}</div>
                 <div className="flex gap-1.5 mt-2 flex-wrap">
                   <button onClick={()=>setForm({...a})} className="text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md" style={{background:'var(--tint-blue-bg)',color:'var(--tint-blue-text)'}}>✏️ Edit</button>
-                  <button onClick={()=>deleteAddr(a.id)} className="text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md" style={{background:'var(--tint-red-bg)',color:'var(--red)'}}>🗑️ Delete</button>
-                  {!a.is_default&&<button onClick={()=>setDefault(a.id)} className="text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md" style={{background:'var(--primary-light)',color:'var(--primary)'}}>✓ Set Default</button>}
+                  <button onClick={()=>deleteAddr(a.id)} disabled={addrBusy} className="text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md disabled:opacity-60" style={{background:'var(--tint-red-bg)',color:'var(--red)'}}>🗑️ Delete</button>
+                  {!a.is_default&&<button onClick={()=>setDefault(a.id)} disabled={addrBusy} className="text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md disabled:opacity-60" style={{background:'var(--primary-light)',color:'var(--primary)'}}>✓ Set Default</button>}
                 </div>
               </div>
             </div>
@@ -454,7 +524,7 @@ function AddressesTab({ state, setState, showToast }) {
             <Toggle on={!!f.is_default} label="Set as default delivery address" onClick={()=>upd({is_default:!f.is_default})}/>
             <span className="text-[13px] font-semibold font-poppins" style={{color:'var(--text)'}}>Set as default delivery address</span>
           </div>
-          <button className="w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm" style={btnPrimaryStyle} onClick={saveAddr}>💾 Save Address</button>
+          <button className="w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm disabled:opacity-60" style={btnPrimaryStyle} onClick={saveAddr} disabled={addrBusy}>{addrBusy?'⏳ Saving...':'💾 Save Address'}</button>
           <div className="h-2.5"/>
           <button className="w-full font-bold font-poppins rounded-xl py-3 text-sm" style={btnSecondaryStyle} onClick={()=>{setForm(null);setAddrErrField('');}}>Cancel</button>
         </Card>
@@ -581,9 +651,17 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     // product ki do alag cart line ban jaati thi.
     const {data}=await supabase.from('products').select('name,is_active,stock_quantity,product_images(image_url,is_default,sort_order),units,unit_value,selling_price').eq('id',w.product_id).maybeSingle();
     if(!data||!data.is_active){ showToast('Ye product ab available nahi hai'); return; }
-    if(cardDisplayStock(data)<=0){ showToast('Ye product stock mein nahi hai'); return; }
+    const stock=cardDisplayStock(data);
+    if(stock<=0){ showToast('Ye product stock mein nahi hai'); return; }
     const pack=cardDisplayUnit(data);
     const variant=pack?pack.label:null;
+    // Cart mein pehle se stock jitna pada ho to Add dobara na badhaye —
+    // RKCart.addToCart bina cap ke qty badha deta tha, phir checkout par
+    // create_order stock se zyada qty reject kar deta tha (card/detail par
+    // stepper ye rok pehle se lagata hai, wishlist Add par nahi tha).
+    const lineKey=variant?`${w.product_id}::${variant}`:w.product_id;
+    const inCartQty=(window.RKCart.getCart().find(i=>(i.k||i.id)===lineKey)||{}).qty||0;
+    if(typeof stock==='number'&&inCartQty>=stock){ showToast(`Sirf ${stock} stock mein hai — cart mein pehle se utna hai`); return; }
     const unit=pack?pack.label:(data.unit_value||w.unit);
     const price=pack?(pack.price??data.selling_price):(data.selling_price??w.price);
     const image=(pack&&pack.image_url)||w.image||primaryImgOf(data);
@@ -710,8 +788,10 @@ function NotificationsTab({ state, setState, showToast }) {
 
 /* ─── Rewards Tab ─────────────────────────── */
 function RewardsTab({ state, showToast }) {
-  const deliveredCount = state.orders.filter(o=>o.status==='delivered').length;
-  const savings        = state.orders.reduce((s,o)=>s+(o.discount||0),0);
+  // Poori history ke stats — latest 25 orders se points/loyalty/savings
+  // kam dikhte the (Gold ke liye 50 delivered chahiye, list mein max 25).
+  const deliveredCount = state.orderStats?.delivered ?? state.orders.filter(o=>o.status==='delivered').length;
+  const savings        = state.orderStats?.savings ?? state.orders.reduce((s,o)=>s+(o.discount||0),0);
   // ── Real referral + points data (fix 2026-08-13: pehle sab frontend-only fake tha) ──
   const [refCode,setRefCode]      = useState(state.profile?.referral_code||'');
   const [referredCount,setReferredCount] = useState(0);
@@ -1040,7 +1120,7 @@ export default function AccountPage() {
   const [toast, setToast]         = useState('');
   const [state, setState]         = useState({
     user:null, profile:null,
-    orders:[], addresses:[], wishlist:[], notifications:[], priceAlerts:[],
+    orders:[], orderStats:null, addresses:[], wishlist:[], notifications:[], priceAlerts:[],
     cartCount:0, cartTotal:0,
   });
 
@@ -1067,7 +1147,7 @@ export default function AccountPage() {
       // karte hain → guest cart merge + saare ops seedha user ke DB cart par.
       if (window.RKCart?.setUser) { window.RKCart.setUser({uid:user.id,email:user.email,name:user.user_metadata?.name}).catch(()=>{}); }
 
-      const [profileR,ordersR,addrR,wishR,notifR,alertR] = await Promise.allSettled([        (async()=>{ // Fix: .single() 0-rows par HTTP 406 (PGRST116) aata tha. Ab maybeSingle
+      const [profileR,ordersR,statsR,addrR,wishR,notifR,alertR] = await Promise.allSettled([        (async()=>{ // Fix: .single() 0-rows par HTTP 406 (PGRST116) aata tha. Ab maybeSingle
           // + insert fallback — purane users (bina trigger ke signup) ke liye bhi
           // profile row ban jaati hai, ghost profile nahi rehta.
           const { data } = await supabase.from('profiles').select('*').eq('id',user.id).maybeSingle();
@@ -1079,6 +1159,21 @@ export default function AccountPage() {
         })(),
         // pending_payment drafts = payment pending (asli order nahi) — history me hide
         (async()=>{ const {data}=await supabase.from('orders').select('*').neq('status','pending_payment').eq('user_id',user.id).order('created_at',{ascending:false}).limit(25); return data||[]; })(),
+        // Stats poori history se, sirf latest 25 se nahi — pehle hero ka
+        // Orders count, loyalty level (Gold = 50 delivered), Rewards points
+        // aur Total Saved sab usi 25-order list se bante the: 60 delivered
+        // wala customer bhi 25 orders / Silver / 250 pts dekhta tha, aur
+        // "Aur orders dikhayein" dabane ke baad number achanak badh jaate
+        // the. Count exact (head) se, savings sirf discount column se.
+        (async()=>{
+          const [totR,delR,discR]=await Promise.all([
+            supabase.from('orders').select('id',{count:'exact',head:true}).neq('status','pending_payment').eq('user_id',user.id),
+            supabase.from('orders').select('id',{count:'exact',head:true}).eq('status','delivered').eq('user_id',user.id),
+            supabase.from('orders').select('discount').neq('status','pending_payment').eq('user_id',user.id).limit(10000),
+          ]);
+          if(totR.error||delR.error) return null;
+          return {total:totR.count||0,delivered:delR.count||0,savings:discR.error?null:(discR.data||[]).reduce((s,o)=>s+(o.discount||0),0)};
+        })(),
         (async()=>{ if(window.RKProfile?.loadAddresses) return await window.RKProfile.loadAddresses(user.id); const {data}=await supabase.from('addresses').select('*').eq('user_id',user.id).order('is_default',{ascending:false}); return data||[]; })(),
         (async()=>{ const {data}=await supabase.from('wishlist').select('*').eq('user_id',user.id).order('created_at',{ascending:false}); return data||[]; })(),
         (async()=>{ const {data}=await supabase.from('notifications').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(30); return data||[]; })(),
@@ -1089,6 +1184,7 @@ export default function AccountPage() {
         user,
         profile:      profileR.status==='fulfilled'?profileR.value:{id:user.id,name:user.user_metadata?.name||user.email.split('@')[0],email:user.email},
         orders:       ordersR.status==='fulfilled'?ordersR.value:[],
+        orderStats:   statsR.status==='fulfilled'?statsR.value:null,
         addresses:    addrR.status==='fulfilled'?addrR.value:[],
         wishlist:     wishR.status==='fulfilled'?wishR.value:[],
         notifications:notifR.status==='fulfilled'?notifR.value:[],
@@ -1138,9 +1234,11 @@ export default function AccountPage() {
 
   const tabProps = { state, setState, showToast, switchTab, priceAlerts:state.priceAlerts, toggleAlert };
   const p = state.profile;
-  const totalOrders = state.orders.length;
-  const deliveredCount = state.orders.filter(o=>o.status==='delivered').length;
-  const savings = state.orders.reduce((s,o)=>s+(o.discount||0),0);
+  // Poori history ke stats (orderStats); query fail ho to loaded list se
+  // purana hisaab — number kabhi khaali nahi dikhega.
+  const totalOrders = state.orderStats?.total ?? state.orders.length;
+  const deliveredCount = state.orderStats?.delivered ?? state.orders.filter(o=>o.status==='delivered').length;
+  const savings = state.orderStats?.savings ?? state.orders.reduce((s,o)=>s+(o.discount||0),0);
   const loyalty = loyaltyLevel(deliveredCount);
 
   return (

@@ -10,6 +10,20 @@
 (function () {
   'use strict';
 
+  // Admin Settings mein Contact aur WhatsApp alag-alag number hain —
+  // dono ko 10-digit roop mein normalize karo (91/0 prefix hata kar),
+  // taaki wa.me link aur dikhne wala number hamesha sahi bane.
+  function phone10(v) {
+    let d = String(v || '').replace(/\D/g, '');
+    if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+    if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+    return d.length > 10 ? d.slice(-10) : d;
+  }
+  function fmtPhone(v) {
+    const d = phone10(v);
+    return d ? '+91 ' + d.replace(/(\d{5})(\d{5})/, '$1 $2') : '';
+  }
+
   const CONFIG = {
     storeName:      'RK Grocery Mart',
     whatsappNumber: '916393196765',
@@ -83,12 +97,12 @@
       {
         keys: ['return','refund','wapas','vapas','exchange','damage','toot','kharab'],
         reply: ({ storeInfo: s }) =>
-          `↩️ *Return Policy:*\n\n🥦 Fresh items: 24 ghante ke andar\n📦 Packaged goods: 7 din ke andar\n\nReturn ke liye WhatsApp par order ID bhejein:\n📲 ${s.phone}`,
+          `↩️ *Return Policy:*\n\n🥦 Fresh items: 24 ghante ke andar\n📦 Packaged goods: 7 din ke andar\n\nReturn ke liye WhatsApp par order ID bhejein:\n📲 ${fmtPhone(s.whatsapp || s.phone)}`,
       },
       {
         keys: ['contact','phone','call','number','email','helpline','support','help'],
         reply: ({ storeInfo: s }) =>
-          `📞 *Contact Us:*\n\n📱 Phone/WhatsApp: ${s.phone}\n📧 Email: ${s.email}\n📍 ${s.address}\n\nHum ${s.timings.replace(/^Roz: /, '')} available hain! 😊`,
+          `📞 *Contact Us:*\n\n📱 Phone: ${s.phone}\n💬 WhatsApp: ${fmtPhone(s.whatsapp || s.phone)}\n📧 Email: ${s.email}\n📍 ${s.address}\n\nHum ${s.timings.replace(/^Roz: /, '')} available hain! 😊`,
       },
       {
         keys: ['address','location','where','kahan','shop','store','map','place','area'],
@@ -142,8 +156,8 @@
       },
       {
         keys: ['cancel','cancel order','order cancel'],
-        reply: () =>
-          `❌ *Order Cancel:*\n\nOrder cancel karne ke liye:\n1️⃣ Account → My Orders mein jaayein\n2️⃣ Order select karein\n3️⃣ "Cancel" button click karein\n\nYa turant WhatsApp karein: +91 63931 96765 📲`,
+        reply: ({ storeInfo: s }) =>
+          `❌ *Order Cancel:*\n\nOrder cancel karne ke liye:\n1️⃣ Account → My Orders mein jaayein\n2️⃣ Order select karein\n3️⃣ "Cancel" button click karein\n\nYa turant WhatsApp karein: ${fmtPhone(s.whatsapp || s.phone)} 📲`,
       },
       {
         keys: ['pwa','app','install','download','mobile app'],
@@ -358,14 +372,29 @@
       // Day-part (subah/dopahar/shaam/raat) — close_time raat 12 (00:00) ho to "raat" aaye, "dopahar" nahi.
       const dayPart = (t) => { const h = +String(t || '').split(':')[0]; return (h >= 20 || h < 5) ? 'raat' : h < 12 ? 'subah' : h < 17 ? 'dopahar' : 'shaam'; };
       const fmtPh = (c) => c ? '+91 ' + String(c).replace(/(\d{5})(\d{5})/, '$1 $2') : '';
-      if (data.contact) {
-        const ph = fmtPh(data.contact);
-        s.phone = ph; s.whatsapp = String(data.contact);
-        CONFIG.whatsappNumber = '91' + String(data.contact);
-        const wa = document.getElementById('sp-wa-link'); if (wa) wa.href = 'https://wa.me/91' + data.contact + '?text=Namaste!%20RK%20Grocery%20Mart%20se%20help%20chahiye.';
-        const wan = document.getElementById('sp-wa-num'); if (wan) wan.textContent = ph;
-        const cl = document.getElementById('sp-call-link'); if (cl) cl.href = 'tel:+91' + data.contact;
-        const cln = document.getElementById('sp-call-num'); if (cln) cln.textContent = ph;
+      // Contact (call) aur WhatsApp Admin mein alag field hain — pehle
+      // WhatsApp par bhi contact number hi chala jaata tha, isliye Admin
+      // ka WhatsApp number badalne ka koi asar nahi padta tha. WhatsApp
+      // khaali ho to contact hi WhatsApp mana jayega.
+      const contact10 = phone10(data.contact);
+      const wa10 = phone10(data.whatsapp) || contact10;
+      if (contact10) {
+        s.phone = fmtPh(contact10);
+        const cl = document.getElementById('sp-call-link'); if (cl) cl.href = 'tel:+91' + contact10;
+        const cln = document.getElementById('sp-call-num'); if (cln) cln.textContent = fmtPh(contact10);
+      }
+      if (wa10) {
+        s.whatsapp = wa10;
+        CONFIG.whatsappNumber = '91' + wa10;
+        const wa = document.getElementById('sp-wa-link'); if (wa) wa.href = 'https://wa.me/91' + wa10 + '?text=Namaste!%20RK%20Grocery%20Mart%20se%20help%20chahiye.';
+        const wan = document.getElementById('sp-wa-num'); if (wan) wan.textContent = fmtPh(wa10);
+        const awn = document.getElementById('sp-area-wa-num'); if (awn) awn.textContent = fmtPh(wa10);
+      }
+      if (contact10 || wa10) {
+        const cc = CONFIG.infoCards.find((c) => c.title === 'Contact');
+        if (cc) cc.body = (contact10 && wa10 && contact10 !== wa10)
+          ? fmtPh(contact10) + '\nWhatsApp: ' + fmtPh(wa10)
+          : fmtPh(contact10 || wa10) + '\n(WhatsApp available)';
       }
       if (data.open_time && data.close_time) {
         s.timings = 'Roz: ' + dayPart(data.open_time) + ' ' + data.open_time.slice(0, 5) + ' – ' + dayPart(data.close_time) + ' ' + data.close_time.slice(0, 5) + ' (' + fmtT(data.open_time) + ' – ' + fmtT(data.close_time) + ')';
@@ -436,9 +465,19 @@
       if (!sb) return;
       const today = new Date().toISOString().slice(0, 10);
       const { data } = await sb.from('coupons')
-        .select('code,discount_type,discount_value,min_order,expiry_date,description')
-        .eq('is_active', true).order('created_at', { ascending: false }).limit(5);
-      const live = (data || []).filter(c => c.code && (!c.expiry_date || c.expiry_date >= today));
+        .select('code,discount_type,discount_value,min_order,expiry_date,description,usage_limit,used_count,customer_ids,product_ids,category_ids')
+        .eq('is_active', true).order('created_at', { ascending: false }).limit(20);
+      // Sirf wahi offer dikhao jo checkout par asal mein chalega: expiry ke
+      // alawa usage-limit khatm wala aur customer/product/category targeted
+      // coupon bhi hatao — woh code sabko dikhane par checkout reject kar
+      // deta tha. Limit 20 isliye taaki upar ke expired/targeted coupon ke
+      // peeche wala valid coupon filter ke baad bhi mil jaye.
+      const live = (data || []).filter(c => c.code
+        && (!c.expiry_date || c.expiry_date >= today)
+        && !(c.usage_limit != null && (c.used_count || 0) >= c.usage_limit)
+        && !(c.customer_ids || []).length
+        && !(c.product_ids || []).length
+        && !(c.category_ids || []).length).slice(0, 5);
       const s = CONFIG.storeInfo;
       let offerText, cardBody;
       if (!live.length) {
@@ -649,7 +688,7 @@
     if (/ky[ao]|kaise|kab|kahan|kitna|kaun/.test(msg)) {
       return `Hmm, mujhe exactly samajh nahi aaya 🤔\n\nKya aap in topics mein se kuch pooch rahe hain?\n\n🕐 Timings  🚚 Delivery  💳 Payment\n↩️ Returns  📞 Contact  🎁 Offers\n\nYa seedha WhatsApp karein — hum help karenge! 😊`;
     }
-    return `Mujhe is sawaal ka exact jawab abhi nahi pata 😊\n\nMain in topics mein help kar sakti hoon:\n🕐 Store Timings\n🚚 Delivery Info\n💳 Payment Methods\n↩️ Return Policy\n🎁 Offers & Discounts\n📞 Contact Us\n\nYa seedha hamare WhatsApp par poochein:\n📲 +91 63931 96765`;
+    return `Mujhe is sawaal ka exact jawab abhi nahi pata 😊\n\nMain in topics mein help kar sakti hoon:\n🕐 Store Timings\n🚚 Delivery Info\n💳 Payment Methods\n↩️ Return Policy\n🎁 Offers & Discounts\n📞 Contact Us\n\nYa seedha hamare WhatsApp par poochein:\n📲 ${fmtPhone(CONFIG.storeInfo.whatsapp || CONFIG.storeInfo.phone)}`;
   }
 
   /* ══════════════════════════════════════════
@@ -1022,7 +1061,7 @@
           <span class="ananya-whatsapp-icon">💬</span>
           <div class="ananya-whatsapp-text">
             <strong>WhatsApp Support</strong>
-            <span>+91 63931 96765 par connect karein</span>
+            <span>${fmtPhone(CONFIG.storeInfo.whatsapp || CONFIG.storeInfo.phone)} par connect karein</span>
           </div>
           <span class="ananya-whatsapp-arrow">→</span>
         </a>
@@ -1284,8 +1323,20 @@
         CONFIG.storeInfo.timings = 'Roz: ' + dayPart(data.open_time) + ' ' + data.open_time.slice(0, 5) + ' – ' + dayPart(data.close_time) + ' ' + data.close_time.slice(0, 5) + ' (' + fmtT(data.open_time) + ' – ' + fmtT(data.close_time) + ')';
       }
       if (data.shop_name) CONFIG.storeName = data.shop_name;
-      if (data.phone || data.contact) CONFIG.storeInfo.phone = data.contact || CONFIG.storeInfo.phone;
-      if (data.whatsapp) { CONFIG.whatsappNumber = data.whatsapp.replace(/\D/g, ''); CONFIG.storeInfo.whatsapp = data.whatsapp; }
+      // Call aur WhatsApp alag number (Admin Settings) — phone formatted,
+      // WhatsApp 10-digit se '91' jodkar (wa.me ko country code chahiye;
+      // pehle admin ka 10-digit number bina 91 ke chala jaata tha aur
+      // baad mein loadShopSettings use contact se overwrite kar deta tha).
+      const contact10 = phone10(data.contact);
+      const wa10 = phone10(data.whatsapp) || contact10;
+      if (contact10) CONFIG.storeInfo.phone = fmtPhone(contact10);
+      if (wa10) { CONFIG.whatsappNumber = '91' + wa10; CONFIG.storeInfo.whatsapp = wa10; }
+      if (contact10 || wa10) {
+        const cc = CONFIG.infoCards.find((c) => c.title === 'Contact');
+        if (cc) cc.body = (contact10 && wa10 && contact10 !== wa10)
+          ? fmtPhone(contact10) + '\nWhatsApp: ' + fmtPhone(wa10)
+          : fmtPhone(contact10 || wa10) + '\n(WhatsApp available)';
+      }
     } catch (e) { /* best-effort only */ }
     // Coupons bhi live lao (widget banne se pehle — taaki pehli paint se hi
     // sahi offer dikhe).

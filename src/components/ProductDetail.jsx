@@ -35,7 +35,11 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   const [selImg,setSelImg]=useState(0);
   // Multi-unit (2026-08): products.units = [{label,price,mrp,stock}]. Chips se
   // unit choose hota hai — selected unit ki price/stock/add-use hoti hai.
-  const units=(product.units&&Array.isArray(product.units)&&product.units.length)?product.units:null;
+  // Sirf 2+ pack hon tabhi variant mana jaata hai (card/wishlist/assistant ka
+  // yahi niyam hai): ek hi pack ho to woh main product hi hai, variant line
+  // (id::label) banane se card se add ki gayi line (sirf id) se alag dusri
+  // cart line ban jaati thi aur card par quantity bhi nahi dikhti thi.
+  const units=(product.units&&Array.isArray(product.units)&&product.units.length>1)?product.units:null;
   const [selUnit,setSelUnit]=useState(()=>{if(!units)return 0;const si=units.findIndex(u=>u&&product._searchUnit&&u.label===product._searchUnit);if(si>=0)return si;const di=units.findIndex(u=>u&&u.default);return di>=0?di:0;}); // search wala pack, warna default
   const sel=units&&units[selUnit]?units[selUnit]:null;
   const lineKey=sel?`${product.id}::${sel.label}`:product.id;
@@ -61,7 +65,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   // kabhi bhi image missing na dikhe (🛒 placeholder). Default image front par.
   const galleryBase=buildGalleryImages(product);
   // Unit se bind photo gallery me na ho to jod do, taaki slide ho sake
-  const boundUrls=(units||[]).map(u=>u&&u.image_url).filter(Boolean);
+  const boundUrls=(Array.isArray(product.units)?product.units:[]).map(u=>u&&u.image_url).filter(Boolean);
   const images=[...galleryBase,...boundUrls.filter(url=>!galleryBase.some(i=>i.image_url===url)).map((url,i)=>({image_url:url,sort_order:100+i}))];
   const mainSrc=images[selImg]?.image_url||null;
   // Unit badle to photo bhi usi unit se bind wali par slide ho jaye

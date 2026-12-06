@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
-import { calcDiscount, cardDisplayStock, cardDisplayDiscount } from '../lib/helpers';
+import { calcDiscount, cardDisplayStock, cardDisplayDiscount, cardDisplayPrice } from '../lib/helpers';
 
 // ── Data Hooks ────────────────────────────────────────────
 export function useCategories(){
@@ -41,7 +41,7 @@ export function useBanners(){
 export const sanitizeSearch=t=>String(t||'').replace(/["(),]/g,'').replace(/[%_\\]/g,'\\$&').trim();
 
 export function useProducts(options={}){
-  const {categoryId,featured,search,page=1,pageSize=24,sort}=options;
+  const {categoryId,featured,search,page=1,pageSize=24,sort,inStockOnly}=options;
   const [products,setProducts]=useState([]);
   const [loading,setLoading]=useState(true);
   const [total,setTotal]=useState(0);
@@ -56,10 +56,24 @@ export function useProducts(options={}){
     let q=supabase.from('products')
       .select('*,categories(id,name,slug),product_images(id,image_url,is_default,sort_order)',{count:'exact'})
       .eq('is_active',true);
-    // #9 fix: sort server par hota hai (poori list), sirf current page par nahi.
-    if(sort==='price-low') q=q.order('selling_price',{ascending:true});
-    else if(sort==='price-high') q=q.order('selling_price',{ascending:false});
-    else q=q.order('created_at',{ascending:false});
+    // Price sort card par dikhne wale (default) pack ke daam se hona chahiye.
+    // Server .order('selling_price') main product ka daam dekhta tha — default
+    // pack chhota/sasta ho (jaise Mother Dairy 1/2L ₹38, main 1L zyada) to
+    // "Price: Low to High" list mein dikhne wale daam order se bahar aate the.
+    // Default pack units JSON ke andar hai, server uspar order nahi kar sakta;
+    // isliye price sort par poori matching list (catalogue ~153) laakar
+    // cardDisplayPrice se sort karke page ka hissa kaato. Baaki sort pehle
+    // jaise server par hi rehte hain.
+    const priceSort=sort==='price-low'||sort==='price-high';
+    // "In stock only" bhi poori list par lagna chahiye — pehle ye sirf
+    // current page (24) ko filter karta tha, isliye page aadha khaali
+    // dikhta tha, total/pagination bina-filter wale rehte the aur aage
+    // ke page par in-stock product hote hue bhi pehla page chhota
+    // lagta tha. Stock card wale (default) pack ka hai, units JSON ke
+    // andar — server filter nahi kar sakta, isliye price sort ki tarah
+    // poori matching list laakar cardDisplayStock se filter karo.
+    const fullList=priceSort||inStockOnly;
+    q=q.order('created_at',{ascending:false});
     if(categoryId&&categoryId!=='all') q=q.eq('category_id',categoryId);
     if(featured) q=q.eq('is_featured',true);
     if(search&&sanitizeSearch(search).length>=1)
@@ -68,20 +82,34 @@ export function useProducts(options={}){
       // sanitizeSearch: `%`/`_`/`"`/`,`/`(`/`)` se query tootne se bachao.
       q=q.or(`name.ilike."%${sanitizeSearch(search)}%",description.ilike."%${sanitizeSearch(search)}%",categories.name.ilike."%${sanitizeSearch(search)}%"`);
     const from=(page-1)*pageSize;
-    q=q.range(from,from+pageSize-1);
+    q=fullList?q.limit(1000):q.range(from,from+pageSize-1);
     const {data,count}=await q;
     if(fid!==loadId.current) return; // purana response — ignore
-    const enriched=(data||[]).map(p=>({
+    const enrichedAll=(data||[]).map(p=>({
       ...p,
-      discount:calcDiscount(p.selling_price,p.original_price),
+      discount:cardDisplayDiscount(p),
       images:(p.product_images||[]).sort((a,b)=>a.sort_order-b.sort_order),
       // primary_image = admin ka ⭐ DEFAULT image (is_default flag) — wahi image
       // home page cards + overview par dikhti hai. Default nahi hai to pehli
       // (sort_order se) image fallback.
       primary_image:(()=>{const imgs=(p.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);return(imgs.find(i=>i.is_default)||imgs[0])?.image_url||null;})(),
     }));
-    setProducts(enriched);setTotal(count||0);setLoading(false);
-  },[categoryId,featured,search,page,pageSize,sort]);
+    if(fullList){
+      let list=enrichedAll;
+      if(inStockOnly) list=list.filter(p=>!(cardDisplayStock(p)<=0));
+      if(priceSort){
+        // Barabar daam par created_at desc wala order bana rahe (stable sort).
+        list=[...list].sort((a,b)=>sort==='price-low'
+          ?cardDisplayPrice(a)-cardDisplayPrice(b)
+          :cardDisplayPrice(b)-cardDisplayPrice(a));
+      }
+      setProducts(list.slice(from,from+pageSize));
+      setTotal(list.length);
+    }else{
+      setProducts(enrichedAll);setTotal(count||0);
+    }
+    setLoading(false);
+  },[categoryId,featured,search,page,pageSize,sort,inStockOnly]);
   useEffect(()=>{
     fetch();
    const ch=supabase.channel(`prods-rt-${instanceId}`)

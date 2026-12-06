@@ -114,6 +114,11 @@ function buildStoreContext(settings, coupons) {
   // number AI ko mat do, warna woh galat minimum bol degi.
   const minOrder = Number(s.min_order) > 0 ? Number(s.min_order) : null;
   const contact = s.contact || '6393196765';
+  // Admin Settings mein WhatsApp alag field hai — pehle assistant contact
+  // number ko hi WhatsApp bolti thi, isliye Admin ka WhatsApp number
+  // badalne ka koi asar nahi padta tha. Khaali ho to contact hi WhatsApp.
+  const phone10 = (v) => { let d = String(v || '').replace(/\D/g, ''); if (d.length === 12 && d.startsWith('91')) d = d.slice(2); if (d.length === 11 && d.startsWith('0')) d = d.slice(1); return d.length > 10 ? d.slice(-10) : d; };
+  const whatsapp = phone10(s.whatsapp) || phone10(contact);
   const lines = [
     `Store name: ${name} (tagline: Delivery in 5 minutes)`,
     `Timings: Every day ${open} – ${close}`,
@@ -132,23 +137,34 @@ function buildStoreContext(settings, coupons) {
   } else {
     lines.push('Offers: No active offer right now — do NOT invent or promise any coupon code.');
   }
-  lines.push(`Contact: +91 ${contact} (call/WhatsApp), support@rkgrocerymart.com`);
+  lines.push(`Contact: call +91 ${phone10(contact) || contact}, WhatsApp +91 ${whatsapp}, support@rkgrocerymart.com`);
   return lines.join('\n');
 }
 
 async function fetchShopSettings() {
   try {
-    const data = await supabaseSelect('shop_settings?select=shop_name,contact,delivery_radius,delivery_charge,open_time,close_time,min_order,free_delivery_km&id=eq.1', {});
+    const data = await supabaseSelect('shop_settings?select=shop_name,contact,whatsapp,delivery_radius,delivery_charge,open_time,close_time,min_order,free_delivery_km&id=eq.1', {});
     return Array.isArray(data) && data[0] ? data[0] : null;
   } catch (e) { return null; }
 }
 
 async function fetchLiveCoupons() {
   try {
-    const data = await supabaseSelect('coupons?select=code,discount_type,discount_value,min_order,expiry_date,description&is_active=eq.true&order=created_at.desc&limit=5', {});
+    const data = await supabaseSelect('coupons?select=code,discount_type,discount_value,min_order,expiry_date,description,usage_limit,used_count,customer_ids,product_ids,category_ids&is_active=eq.true&order=created_at.desc&limit=20', {});
     if (!Array.isArray(data)) return [];
     const today = new Date().toISOString().slice(0, 10);
-    return data.filter(c => c.code && (!c.expiry_date || c.expiry_date >= today));
+    // Sirf wahi coupon sabko batao jo checkout par asal mein chalega:
+    // expiry ke alawa usage-limit khatm wala aur customer/product/category
+    // targeted coupon bhi hatao — assistant ke paas user/cart context nahi
+    // hai, isliye woh code bolne par checkout use reject kar deta tha.
+    // Limit pehle 20 rakha hai taaki upar ke expired/targeted coupon ke
+    // peeche wala valid coupon filter ke baad bhi mil jaye.
+    return data.filter(c => c.code
+      && (!c.expiry_date || c.expiry_date >= today)
+      && !(c.usage_limit != null && (c.used_count || 0) >= c.usage_limit)
+      && !(c.customer_ids || []).length
+      && !(c.product_ids || []).length
+      && !(c.category_ids || []).length).slice(0, 5);
   } catch (e) { return []; }
 }
 
@@ -475,8 +491,9 @@ async function fetchUserOrders(userId, orderNumber) {
 function formatOrderLine(o) {
   const date = new Date(o.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   const statusLabel = {
-    pending: 'Pending ⏳', confirmed: 'Confirmed ✅',
+    pending: 'Pending ⏳', confirmed: 'Confirmed ✅', packed: 'Pack ho gaya 📦',
     out_for_delivery: 'Out for Delivery 🚚', delivered: 'Delivered ✅', cancelled: 'Cancelled ❌',
+    returned: 'Wapas (return) ↩️', pending_payment: 'Payment baaki ⏳',
   }[o.status] || o.status;
   return `• Order #${o.order_number} (${date}) — ${statusLabel}\n  ₹${o.final_amount} · ${o.payment_method.toUpperCase()} (${o.payment_status})`;
 }

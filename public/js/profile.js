@@ -173,7 +173,7 @@
    *  another saved address (most recently created) to default so the
    *  account never ends up with zero default addresses. */
   async function deleteAddress(userId, addressId) {
-    if (!userId || !addressId) return;
+    if (!userId || !addressId) return false;
 
     const { data: deletedRow } = await getDB()
       .from('addresses')
@@ -188,7 +188,7 @@
       .eq('id', addressId)
       .eq('user_id', userId);
 
-    if (error) { console.error('[RKProfile] deleteAddress:', error.message); return; }
+    if (error) { console.error('[RKProfile] deleteAddress:', error.message); return false; }
 
     if (deletedRow && deletedRow.is_default) {
       const { data: remaining } = await getDB()
@@ -206,20 +206,28 @@
           .eq('user_id', userId);
       }
     }
+    return true;
   }
 
-  /** Mark an address as default */
+  /** Mark an address as default. Returns true/false so the caller can
+   *  show an honest success/failure message. New default is set FIRST,
+   *  others unset after — the old order (unset all, then set) left zero
+   *  default addresses if the second update failed. */
   async function setDefaultAddress(userId, addressId) {
-    if (!userId || !addressId) return;
-    // Unset all
-    await getDB().from('addresses').update({ is_default: false }).eq('user_id', userId);
-    // Set new default
+    if (!userId || !addressId) return false;
     const { error } = await getDB()
       .from('addresses')
       .update({ is_default: true, updated_at: new Date().toISOString() })
       .eq('id', addressId)
       .eq('user_id', userId);
-    if (error) console.error('[RKProfile] setDefaultAddress:', error.message);
+    if (error) { console.error('[RKProfile] setDefaultAddress:', error.message); return false; }
+    const { error: unsetErr } = await getDB()
+      .from('addresses')
+      .update({ is_default: false })
+      .eq('user_id', userId)
+      .neq('id', addressId);
+    if (unsetErr) { console.error('[RKProfile] setDefaultAddress (unset others):', unsetErr.message); return false; }
+    return true;
   }
 
   /* ══════════════════════════════════════════════════════════
