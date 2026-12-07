@@ -25,6 +25,8 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   const [f,setF]=useState({name:user?.name||'',phone:''});
   const [addresses,setAddresses]=useState([]);
   const [loadingAddrs,setLoadingAddrs]=useState(true);
+  const [addrLoadError,setAddrLoadError]=useState(false);
+  const [addrReload,setAddrReload]=useState(0);
   const [selectedAddrId,setSelectedAddrId]=useState(null);
   const [showNewForm,setShowNewForm]=useState(false);
   const [newAddr,setNewAddr]=useState({label:'Home',line1:'',line2:'',city:'',pincode:'',is_default:false});
@@ -48,6 +50,11 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   // Razorpay handler success hone ke baad modal apne aap band hota hai —
   // uske baad ondismiss fired to fake "cancelled" mark na ho jaye.
   const rzpPaidRef=useRef(false);
+  // Address load ek baar safal hua ya nahi + naya-address form mein kuch
+  // type hua hai ya nahi — retry ke jawab par ye decide karte hain ki
+  // maujooda list/selection/form chhedna hai ya nahi.
+  const addrsLoadedRef=useRef(false);
+  const newAddrRef=useRef(newAddr);newAddrRef.current=newAddr;
   useEffect(()=>{rzpOrderRef.current=null;rzpKeyRef.current='';rzpPaidRef.current=false;},[cart]);
   // GPS / delivery-radius state — GPS stays OPTIONAL. If the user denies or
   // it fails, checkout still works with the manually-entered/saved address.
@@ -61,7 +68,13 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   const [appliedCoupon,setAppliedCoupon]=useState(null); // {code,type,value,max,min}
   const [couponError,setCouponError]=useState('');
   // ── Reward points redeem: 100 pts = ₹10 (server-side create_order RPC validate karta hai) ──
-  const [rewardBalance,setRewardBalance]=useState(0);   // redeemable points (server-computed)
+  // Balance usi user ke saath bandha hai jiska load hua tha — account badalne
+  // par purane user ke points naye ko na dikhein. error alag yaad rehta hai
+  // taaki load fail par balance jhootha 0 na lage (neeche effect dekho).
+  const [rewardState,setRewardState]=useState({uid:null,balance:0,error:false});
+  const [rewardReload,setRewardReload]=useState(0);
+  const rewardBalance=(user&&rewardState.uid===user.uid)?rewardState.balance:0;   // redeemable points (server-computed)
+  const rewardLoadError=!!(user&&rewardState.uid===user.uid&&rewardState.error);
   const [rewardApplied,setRewardApplied]=useState(0);   // user ne kitne points apply kiye
   // Coupon apply ke baad bhi cart badal sakta hai (checkout par "Cart
   // Dekhein" drawer se qty) — discount purane total par atka rehta tha:
@@ -85,12 +98,22 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   useEffect(()=>{
     let active=true;
     (async()=>{
-      if(!user){setRewardBalance(0);setRewardApplied(0);return;}
-      const {data}=await supabase.rpc('get_redeemable_points',{p_user_id:user.uid});
-      if(active) setRewardBalance(Number(data)||0);
+      if(!user){setRewardApplied(0);return;}
+      try{
+        const {data,error}=await supabase.rpc('get_redeemable_points',{p_user_id:user.uid});
+        if(error)throw error;
+        if(active)setRewardState({uid:user.uid,balance:Number(data)||0,error:false});
+      }catch(e){
+        // Load fail par pehle data null mankar balance 0 ho jaata tha aur
+        // poora Reward Points section chup-chaap gayab ho jaata tha —
+        // customer ko lagta tha points hain hi nahi. Ab usi user ka
+        // pehle se load balance/applied points rehte hain, sachcha error
+        // + Dobara try dikhta hai; dusre account ka balance nahi dikhta.
+        if(active)setRewardState(prev=>prev.uid===user.uid?{...prev,error:true}:{uid:user.uid,balance:0,error:true});
+      }
     })();
     return()=>{active=false;};
-  },[user]);
+  },[user,rewardReload]);
   const handleApplyCoupon=async()=>{
     setCouponError('');
     const result=await validateCoupon(couponCode,cartTotal,{userId:user?.uid,productIds:cart.map(i=>i.id)});
@@ -106,23 +129,40 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   useEffect(()=>{
     let active=true;
     (async()=>{
-      if(!user||!window.RKProfile){setShowNewForm(true);setLoadingAddrs(false);return;}
+      if(!user){setShowNewForm(true);setLoadingAddrs(false);return;}
+      if(!window.RKProfile){setAddrLoadError(true);if(!addrsLoadedRef.current)setShowNewForm(true);setLoadingAddrs(false);return;}
       try{
-        const [addrs,profile]=await Promise.all([window.RKProfile.loadAddresses(user.uid),window.RKProfile.loadProfile(user.uid)]);
+        // allSettled: profile fail ho to bhi saved addresses na rukein.
+        const [addrRes,profileRes]=await Promise.allSettled([window.RKProfile.loadAddresses(user.uid),window.RKProfile.loadProfile(user.uid)]);
         if(!active)return;
-        setAddresses(addrs||[]);
-        const def=(addrs||[]).find(a=>a.is_default)||(addrs||[])[0];
+        const profile=profileRes.status==='fulfilled'?profileRes.value:null;
+        setF(prev=>({name:prev.name||profile?.name||'',phone:prev.phone||normalizePhone(profile?.phone)||''}));
+        const addrs=addrRes.status==='fulfilled'?addrRes.value:null;
+        // loadAddresses error par null deta hai ([] nahi) — pehle checkout
+        // use khaali list mankar saved addresses gayab karke naya form khol
+        // deta tha, bina bataye ki load fail hua; customer duplicate address
+        // bana sakta tha. Ab sachcha error + Dobara try dikhta hai, maujooda
+        // list/selection rehti hai, naya form sirf pehle load par fallback hai.
+        if(addrs==null){setAddrLoadError(true);if(!addrsLoadedRef.current)setShowNewForm(true);return;}
+        addrsLoadedRef.current=true;
+        setAddrLoadError(false);
+        setAddresses(addrs);
+        const def=addrs.find(a=>a.is_default)||addrs[0];
+        // Retry safal ho aur customer naya address type kar chuka ho to uska
+        // form/selection mat badlo — saved list upar aa hi gayi hai.
+        const typed=newAddrRef.current;
+        const formTyped=!!(typed.line1.trim()||typed.line2.trim()||typed.city.trim()||typed.pincode.trim());
+        if(formTyped)return;
         // Bug fix: explicitly close the new-address form when a saved address is found.
         // Previously only the "no address" branch touched showNewForm, so if it had
         // been set true on an earlier run, the form stayed open even after a saved
         // address loaded — showing both the address card and the empty form together.
         if(def){setSelectedAddrId(def.id);setShowNewForm(false);}else setShowNewForm(true);
-        setF(prev=>({name:prev.name||profile?.name||'',phone:prev.phone||normalizePhone(profile?.phone)||''}));
-      }catch(err){if(active)setShowNewForm(true);}
+      }catch(err){if(active){setAddrLoadError(true);if(!addrsLoadedRef.current)setShowNewForm(true);}}
       finally{if(active)setLoadingAddrs(false);}
     })();
     return()=>{active=false;};
-  },[user]);
+  },[user,addrReload]);
 
   // ── GPS: optional, best-effort delivery-distance check ──────────────
   // Never blocks checkout. If denied/unsupported/failed, user proceeds
@@ -443,6 +483,12 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
             <div className="text-[10px] font-poppins mt-1" style={{color:'var(--muted)'}}>100 points = ₹10 discount • Is order par max {maxRewardPts} pts use ho sakte hain</div>
           </div>
         )}
+        {rewardLoadError&&(
+          <div className="mt-2 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[11px] font-poppins font-semibold" style={{background:'var(--light)',color:'var(--red)'}} role="alert">
+            <span>⚠️ Reward points load nahi hue — internet check karein.</span>
+            <button type="button" onClick={()=>setRewardReload(n=>n+1)} className="flex-shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-bold font-poppins" style={{background:'var(--primary-light)',color:'var(--primary-dark)',border:'none',cursor:'pointer',minHeight:32}}>Dobara try karein</button>
+          </div>
+        )}
         <div className="mt-2 text-xs font-poppins" style={{color:'var(--gray)'}}>
           <div className="flex justify-between"><span>Subtotal</span><span>₹{cartTotal.toFixed(0)}</span></div>
           {couponDiscount>0&&<div className="flex justify-between" style={{color:'var(--primary)'}}><span>Coupon Discount</span><span>−₹{couponDiscount.toFixed(0)}</span></div>}
@@ -517,6 +563,12 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
         )}
         {loadingAddrs?<div className="text-xs font-poppins py-2" style={{color:'var(--gray)'}}>Addresses load ho rahe hain…</div>
           :<>
+            {addrLoadError&&(
+              <div className="rounded-xl p-3 mb-2" role="alert" style={{border:'1.5px solid var(--red)',background:'var(--primary-light)'}}>
+                <div className="text-xs font-poppins font-semibold" style={{color:'var(--dark)'}}>⚠️ Saved addresses load nahi hue — internet check karke dobara try karein. Chahein to naya address bhi add kar sakte hain.</div>
+                <button className="addr-add-btn rounded-xl px-4 py-2 text-xs font-bold font-poppins mt-2 min-h-10" style={{background:'var(--primary-dark)',color:'#fff'}} onClick={()=>{if(!addresses.length)setLoadingAddrs(true);setAddrReload(n=>n+1);}}>Dobara try karein</button>
+              </div>
+            )}
             {addresses.length>0&&<div role="radiogroup" aria-label="Saved address chunein">
             {addresses.map(a=>(
               <div key={a.id} onClick={()=>{setSelectedAddrId(a.id);setShowNewForm(false);}} role="radio" aria-checked={selectedAddrId===a.id} tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelectedAddrId(a.id);setShowNewForm(false);}}}

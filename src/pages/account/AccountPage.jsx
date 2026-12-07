@@ -233,9 +233,16 @@ function OrdersTab({ state, showToast, setState }) {
 
   async function loadMoreOrders(){
     setLoadingMore(true);
-    const {data}=await supabase.from('orders').select('*').neq('status','pending_payment').eq('user_id',state.user?.id).order('created_at',{ascending:false}).limit(orderLimit+25);
-    setLoadingMore(false);
-    if(data){ if(setState)setState(prev=>({...prev,orders:data})); setOrderLimit(orderLimit+25); }
+    try{
+      const {data,error}=await supabase.from('orders').select('*').neq('status','pending_payment').eq('user_id',state.user?.id).order('created_at',{ascending:false}).limit(orderLimit+25);
+      // Fetch fail par pehle kuch hota hi nahi tha — button chup-chaap wapas
+      // aa jaata tha, customer ko lagta tha aur orders hain hi nahi.
+      if(error||!data){ showToast('Aur orders load nahi hue — internet check karke dobara try karein'); return; }
+      if(setState)setState(prev=>({...prev,orders:data}));
+      setOrderLimit(orderLimit+25);
+    }catch(_){
+      showToast('Aur orders load nahi hue — internet check karke dobara try karein');
+    }finally{ setLoadingMore(false); }
   }
 
   async function viewOrder(o) {
@@ -243,7 +250,7 @@ function OrdersTab({ state, showToast, setState }) {
     // store ne beech mein pack/out-for-delivery kar diya ho tab bhi modal
     // purana status aur Cancel button dikhata tha. Fresh order row laakar
     // wahi dikhao; fetch fail ho to list wala hi rahega.
-    const [{ data: items }, { data: fresh }] = await Promise.all([
+    const [{ data: items, error: itemsError }, { data: fresh }] = await Promise.all([
       supabase.from('order_items').select('*').eq('order_id', o.id),
       supabase.from('orders').select('*').eq('id', o.id).eq('user_id', state.user?.id).maybeSingle(),
     ]);
@@ -261,7 +268,9 @@ function OrdersTab({ state, showToast, setState }) {
       { icon:'🚴', label:'Out for Delivery', sub:'Delivery boy on the way' },
       { icon:'🎉', label:'Delivered',        sub:'Order deliver ho gaya' },
     ];
-    setModal({ o:ord, items:items||[], tlSteps, curIdx });
+    // Items fetch fail par pehle khaali list dikhti thi — lagta tha order
+    // mein kuch tha hi nahi. Ab sachcha error + dobara try dikhta hai.
+    setModal({ o:ord, items:items||[], itemsError:!!itemsError, tlSteps, curIdx });
   }
 
   async function reorder(orderId) {
@@ -372,6 +381,12 @@ function OrdersTab({ state, showToast, setState }) {
 
               <div className="h-px mb-4" style={{background:'var(--border)'}}/>
               <div className="text-[11px] font-bold font-poppins uppercase tracking-wide mb-2.5" style={{color:'var(--muted)'}}>Items Ordered</div>
+              {modal.itemsError&&(
+                <div className="rounded-xl p-3.5 mb-2 text-center" style={{background:'var(--tint-red-bg)',border:'1.5px solid var(--tint-red-border)'}}>
+                  <div className="text-[13px] font-bold font-poppins mb-2" style={{color:'var(--tint-red-text)'}}>Items load nahi hue — internet check karein</div>
+                  <button onClick={()=>viewOrder(modal.o)} className="text-[12px] font-bold font-poppins px-4 py-2 rounded-lg min-h-9" style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>Dobara try karein</button>
+                </div>
+              )}
               {modal.items.map(it=>(
                 <div key={it.id} className="flex items-center justify-between py-2.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
                   <div className="flex gap-2.5 items-center">
@@ -412,9 +427,21 @@ function AddressesTab({ state, setState, showToast }) {
   const [addrErrField, setAddrErrField] = useState(''); // kis field ki galti hai (aria-invalid ke liye)
   const [addrBusy, setAddrBusy] = useState(false); // save/delete/default double-click guard
 
+  // Reload fail ho to purani list hi rehti hai — pehle error check hi nahi
+  // tha, isliye save/delete/default ke baad success toast aa jaata tha lekin
+  // list purani dikhti thi (naya address gayab lagta tha, duplicate ka risk;
+  // delete hua address dikhta rehta tha). Ab fail loadErrors mein yaad
+  // rehta hai (upar banner + Dobara try) aur caller ko sach pata chalta hai.
   async function reloadAddrs() {
-    const {data}=await supabase.from('addresses').select('*').eq('user_id',state.user.id).order('is_default',{ascending:false});
-    if (data) setState(s=>({...s,addresses:data,loadErrors:{...s.loadErrors,addresses:false}}));
+    try {
+      const {data,error}=await supabase.from('addresses').select('*').eq('user_id',state.user.id).order('is_default',{ascending:false});
+      if (error||!data) throw error||new Error('addresses reload fail');
+      setState(s=>({...s,addresses:data,loadErrors:{...s.loadErrors,addresses:false}}));
+      return true;
+    } catch(err) {
+      setState(s=>({...s,loadErrors:{...s.loadErrors,addresses:true}}));
+      return false;
+    }
   }
 
   async function saveAddr() {
@@ -454,18 +481,25 @@ function AddressesTab({ state, setState, showToast }) {
         }
       }
       if (saved) {
-        showToast('Address save ho gaya! 📍');
-        await reloadAddrs();
+        const reloaded = await reloadAddrs();
         setForm(null);
+        showToast(reloaded
+          ? 'Address save ho gaya! 📍'
+          : 'Address save ho gaya, lekin list refresh nahi hui — page dobara load karke check karein, dobara save mat karein');
       } else {
         // List DB se fresh: save asal mein ho chuka ho to user use dekh kar
-        // dobara save (duplicate) nahi karega.
-        await reloadAddrs();
-        showToast('Address save nahi hua — list check karke dobara try karein');
+        // dobara save (duplicate) nahi karega. Reload bhi fail ho to list
+        // purani hai — "list check karo" bolna jhooth hoga.
+        const reloaded = await reloadAddrs();
+        showToast(reloaded
+          ? 'Address save nahi hua — list check karke dobara try karein'
+          : 'Address save confirm nahi hua aur list bhi refresh nahi hui — page dobara load karke check karein, phir hi dobara save karein');
       }
     } catch(err) {
-      await reloadAddrs().catch(()=>{});
-      showToast('Address save nahi hua — list check karke dobara try karein');
+      const reloaded = await reloadAddrs();
+      showToast(reloaded
+        ? 'Address save nahi hua — list check karke dobara try karein'
+        : 'Address save confirm nahi hua aur list bhi refresh nahi hui — page dobara load karke check karein, phir hi dobara save karein');
     } finally { setAddrBusy(false); }
   }
 
@@ -484,9 +518,17 @@ function AddressesTab({ state, setState, showToast }) {
       else { const {data,error}=await supabase.from('addresses').delete().eq('id',id).eq('user_id',state.user.id).select(); ok=!error&&data&&data.length>0; }
       // Fail par bhi list DB se fresh: address doosri tab se pehle hi delete
       // ho chuka ho to purani list mein wo dikhta rehta tha aur har retry
-      // phir fail hota tha.
-      await reloadAddrs();
-      showToast(ok?'Address delete ho gaya!':'Address delete nahi hua — dobara try karein');
+      // phir fail hota tha. Reload fail ho to list purani hai — toast mein
+      // saaf bolo, warna delete hua address dikhne par user confuse hoga.
+      const reloaded = await reloadAddrs();
+      showToast(ok
+        ? (reloaded?'Address delete ho gaya!':'Address delete ho gaya, lekin list refresh nahi hui — page dobara load karke check karein')
+        : (reloaded?'Address delete nahi hua — dobara try karein':'Address delete confirm nahi hua aur list bhi refresh nahi hui — page dobara load karke check karein'));
+    } catch(err) {
+      const reloaded = await reloadAddrs();
+      showToast(reloaded
+        ? 'Address delete nahi hua — list check karke dobara try karein'
+        : 'Address delete confirm nahi hua aur list bhi refresh nahi hui — page dobara load karke check karein');
     } finally { setAddrBusy(false); }
   }
 
@@ -503,8 +545,15 @@ function AddressesTab({ state, setState, showToast }) {
         if (!error&&data&&data.length) { const {error:e2}=await supabase.from('addresses').update({is_default:false}).eq('user_id',state.user.id).neq('id',id); ok=!e2; }
         else ok=false;
       }
-      await reloadAddrs();
-      showToast(ok?'Default address set ho gaya! ✅':'Default set nahi hua — dobara try karein');
+      const reloaded = await reloadAddrs();
+      showToast(ok
+        ? (reloaded?'Default address set ho gaya! ✅':'Default address set ho gaya, lekin list refresh nahi hui — page dobara load karke check karein')
+        : (reloaded?'Default set nahi hua — dobara try karein':'Default set confirm nahi hua aur list bhi refresh nahi hui — page dobara load karke check karein'));
+    } catch(err) {
+      const reloaded = await reloadAddrs();
+      showToast(reloaded
+        ? 'Default set nahi hua — list check karke dobara try karein'
+        : 'Default set confirm nahi hua aur list bhi refresh nahi hui — page dobara load karke check karein');
     } finally { setAddrBusy(false); }
   }
 
@@ -585,6 +634,15 @@ function ProfileTab({ state, setState, showToast }) {
   const [errField, setErrField] = useState(''); // 'name' | 'phone' (aria-invalid ke liye)
 
   const p = state.profile||{};
+
+  // Profile load fail hua ho to form metadata/ghost values se bhara hota hai —
+  // Save dabane par asal naam/phone/photo khaali values se overwrite ho
+  // jaate. Isliye load-error dikhao, edit tabhi jab asal profile aaya ho.
+  if (state.loadErrors?.profile) return (
+    <Card title="Edit Profile" icon="👤" noBody>
+      <LoadErrorState title="Profile load nahi hua"/>
+    </Card>
+  );
 
   function previewAvatar(e) {
     const f = e.target.files[0]; if (!f) return;
@@ -709,7 +767,17 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     // wishlist se add hua pack alag ho jaate the. Ek hi pack ho to variant
     // nahi (card bhi tab main product hi add karta hai) — warna ek hi
     // product ki do alag cart line ban jaati thi.
-    const {data}=await supabase.from('products').select('name,is_active,stock_quantity,product_images(image_url,is_default,sort_order),units,unit_value,selling_price').eq('id',w.product_id).maybeSingle();
+    let data;
+    try {
+      const res=await supabase.from('products').select('name,is_active,stock_quantity,product_images(image_url,is_default,sort_order),units,unit_value,selling_price').eq('id',w.product_id).maybeSingle();
+      // Fetch fail (network) ko product band mat bolo — pehle error check hi
+      // nahi hota tha, data null mankar sahi product par bhi jhootha
+      // "ab available nahi hai" aata tha (Add All mein ye fix pehle se hai).
+      if(res.error){ showToast('Product add nahi hua — internet check karke dobara try karein'); return; }
+      data=res.data;
+    } catch {
+      showToast('Product add nahi hua — internet check karke dobara try karein'); return;
+    }
     if(!data||!data.is_active){ showToast('Ye product ab available nahi hai'); return; }
     const stock=cardDisplayStock(data);
     if(stock<=0){ showToast('Ye product stock mein nahi hai'); return; }
@@ -879,11 +947,22 @@ function RewardsTab({ state, showToast }) {
   const [referredCount,setReferredCount] = useState(0);
   const [bonusPts,setBonusPts]    = useState(0);
   const [redeemable,setRedeemable]= useState(null);
+  const [loadFailed,setLoadFailed]= useState(false);
+  const [reloadTick,setReloadTick]= useState(0);
+  const ownerRef=useRef(null);
   useEffect(()=>{
     let active=true;
     (async()=>{
       if(!state.user){return;}
       const uid=state.user.id;
+      // Dusre account par switch ho to purane account ke points/code
+      // na dikhein; usi account ka refresh fail ho to maujooda numbers
+      // rehte hain (neeche error check ke saath).
+      if(ownerRef.current!==uid){
+        ownerRef.current=uid;
+        setRefCode(state.profile?.referral_code||'');
+        setReferredCount(0); setBonusPts(0); setRedeemable(null); setLoadFailed(false);
+      }
       const [rpcR,profR,refR,bonusR]=await Promise.allSettled([
         supabase.rpc('get_redeemable_points',{p_user_id:uid}),
         supabase.from('profiles').select('referral_code').eq('id',uid).single(),
@@ -891,7 +970,16 @@ function RewardsTab({ state, showToast }) {
         supabase.from('reward_bonuses').select('points').eq('user_id',uid),
       ]);
       if(!active)return;
-      if(rpcR.status==='fulfilled') setRedeemable(Number(rpcR.value.data)||0);
+      // Promise fulfilled hone ka matlab data aaya nahi — supabase error
+      // bhi fulfilled result mein aata hai. Error check bina network fail
+      // par redeemable/referral/bonus sab jhootha 0 ho jaata tha.
+      // Profile ka PGRST116 (row hi nahi) load-fail nahi hai.
+      const profFailed=profR.status!=='fulfilled'||(!!profR.value.error&&profR.value.error.code!=='PGRST116');
+      let failed=profFailed
+        ||rpcR.status!=='fulfilled'||!!rpcR.value.error
+        ||refR.status!=='fulfilled'||!!refR.value.error
+        ||bonusR.status!=='fulfilled'||!!bonusR.value.error;
+      if(rpcR.status==='fulfilled'&&!rpcR.value.error) setRedeemable(Number(rpcR.value.data)||0);
       // Referral code sirf tab generate karo jab profile mein pehle se koi
       // code na ho — warna har visit par naya code purana shared link
       // tod deta tha.
@@ -900,15 +988,18 @@ function RewardsTab({ state, showToast }) {
       else if(profR.status==='fulfilled' && !profR.value.error) {
         // Profile fetch fail hone par naya code mat banao — asal code
         // maujood ho sakta hai, sirf is baar data nahi aaya.
-        const g=await supabase.rpc('generate_referral_code');
-        if(!active)return;
-        if(g.data) setRefCode(g.data);
+        try{
+          const g=await supabase.rpc('generate_referral_code');
+          if(!active)return;
+          if(g.data&&!g.error) setRefCode(g.data); else failed=true;
+        }catch{ if(!active)return; failed=true; }
       }
-      if(refR.status==='fulfilled') setReferredCount((refR.value.data||[]).filter(r=>r.status==='completed').length);
-      if(bonusR.status==='fulfilled') setBonusPts((bonusR.value.data||[]).reduce((s,b)=>s+(b.points||0),0));
+      if(refR.status==='fulfilled'&&!refR.value.error) setReferredCount((refR.value.data||[]).filter(r=>r.status==='completed').length);
+      if(bonusR.status==='fulfilled'&&!bonusR.value.error) setBonusPts((bonusR.value.data||[]).reduce((s,b)=>s+(b.points||0),0));
+      if(active) setLoadFailed(failed);
     })();
     return()=>{active=false;};
-  },[state.user]);
+  },[state.user,reloadTick]);
   // Total points = delivered×10 + referral bonuses (single source of truth)
   const pts            = deliveredCount*10 + bonusPts;
   const nextTarget     = deliveredCount<5?5:deliveredCount<20?20:50;
@@ -941,6 +1032,14 @@ function RewardsTab({ state, showToast }) {
 
   return (
     <>
+      {loadFailed&&(
+        <div role="alert" className="rounded-2xl p-4 mb-3.5 flex flex-wrap items-center gap-3" style={{background:'var(--tint-red-bg)', border:'1.5px solid var(--tint-red-border)'}}>
+          <div className="flex-1 min-w-[200px] text-[13px] font-semibold font-poppins" style={{color:'var(--tint-red-text)'}}>
+            ⚠️ Reward points/referral ki kuch jaankari load nahi hui — dikh rahe numbers adhoore ho sakte hain, iska matlab ye nahi ki points hain hi nahi.
+          </div>
+          <button onClick={()=>setReloadTick(t=>t+1)} className="text-white text-xs font-bold font-poppins rounded-full px-4 py-2 min-h-9" style={{background:'var(--primary)'}}>Dobara try karein</button>
+        </div>
+      )}
       <div className="rounded-2xl p-5 mb-3.5 relative overflow-hidden" style={{background:'linear-gradient(135deg,#7F1D1D,#B71C1C 55%,#D32F2F)', boxShadow:'0 8px 32px rgba(183,28,28,0.35)'}}>
         <div className="text-[11px] font-bold font-poppins uppercase tracking-wide mb-1" style={{color:'rgba(255,255,255,0.6)'}}>Your Points</div>
         <div className="text-4xl font-black font-poppins text-white" style={{letterSpacing:'-1px'}}>{pts}</div>
@@ -975,11 +1074,11 @@ function RewardsTab({ state, showToast }) {
       <div className="rounded-2xl p-4 md:p-5 mb-3.5" style={{background:'linear-gradient(135deg,var(--tint-red-bg),var(--tint-red-border))', border:'1.5px solid var(--tint-red-border)'}}>
         <div className="text-[13px] font-extrabold font-poppins" style={{color:'var(--tint-red-text)'}}>🎁 Dost ko refer karo, dono ko ₹30 cashback!</div>
         <div className="rounded-xl px-3.5 py-2.5 flex items-center justify-between my-3" style={{background:'var(--card-bg)',border:'1.5px dashed var(--tint-red-border)'}}>
-          <span className="text-lg font-black font-poppins" style={{color:'var(--dark)', letterSpacing:refCode?'3px':'0'}}>{refCode||'Code ban raha hai…'}</span>
+          <span className="text-lg font-black font-poppins" style={{color:'var(--dark)', letterSpacing:refCode?'3px':'0'}}>{refCode||(loadFailed?'Code load nahi hua':'Code ban raha hai…')}</span>
           <button onClick={copy} disabled={!refCode} className="text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 flex items-center gap-1 disabled:opacity-50" style={{background:'var(--primary)'}}><Copy size={12}/> Copy</button>
         </div>
         <div className="text-[11px] font-poppins mb-1" style={{color:'var(--tint-red-text)'}}>
-          {referredCount>0 ? `🎉 ${referredCount} dost refer kiye — pehla order confirm hote hi ₹30 milega` : 'Abhi tak koi dost refer nahi hua — link share karo!'}
+          {referredCount>0 ? `🎉 ${referredCount} dost refer kiye — pehla order confirm hote hi ₹30 milega` : loadFailed ? 'Referral jaankari load nahi hui — upar se dobara try karein' : 'Abhi tak koi dost refer nahi hua — link share karo!'}
         </div>
         <div className="text-[11px] font-poppins mb-2.5" style={{color:'var(--tint-red-text)'}}>Dost signup karte waqt ye code daalein • dono ko pehla order confirm hone par ₹30 (300 pts)</div>
         <button onClick={share} disabled={!refCode} className="w-full text-white rounded-xl py-3 font-extrabold font-poppins text-sm flex items-center justify-center gap-1.5 disabled:opacity-50" style={{background:'linear-gradient(135deg,#D32F2F,#B71C1C)'}}><Share2 size={15}/> WhatsApp Par Share Karo</button>
@@ -1252,12 +1351,19 @@ export default function AccountPage() {
       const [profileR,ordersR,statsR,addrR,wishR,notifR,alertR] = await Promise.allSettled([        (async()=>{ // Fix: .single() 0-rows par HTTP 406 (PGRST116) aata tha. Ab maybeSingle
           // + insert fallback — purane users (bina trigger ke signup) ke liye bhi
           // profile row ban jaati hai, ghost profile nahi rehta.
-          const { data } = await supabase.from('profiles').select('*').eq('id',user.id).maybeSingle();
+          // Error check zaroori hai: pehle select fail (network) par data null
+          // mankar metadata naam + khaali phone/avatar se upsert chal jaata
+          // tha — profile asal mein maujood ho to woh overwrite ho jaati thi,
+          // aur upsert fail ho to ghost profile bina warning dikhta tha.
+          const { data, error } = await supabase.from('profiles').select('*').eq('id',user.id).maybeSingle();
+          if (error) throw error;
           if (data) return data;
           const meta = user.user_metadata||{};
           const insert = { id:user.id, name:meta.name||user.email.split('@')[0], email:user.email, phone:meta.phone||'', avatar_url:null, created_at:user.created_at, updated_at:new Date().toISOString() };
-          const { data: created } = await supabase.from('profiles').upsert(insert).select().maybeSingle();
-          return created||insert;
+          const { data: created, error: createError } = await supabase.from('profiles').upsert(insert).select().maybeSingle();
+          if (createError) throw createError;
+          if (!created) throw new Error('profile create fail');
+          return created;
         })(),
         // pending_payment drafts = payment pending (asli order nahi) — history me hide
         (async()=>{ const {data,error}=await supabase.from('orders').select('*').neq('status','pending_payment').eq('user_id',user.id).order('created_at',{ascending:false}).limit(25); if(error)throw error; return data||[]; })(),
@@ -1295,6 +1401,7 @@ export default function AccountPage() {
         // par "Koi order/address nahi", "Wishlist khali hai" jaisa jhootha
         // empty dikhta tha jabki data asal mein ho sakta tha.
         loadErrors: {
+          profile: profileR.status==='rejected',
           orders: ordersR.status==='rejected',
           addresses: addrR.status==='rejected',
           wishlist: wishR.status==='rejected',
@@ -1346,6 +1453,7 @@ export default function AccountPage() {
 
   const tabProps = { state, setState, showToast, switchTab, priceAlerts:state.priceAlerts, toggleAlert };
   const failedSections = [
+    state.loadErrors?.profile&&'Profile',
     state.loadErrors?.orders&&'Orders',
     state.loadErrors?.addresses&&'Addresses',
     state.loadErrors?.wishlist&&'Wishlist',
