@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { useShopSettings } from '../../hooks/dataHooks';
 import { uploadToCloudinary } from '../../lib/cloudinary';
@@ -95,10 +95,10 @@ function Card({ title, icon, action, children, noBody }) {
   );
 }
 
-function CardActionBtn({ onClick, children }) {
+function CardActionBtn({ onClick, children, disabled }) {
   return (
-    <button onClick={onClick}
-      className="text-[11px] font-bold font-poppins px-3 py-1.5 min-h-8 rounded-full transition-colors"
+    <button onClick={onClick} disabled={disabled}
+      className="text-[11px] font-bold font-poppins px-3 py-1.5 min-h-8 rounded-full transition-colors disabled:opacity-60"
       style={{background:'var(--primary-light)', color:'var(--primary)'}}>
       {children}
     </button>
@@ -118,6 +118,12 @@ function EmptyState({ icon, title, sub, cta, onCta }) {
       )}
     </div>
   );
+}
+
+// Section load fail ho to jhootha "koi ... nahi" empty mat dikhao —
+// sachcha load-error + dobara try (page reload se saari jaankari fresh).
+function LoadErrorState({ title }) {
+  return <EmptyState icon="⚠️" title={title} sub="Internet check karke dobara try karein" cta="Dobara try karein" onCta={()=>window.location.reload()}/>;
 }
 
 function Badge({ status }) {
@@ -155,7 +161,9 @@ function OverviewTab({ state, switchTab }) {
       <Card title="Recent Orders" icon="📦" action={<CardActionBtn onClick={()=>switchTab('orders')}>View All</CardActionBtn>} noBody>
         {recentOrders.length
           ? recentOrders.map(o=><OrderRow key={o.id} o={o} onClick={()=>switchTab('orders')} ariaLabel={`Order ${o.order_number} — orders mein dekhein`}/>)
-          : <EmptyState icon="🛒" title="Koi order nahi abhi tak" sub="Apna pehla order place karo!" cta="Shop Now →" onCta={()=>window.location.href='index.html'}/>}
+          : state.loadErrors?.orders
+            ? <LoadErrorState title="Orders load nahi hue"/>
+            : <EmptyState icon="🛒" title="Koi order nahi abhi tak" sub="Apna pehla order place karo!" cta="Shop Now →" onCta={()=>window.location.href='index.html'}/>}
       </Card>
 
       <Card title="Quick Actions" icon="⚡">
@@ -303,10 +311,12 @@ function OrdersTab({ state, showToast, setState }) {
 
   return (
     <>
-      <Card title={`My Orders (${state.orderStats?.total ?? state.orders.length})`} icon="📦" noBody>
+      <Card title={state.loadErrors?.orders&&state.orderStats?.total==null?'My Orders':`My Orders (${state.orderStats?.total ?? state.orders.length})`} icon="📦" noBody>
         {state.orders.length
           ? state.orders.map(o=><OrderRow key={o.id} o={o} onClick={()=>viewOrder(o)} onReorder={reorder}/>)
-          : <EmptyState icon="📦" title="Koi order nahi mila" sub="Pehla order place karo!" cta="Shop Now →" onCta={()=>window.location.href='index.html'}/>}
+          : state.loadErrors?.orders
+            ? <LoadErrorState title="Orders load nahi hue"/>
+            : <EmptyState icon="📦" title="Koi order nahi mila" sub="Pehla order place karo!" cta="Shop Now →" onCta={()=>window.location.href='index.html'}/>}
       </Card>
       {state.orders.length>=orderLimit&&(state.orderStats?.total==null||state.orders.length<state.orderStats.total)&&(
         <div className="text-center mt-3">
@@ -404,7 +414,7 @@ function AddressesTab({ state, setState, showToast }) {
 
   async function reloadAddrs() {
     const {data}=await supabase.from('addresses').select('*').eq('user_id',state.user.id).order('is_default',{ascending:false});
-    if (data) setState(s=>({...s,addresses:data}));
+    if (data) setState(s=>({...s,addresses:data,loadErrors:{...s.loadErrors,addresses:false}}));
   }
 
   async function saveAddr() {
@@ -420,17 +430,42 @@ function AddressesTab({ state, setState, showToast }) {
     setAddrBusy(true);
     try {
       let saved;
-      if (window.RKProfile) saved = await window.RKProfile.saveAddress(state.user.id, payload);
-      if (!saved) {
-        if (payload.is_default) await supabase.from('addresses').update({is_default:false}).eq('user_id',state.user.id);
-        if (payload.id) { const {data}=await supabase.from('addresses').update(payload).eq('id',payload.id).eq('user_id',state.user.id).select().single(); saved=data; }
-        else { const {data}=await supabase.from('addresses').insert({...payload,user_id:state.user.id}).select().single(); saved=data; }
+      if (window.RKProfile) {
+        // RKProfile maujood ho to usi ka result final hai. Pehle null (fail)
+        // aane par neeche wala fallback dobara insert/update kar deta tha —
+        // pehla save server par ho chuka ho lekin jawab kho gaya ho to
+        // duplicate address ban jaata tha, aur stale edit par fallback pehle
+        // asal default unset karke phir fail hota tha (zero default).
+        saved = await window.RKProfile.saveAddress(state.user.id, payload);
+      } else {
+        // Fallback sirf RKProfile script na load hui ho tab. Pehle address
+        // save confirm karo, phir baaki ka default hatao (profile.js jaisa
+        // kram) — ulta kram save fail par zero default chhod deta tha.
+        const {id:addrId,...fields}=payload;
+        if (addrId) { const {data,error}=await supabase.from('addresses').update(fields).eq('id',addrId).eq('user_id',state.user.id).select().single(); if (!error) saved=data; }
+        else { const {data,error}=await supabase.from('addresses').insert({...fields,user_id:state.user.id}).select().single(); if (!error) saved=data; }
+        if (saved&&payload.is_default) {
+          const unsetOthers=()=>supabase.from('addresses').update({is_default:false}).eq('user_id',state.user.id).neq('id',saved.id);
+          let {error:unsetErr}=await unsetOthers();
+          if (unsetErr) ({error:unsetErr}=await unsetOthers());
+          // Address sach mein save hai, isliye saved hi rakho — fail bolne
+          // par user dobara save karke duplicate bana dega.
+          if (unsetErr) console.error('[Account] saveAddr (unset others):',unsetErr.message);
+        }
       }
       if (saved) {
         showToast('Address save ho gaya! 📍');
         await reloadAddrs();
         setForm(null);
-      } else { showToast('Error! Dobara try karo.'); }
+      } else {
+        // List DB se fresh: save asal mein ho chuka ho to user use dekh kar
+        // dobara save (duplicate) nahi karega.
+        await reloadAddrs();
+        showToast('Address save nahi hua — list check karke dobara try karein');
+      }
+    } catch(err) {
+      await reloadAddrs().catch(()=>{});
+      showToast('Address save nahi hua — list check karke dobara try karein');
     } finally { setAddrBusy(false); }
   }
 
@@ -478,7 +513,7 @@ function AddressesTab({ state, setState, showToast }) {
 
   return (
     <>
-      <Card title={`Saved Addresses (${state.addresses.length})`} icon="📍" action={<CardActionBtn onClick={()=>setForm({})}>+ Add New</CardActionBtn>} noBody>
+      <Card title={state.loadErrors?.addresses?'Saved Addresses':`Saved Addresses (${state.addresses.length})`} icon="📍" action={<CardActionBtn onClick={()=>setForm({})}>+ Add New</CardActionBtn>} noBody>
         {state.addresses.length
           ? state.addresses.map(a=>(
             <div key={a.id} className="flex gap-3 items-start px-4 md:px-5 py-3.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
@@ -497,7 +532,9 @@ function AddressesTab({ state, setState, showToast }) {
               </div>
             </div>
           ))
-          : <EmptyState icon="📍" title="Koi address nahi" sub="Delivery ke liye address add karo" cta="+ Add Address" onCta={()=>setForm({})}/>}
+          : state.loadErrors?.addresses
+            ? <LoadErrorState title="Addresses load nahi hue"/>
+            : <EmptyState icon="📍" title="Koi address nahi" sub="Delivery ke liye address add karo" cta="+ Add Address" onCta={()=>setForm({})}/>}
       </Card>
 
       {form!==null && (
@@ -649,6 +686,8 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
   // card wala pack hi dikhao; fetch fail ho to snapshot hi rahega.
   const [fresh,setFresh]=useState({});
   const [freshLoaded,setFreshLoaded]=useState(false);
+  const addAllBusyRef=useRef(false);
+  const [addingAll,setAddingAll]=useState(false);
   const wishKey=state.wishlist.map(w=>w.product_id).filter(Boolean).join(',');
   useEffect(()=>{
     if(!wishKey){ setFresh({}); setFreshLoaded(false); return; }
@@ -691,7 +730,12 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     showToast(`${w.name} cart mein add! 🛒`);
   }
   async function addAll() {
-    if (!window.RKCart||!state.wishlist.length) return;
+    // Double-tap guard sabse pehle: dono tap fetch se pehle cart ki purani
+    // list padh lete the, isliye har item do baar add hokar quantity 2 ho
+    // jaati thi (addToCart maujooda line ki qty badhata hai).
+    if (addAllBusyRef.current||!window.RKCart||!state.wishlist.length) return;
+    addAllBusyRef.current=true; setAddingAll(true);
+    try {
     // Cart line key (k) se milao — sirf id se milane par multi-unit line
     // (id::label) kabhi match nahi hoti thi aur Add All dobara add karta tha.
     const inCart = window.RKCart.getCart().map(i=>i.k||i.id);
@@ -700,7 +744,11 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     const ids = state.wishlist.map(w=>w.product_id);
     // product_images + units bhi le lo taaki cart me product image bhi jaye
     // (drawer me dikhe) aur multi-unit products ka card wala (default) pack use ho.
-    const {data:prods}=await supabase.from('products').select('id,name,selling_price,unit_value,is_active,stock_quantity,units,product_images(image_url,is_default,sort_order)').in('id',ids);
+    const {data:prods,error}=await supabase.from('products').select('id,name,selling_price,unit_value,is_active,stock_quantity,units,product_images(image_url,is_default,sort_order)').in('id',ids);
+    // Fetch fail (network) ko stock-khatm mat bolo — pehle error check hi
+    // nahi hota tha, saare item skipped ginkar jhootha "stock mein nahi
+    // hain" message aata tha jabki asal mein data aaya hi nahi tha.
+    if(error){ showToast('Items add nahi hue — internet check karke dobara try karein'); return; }
     const fresh={}; (prods||[]).forEach(p=>{fresh[p.id]=p;});
     let added=0, skipped=0;
     for (const w of state.wishlist) {
@@ -716,6 +764,9 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
       added++;
     }
     showToast(added?`${added} items cart mein add! 🛒`:(skipped?`${skipped} items stock mein nahi hain`:'Sab items pehle se cart mein hain ✅'));
+    } finally {
+      addAllBusyRef.current=false; setAddingAll(false);
+    }
   }
   async function remove(w) {
     const {error}=await supabase.from('wishlist').delete().eq('id',w.id).eq('user_id',state.user.id);
@@ -723,8 +774,8 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     else showToast('Wishlist se nahi hata — dobara try karein');
   }
   return (
-    <Card title={`My Wishlist (${state.wishlist.length})`} icon="❤️"
-      action={state.wishlist.length>0&&<CardActionBtn onClick={addAll}>🛒 Add All to Cart</CardActionBtn>}
+    <Card title={state.loadErrors?.wishlist?'My Wishlist':`My Wishlist (${state.wishlist.length})`} icon="❤️"
+      action={state.wishlist.length>0&&<CardActionBtn onClick={addAll} disabled={addingAll}>{addingAll?'⏳ Add ho raha hai…':'🛒 Add All to Cart'}</CardActionBtn>}
       noBody>
       {state.wishlist.length
         ? state.wishlist.map(w=>{
@@ -766,7 +817,9 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
             </div>
           );
         })
-        : <EmptyState icon="❤️" title="Wishlist khali hai" sub="Products par ❤️ tap karo" cta="Browse Products →" onCta={()=>window.location.href='index.html'}/>}
+        : state.loadErrors?.wishlist
+          ? <LoadErrorState title="Wishlist load nahi hui"/>
+          : <EmptyState icon="❤️" title="Wishlist khali hai" sub="Products par ❤️ tap karo" cta="Browse Products →" onCta={()=>window.location.href='index.html'}/>}
     </Card>
   );
 }
@@ -808,7 +861,9 @@ function NotificationsTab({ state, setState, showToast }) {
             {!n.is_read?<div className="w-2 h-2 rounded-full mt-1.5 flex-shrink-0" style={{background:'var(--primary)'}}/>:<div className="w-2 h-2 rounded-full mt-1.5 flex-shrink-0" style={{background:'var(--border)'}}/>}
           </button>
         ))
-        : <EmptyState icon="🔔" title="Koi notification nahi" sub="Offers aur order updates yahan dikhenge"/>}
+        : state.loadErrors?.notifications
+          ? <LoadErrorState title="Notifications load nahi hue"/>
+          : <EmptyState icon="🔔" title="Koi notification nahi" sub="Offers aur order updates yahan dikhenge"/>}
     </Card>
   );
 }
@@ -842,7 +897,9 @@ function RewardsTab({ state, showToast }) {
       // tod deta tha.
       const savedCode=profR.status==='fulfilled'?profR.value.data?.referral_code:null;
       if(savedCode){ setRefCode(savedCode); }
-      else {
+      else if(profR.status==='fulfilled' && !profR.value.error) {
+        // Profile fetch fail hone par naya code mat banao — asal code
+        // maujood ho sakta hai, sirf is baar data nahi aaya.
         const g=await supabase.rpc('generate_referral_code');
         if(!active)return;
         if(g.data) setRefCode(g.data);
@@ -858,10 +915,27 @@ function RewardsTab({ state, showToast }) {
   const progress       = Math.min((deliveredCount/nextTarget)*100,100);
   const loyalty        = loyaltyLevel(deliveredCount);
 
-  function copy() { navigator.clipboard.writeText(refCode).then(()=>showToast('Code copy ho gaya! 📋')); }
-  function share() {
+  async function copy() {
+    if (!refCode) { showToast('Referral code abhi taiyaar nahi hai — thodi der baad try karein'); return; }
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+      await navigator.clipboard.writeText(refCode);
+      showToast('Code copy ho gaya! 📋');
+    } catch {
+      showToast('Code copy nahi hua — code ko dabakar khud copy karein');
+    }
+  }
+  async function share() {
+    if (!refCode) { showToast('Referral code abhi taiyaar nahi hai — thodi der baad try karein'); return; }
     const txt=`RK Grocery Mart par order karo!\nMera referral code: ${refCode}\nSignup karte waqt code daalein — dono ko ₹30 cashback 🎉\n${window.location.origin}/signup.html?ref=${refCode}`;
-    if (navigator.share) navigator.share({title:'RK Grocery Mart',text:txt});
+    if (navigator.share) {
+      try { await navigator.share({title:'RK Grocery Mart',text:txt}); }
+      catch (err) {
+        // User ne share sheet band ki to koi error message nahi;
+        // asal fail par WhatsApp wala rasta kholo.
+        if (err?.name!=='AbortError') window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`);
+      }
+    }
     else window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`);
   }
 
@@ -901,14 +975,14 @@ function RewardsTab({ state, showToast }) {
       <div className="rounded-2xl p-4 md:p-5 mb-3.5" style={{background:'linear-gradient(135deg,var(--tint-red-bg),var(--tint-red-border))', border:'1.5px solid var(--tint-red-border)'}}>
         <div className="text-[13px] font-extrabold font-poppins" style={{color:'var(--tint-red-text)'}}>🎁 Dost ko refer karo, dono ko ₹30 cashback!</div>
         <div className="rounded-xl px-3.5 py-2.5 flex items-center justify-between my-3" style={{background:'var(--card-bg)',border:'1.5px dashed var(--tint-red-border)'}}>
-          <span className="text-lg font-black font-poppins" style={{color:'var(--dark)', letterSpacing:'3px'}}>{refCode}</span>
-          <button onClick={copy} className="text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 flex items-center gap-1" style={{background:'var(--primary)'}}><Copy size={12}/> Copy</button>
+          <span className="text-lg font-black font-poppins" style={{color:'var(--dark)', letterSpacing:refCode?'3px':'0'}}>{refCode||'Code ban raha hai…'}</span>
+          <button onClick={copy} disabled={!refCode} className="text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 flex items-center gap-1 disabled:opacity-50" style={{background:'var(--primary)'}}><Copy size={12}/> Copy</button>
         </div>
         <div className="text-[11px] font-poppins mb-1" style={{color:'var(--tint-red-text)'}}>
           {referredCount>0 ? `🎉 ${referredCount} dost refer kiye — pehla order confirm hote hi ₹30 milega` : 'Abhi tak koi dost refer nahi hua — link share karo!'}
         </div>
         <div className="text-[11px] font-poppins mb-2.5" style={{color:'var(--tint-red-text)'}}>Dost signup karte waqt ye code daalein • dono ko pehla order confirm hone par ₹30 (300 pts)</div>
-        <button onClick={share} className="w-full text-white rounded-xl py-3 font-extrabold font-poppins text-sm flex items-center justify-center gap-1.5" style={{background:'linear-gradient(135deg,#D32F2F,#B71C1C)'}}><Share2 size={15}/> WhatsApp Par Share Karo</button>
+        <button onClick={share} disabled={!refCode} className="w-full text-white rounded-xl py-3 font-extrabold font-poppins text-sm flex items-center justify-center gap-1.5 disabled:opacity-50" style={{background:'linear-gradient(135deg,#D32F2F,#B71C1C)'}}><Share2 size={15}/> WhatsApp Par Share Karo</button>
       </div>
 
       <Card title="Points Kaise Milenge?" icon="ℹ️">
@@ -1148,6 +1222,7 @@ export default function AccountPage() {
   const [state, setState]         = useState({
     user:null, profile:null,
     orders:[], orderStats:null, addresses:[], wishlist:[], notifications:[], priceAlerts:[],
+    loadErrors:{}, // kis section ka load fail hua — khaali list ko jhootha empty na bolo
     cartCount:0, cartTotal:0,
   });
 
@@ -1185,7 +1260,7 @@ export default function AccountPage() {
           return created||insert;
         })(),
         // pending_payment drafts = payment pending (asli order nahi) — history me hide
-        (async()=>{ const {data}=await supabase.from('orders').select('*').neq('status','pending_payment').eq('user_id',user.id).order('created_at',{ascending:false}).limit(25); return data||[]; })(),
+        (async()=>{ const {data,error}=await supabase.from('orders').select('*').neq('status','pending_payment').eq('user_id',user.id).order('created_at',{ascending:false}).limit(25); if(error)throw error; return data||[]; })(),
         // Stats poori history se, sirf latest 25 se nahi — pehle hero ka
         // Orders count, loyalty level (Gold = 50 delivered), Rewards points
         // aur Total Saved sab usi 25-order list se bante the: 60 delivered
@@ -1201,10 +1276,10 @@ export default function AccountPage() {
           if(totR.error||delR.error) return null;
           return {total:totR.count||0,delivered:delR.count||0,savings:discR.error?null:(discR.data||[]).reduce((s,o)=>s+(o.discount||0),0)};
         })(),
-        (async()=>{ if(window.RKProfile?.loadAddresses) return await window.RKProfile.loadAddresses(user.id); const {data}=await supabase.from('addresses').select('*').eq('user_id',user.id).order('is_default',{ascending:false}); return data||[]; })(),
-        (async()=>{ const {data}=await supabase.from('wishlist').select('*').eq('user_id',user.id).order('created_at',{ascending:false}); return data||[]; })(),
-        (async()=>{ const {data}=await supabase.from('notifications').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(30); return data||[]; })(),
-        (async()=>{ const {data}=await supabase.from('price_alerts').select('product_id').eq('user_id',user.id); return (data||[]).map(d=>d.product_id); })(),
+        (async()=>{ if(window.RKProfile?.loadAddresses){ const addrs=await window.RKProfile.loadAddresses(user.id); if(addrs==null)throw new Error('addresses load fail'); return addrs; } const {data,error}=await supabase.from('addresses').select('*').eq('user_id',user.id).order('is_default',{ascending:false}); if(error)throw error; return data||[]; })(),
+        (async()=>{ const {data,error}=await supabase.from('wishlist').select('*').eq('user_id',user.id).order('created_at',{ascending:false}); if(error)throw error; return data||[]; })(),
+        (async()=>{ const {data,error}=await supabase.from('notifications').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(30); if(error)throw error; return data||[]; })(),
+        (async()=>{ const {data,error}=await supabase.from('price_alerts').select('product_id').eq('user_id',user.id); if(error)throw error; return (data||[]).map(d=>d.product_id); })(),
       ]);
 
       setState({
@@ -1216,6 +1291,16 @@ export default function AccountPage() {
         wishlist:     wishR.status==='fulfilled'?wishR.value:[],
         notifications:notifR.status==='fulfilled'?notifR.value:[],
         priceAlerts:  alertR.status==='fulfilled'?alertR.value:[],
+        // Load fail ko khaali list se alag yaad rakho — warna network fail
+        // par "Koi order/address nahi", "Wishlist khali hai" jaisa jhootha
+        // empty dikhta tha jabki data asal mein ho sakta tha.
+        loadErrors: {
+          orders: ordersR.status==='rejected',
+          addresses: addrR.status==='rejected',
+          wishlist: wishR.status==='rejected',
+          notifications: notifR.status==='rejected',
+          priceAlerts: alertR.status==='rejected',
+        },
         cartCount:    window.RKCart?window.RKCart.getCount():0,
         cartTotal:    window.RKCart?window.RKCart.getTotal():0,
       });
@@ -1260,6 +1345,13 @@ export default function AccountPage() {
   }
 
   const tabProps = { state, setState, showToast, switchTab, priceAlerts:state.priceAlerts, toggleAlert };
+  const failedSections = [
+    state.loadErrors?.orders&&'Orders',
+    state.loadErrors?.addresses&&'Addresses',
+    state.loadErrors?.wishlist&&'Wishlist',
+    state.loadErrors?.notifications&&'Notifications',
+    state.loadErrors?.priceAlerts&&'Price alerts',
+  ].filter(Boolean);
   const p = state.profile;
   // Poori history ke stats (orderStats); query fail ho to loaded list se
   // purana hisaab — number kabhi khaali nahi dikhega.
@@ -1305,7 +1397,7 @@ export default function AccountPage() {
             </div>
           </div>
           <div className="grid grid-cols-3 gap-2 md:gap-3 mt-5 relative z-[1]">
-            {[[totalOrders,'Orders'],[fmt(savings),'Saved'],[memberSince(p?.created_at||state.user?.created_at),'Member Since']].map(([val,lbl])=>(
+            {[[state.loadErrors?.orders&&!state.orderStats?'—':totalOrders,'Orders'],[state.loadErrors?.orders&&state.orderStats?.savings==null?'—':fmt(savings),'Saved'],[memberSince(p?.created_at||state.user?.created_at),'Member Since']].map(([val,lbl])=>(
               <div key={lbl} className="rounded-xl p-2.5 md:p-3 text-center backdrop-blur-sm" style={{background:'rgba(255,255,255,0.12)', border:'1px solid rgba(255,255,255,0.15)'}}>
                 <div className="text-sm md:text-base font-black font-poppins text-white" style={{letterSpacing:'-.5px'}}>{val}</div>
                 <div className="text-[10px] font-poppins mt-0.5" style={{color:'rgba(255,255,255,0.65)'}}>{lbl}</div>
@@ -1346,6 +1438,14 @@ export default function AccountPage() {
           </nav>
 
           <main className="min-w-0">
+            {failedSections.length>0&&(
+              <div role="alert" className="rounded-2xl p-4 mb-3.5 flex flex-wrap items-center gap-3" style={{background:'var(--tint-red-bg)', border:'1.5px solid var(--tint-red-border)'}}>
+                <div className="flex-1 min-w-[200px] text-[13px] font-semibold font-poppins" style={{color:'var(--tint-red-text)'}}>
+                  ⚠️ Kuch jaankari load nahi hui ({failedSections.join(', ')}) — internet check karke dobara try karein. Khaali list ka matlab ye nahi ki data hai hi nahi.
+                </div>
+                <button onClick={()=>window.location.reload()} className="text-white text-xs font-bold font-poppins rounded-full px-4 py-2 min-h-9" style={{background:'var(--primary)'}}>Dobara try karein</button>
+              </div>
+            )}
             {activeTab==='overview'      && <OverviewTab {...tabProps}/>}
             {activeTab==='orders'        && <OrdersTab {...tabProps}/>}
             {activeTab==='addresses'     && <AddressesTab {...tabProps}/>}

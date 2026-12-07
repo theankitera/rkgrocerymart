@@ -8,7 +8,11 @@ export function useCategories(){
   const [loading,setLoading]=useState(true);
   const instanceId=useRef(Math.random().toString(36).slice(2)).current;
   const fetch=useCallback(async()=>{
-    const {data}=await supabase.from('categories').select('*,category_images(id,image_url,is_default,sort_order)').eq('is_active',true).order('sort_order');
+    const {data,error}=await supabase.from('categories').select('*,category_images(id,image_url,is_default,sort_order)').eq('is_active',true).order('sort_order');
+    // Fetch fail (network/realtime refetch) par maujooda categories mat mitao —
+    // pehle error par data null hokar list khaali ho jaati thi aur homepage
+    // se saari categories gayab dikhti thi, jabki asal data DB mein tha.
+    if(error){setLoading(false);return;}
     const enrichedCats=(data||[]).map(c=>{const imgs=(c.category_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);const defImg=imgs.find(i=>i.is_default)||imgs[0];return{...c,display_image:defImg?.image_url||c.image_url||null};});
     setCats(enrichedCats);setLoading(false);
   },[]);
@@ -25,7 +29,9 @@ export function useBanners(){
   const [loading,setLoading]=useState(true);
   const instanceId=useRef(Math.random().toString(36).slice(2)).current;
   const fetch=useCallback(async()=>{
-    const {data}=await supabase.from('banners').select('*').eq('is_active',true).order('sort_order');
+    const {data,error}=await supabase.from('banners').select('*').eq('is_active',true).order('sort_order');
+    // Categories jaisa hi: fetch fail par maujooda banners mat mitao.
+    if(error){setLoading(false);return;}
     setBanners(data||[]);setLoading(false);
   },[]);
   useEffect(()=>{
@@ -45,13 +51,17 @@ export function useProducts(options={}){
   const [products,setProducts]=useState([]);
   const [loading,setLoading]=useState(true);
   const [total,setTotal]=useState(0);
+  const [error,setError]=useState(false);
   const instanceId=useRef(Math.random().toString(36).slice(2)).current;
   // BUG FIX: stale-response guard — search/category jaldi badalne par purana
   // (dheema) response naye response ko overwrite nahi karega (admin Products.jsx
   // jaisa hi pattern).
   const loadId=useRef(0);
+  // Aakhri safal fetch ke params — error par faisla isi se hota hai (neeche).
+  const lastOkKey=useRef(null);
   const fetch=useCallback(async()=>{
     const fid=++loadId.current;
+    const key=JSON.stringify([categoryId||null,!!featured,search||'',page,pageSize,sort||'',!!inStockOnly]);
     setLoading(true);
     let q=supabase.from('products')
       .select('*,categories(id,name,slug),product_images(id,image_url,is_default,sort_order)',{count:'exact'})
@@ -83,8 +93,19 @@ export function useProducts(options={}){
       q=q.or(`name.ilike."%${sanitizeSearch(search)}%",description.ilike."%${sanitizeSearch(search)}%",categories.name.ilike."%${sanitizeSearch(search)}%"`);
     const from=(page-1)*pageSize;
     q=fullList?q.limit(1000):q.range(from,from+pageSize-1);
-    const {data,count}=await q;
+    const {data,count,error:fetchError}=await q;
     if(fid!==loadId.current) return; // purana response — ignore
+    if(fetchError){
+      // Fetch fail par pehle data null hokar list khaali ho jaati thi aur
+      // "Koi product nahi mila" dikhta tha, jabki asal mein network fail
+      // hua tha. Wahi params dobara fetch hue hon (realtime refetch) to
+      // maujooda list hi rakho; params badle hon to purani (galat
+      // category/search wali) list mat dikhao — khaali + error flag, taaki
+      // UI sachcha message aur Dobara try button dikha sake.
+      if(key!==lastOkKey.current){setProducts([]);setTotal(0);}
+      setError(true);setLoading(false);return;
+    }
+    lastOkKey.current=key;setError(false);
     const enrichedAll=(data||[]).map(p=>({
       ...p,
       discount:cardDisplayDiscount(p),
@@ -118,7 +139,7 @@ export function useProducts(options={}){
       .subscribe();
     return()=>supabase.removeChannel(ch);
   },[fetch]);
-  return{products,loading,total,totalPages:Math.ceil(total/pageSize),refetch:fetch};
+  return{products,loading,error,total,totalPages:Math.ceil(total/pageSize),refetch:fetch};
 }
 
 // BUG FIX (Critical #1): Admin Settings page (UPI ID, shop name, contact, timings)
@@ -218,9 +239,14 @@ export function useCouponValidator(){
     const clean=(code||'').trim().toUpperCase();
     if(!clean) return{valid:false,reason:'Coupon code daalein'};
     setChecking(true);
+    try{
     const {data,error}=await supabase.from('coupons').select('*').eq('code',clean).eq('is_active',true).maybeSingle();
-    setChecking(false);
-    if(error||!data) return{valid:false,reason:'Coupon code valid nahi hai'};
+    // Network/DB fail par "code valid nahi hai" jhooth hai — data aaya hi
+    // nahi. Sachcha internet-error do taaki customer sahi code ko galat
+    // samajhkar chhod na de; networkError par checkout pehle se applied
+    // coupon bhi nahi hatata.
+    if(error) return{valid:false,networkError:true,reason:'Coupon check nahi ho paya — internet check karke dobara try karein'};
+    if(!data) return{valid:false,reason:'Coupon code valid nahi hai'};
     if(data.expiry_date&&new Date(data.expiry_date)<new Date(new Date().toDateString())) return{valid:false,reason:'Coupon expire ho chuka hai'};
     if(data.usage_limit!=null&&(data.used_count||0)>=data.usage_limit) return{valid:false,reason:'Coupon ki usage limit khatam ho gayi'};
     if(data.min_order&&orderTotal<data.min_order) return{valid:false,reason:`Minimum order ₹${data.min_order} hona chahiye`};
@@ -235,7 +261,11 @@ export function useCouponValidator(){
     if((data.product_ids||[]).length||(data.category_ids||[]).length){
       if(!productIds.length) return{valid:false,reason:'Ye coupon specific products ke liye hai — cart mein kuch daalein'};
       if((data.category_ids||[]).length){
-        const {data:prods}=await supabase.from('products').select('id,category_id').in('id',productIds);
+        const {data:prods,error:prodError}=await supabase.from('products').select('id,category_id').in('id',productIds);
+        // Category fetch fail ho to catIds khaali rehkar coupon galat
+        // reject ho jaata tha ("cart items par nahi chalta") jabki data
+        // aaya hi nahi tha — sachcha internet-error do, coupon apply mat karo.
+        if(prodError) return{valid:false,networkError:true,reason:'Coupon check nahi ho paya — internet check karke dobara try karein'};
         (prods||[]).forEach(p=>{if(p.category_id)catIds.push(p.category_id);});
       }
       const inProducts=(data.product_ids||[]).length?productIds.some(id=>(data.product_ids||[]).includes(id)):true;
@@ -247,6 +277,11 @@ export function useCouponValidator(){
     // S-M3: percent discount ko admin-set max_discount se cap karo (display == charged)
     const finalDiscount=Math.min(discount,data.max_discount ?? Infinity,orderTotal);
     return{valid:true,code:data.code,discount:finalDiscount,coupon:data};
+    }catch(e){
+      // Exception par pehle checking hamesha true atka rehta tha aur
+      // customer ko koi message hi nahi aata tha.
+      return{valid:false,networkError:true,reason:'Coupon check nahi ho paya — internet check karke dobara try karein'};
+    }finally{setChecking(false);}
   },[]);
   return{validate,checking};
 }
@@ -261,7 +296,7 @@ export function useHomeSections(){
   const [loading,setLoading]=useState(true);
   const fetch=useCallback(async()=>{
     try{
-      const {data}=await supabase.from('products')
+      const {data,error}=await supabase.from('products')
         .select('*,categories(id,name,slug),product_images(id,image_url,is_default,sort_order)')
         .eq('is_active',true)
         .order('is_featured',{ascending:false})
@@ -270,6 +305,10 @@ export function useHomeSections(){
         // the — purane discount wale products kabhi nahi aate the. 300 tak
         // poora catalogue (~153) aa jata hai; usse upar pagination chahiye.
         .limit(300);
+      // Fetch fail par Flash Sale/Deals/Best Sellers khaali mat karo —
+      // pehle error par data null hokar saare home sections gayab ho
+      // jaate the. Maujooda sections hi dikhte rahein.
+      if(error){setLoading(false);return;}
       const enriched=(data||[]).map(p=>{
         const imgs=(p.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);
         return{
@@ -320,6 +359,10 @@ export function useHomepageConfig(){
   const [configured,setConfigured]=useState(false);
   const [loading,setLoading]=useState(true);
   const instanceId=useRef(Math.random().toString(36).slice(2)).current;
+  // Ek baar asal config aa jaaye to baad ke fetch error par DEFAULT order
+  // par mat giro — admin ke band kiye sections dobara dikhne lagte the.
+  // Default fallback sirf pehle load ke liye hai (table missing/empty).
+  const loadedRef=useRef(false);
   const fetch=useCallback(async()=>{
     try{
       // Saare rows (enabled + disabled) — taaki aggregate fallback ko pata ho ki
@@ -335,13 +378,18 @@ export function useHomepageConfig(){
         // drag karke kahin bhi rakh sakta hai — ad strips categories ke beech bhi).
         setSections(data.map(s=>({key:s.section_key,ad_strip_id:s.ad_strip_id||null,category_id:s.category_id||null,enabled:s.enabled!==false})));
         setConfigured(true);
+        loadedRef.current=true;
+      }else if(error&&loadedRef.current){
+        // Realtime refetch fail — maujooda config hi rakho.
       }else{
         setSections(DEFAULT_HOMEPAGE_SECTIONS);
         setConfigured(false);
       }
     }catch(_){
-      setSections(DEFAULT_HOMEPAGE_SECTIONS);
-      setConfigured(false);
+      if(!loadedRef.current){
+        setSections(DEFAULT_HOMEPAGE_SECTIONS);
+        setConfigured(false);
+      }
     }
     setLoading(false);
   },[]);
@@ -383,7 +431,9 @@ export function useAdStrips(){
         .select('id,title,position,homepage_ad_images(id,image_url,link_type,link_value,sort_order,is_active)')
         .eq('is_active',true)
         .order('position',{ascending:true});
-      if(error)return;
+      // Error par loading band karo (pehle return se loading hamesha
+      // true atka rehta tha) aur maujooda strips mat mitao.
+      if(error){setLoading(false);return;}
       const out=(data||[])
         .map(s=>({
           ...s,
@@ -509,11 +559,13 @@ function getSearchIndex(){
         }
         return index;
       })
-      .catch(()=>{
+      .catch(err=>{
         // Transient Supabase/network error ko empty catalogue ki tarah cache
-        // mat karo — agla keystroke dobara try kar sakega.
+        // mat karo — agla keystroke dobara try kar sakega. Error aage bhi
+        // bhejo: pehle [] laut-ta tha, isliye search fail hone par bhi
+        // "koi product nahi mila" dikhta tha jabki data aaya hi nahi tha.
         if(generation===searchIndexGeneration) searchIndexPromise=null;
-        return[];
+        throw err;
       });
   }
   return searchIndexPromise;
@@ -522,9 +574,12 @@ function getSearchIndex(){
 export function useSearch(query,active){
   const [results,setResults]=useState([]);
   const [loading,setLoading]=useState(false);
+  const [error,setError]=useState(false);
   const [refreshTick,setRefreshTick]=useState(0);
   const timer=useRef(null);
   const loadId=useRef(0);
+  // Aakhri safal search ki query — error par faisla isi se hota hai (neeche).
+  const lastOkKey=useRef(null);
   const instanceId=useRef(Math.random().toString(36).slice(2)).current;
 
   useEffect(()=>{
@@ -544,15 +599,28 @@ export function useSearch(query,active){
     const fid=++loadId.current;
     // Bug fix #4: don't run search queries at all when the search UI isn't active
     // (e.g. checkout/detail/success pages) — avoids needless background Supabase calls.
-    if(!active||!query||query.trim().length<2){setResults([]);setLoading(false);return;}
+    if(!active||!query||query.trim().length<2){setResults([]);setLoading(false);setError(false);lastOkKey.current=null;return;}
     clearTimeout(timer.current);
     timer.current=setTimeout(async()=>{
       if(fid!==loadId.current) return;
       setLoading(true);
-      const rawWords=normalizeSearchText(query).split(' ').filter(Boolean);
+      const key=normalizeSearchText(query);
+      const rawWords=key.split(' ').filter(Boolean);
       const kept=rawWords.filter(w=>!SEARCH_STOPWORDS.has(w));
       const words=kept.length?kept:rawWords;
-      const index=await getSearchIndex();
+      let index;
+      try{
+        index=await getSearchIndex();
+      }catch{
+        if(fid!==loadId.current) return;
+        // Search index load fail ho to "koi product nahi mila" mat bolo.
+        // Wahi query dobara fetch hui ho (realtime refetch) to maujooda
+        // results hi rakho; query badli ho to purani galat-query list ki
+        // jagah khaali + error flag, taaki UI sachcha message aur Dobara
+        // try button dikha sake (useProducts jaisa hi niyam).
+        if(key!==lastOkKey.current) setResults([]);
+        setError(true);setLoading(false);return;
+      }
       if(fid!==loadId.current) return;
       // Har query-word haystack mein substring hona chahiye ("lal aloo" →
       // "Lal Aloo" milega, "Haldiram Aloo Bhujia" bhi; "aalu" → "Aloo" milega).
@@ -570,9 +638,13 @@ export function useSearch(query,active){
         if(units.length<2)return[p];
         return units.map(u=>({...p,_searchUnit:u.label,_cardKey:`${p.id}::${u.label}`}));
       }));
+      lastOkKey.current=key;setError(false);
       setLoading(false);
     },350);
     return()=>clearTimeout(timer.current);
   },[query,active,refreshTick]);
-  return{results,loading};
+  // Dobara try: index fetch fail par cache/promise saaf ho chuka hota hai,
+  // isliye effect dobara chalana hi fresh fetch hai.
+  const refetch=()=>{setLoading(true);setRefreshTick(t=>t+1);};
+  return{results,loading,error,refetch};
 }

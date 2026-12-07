@@ -109,7 +109,10 @@
       .order('is_default', { ascending: false })
       .order('created_at', { ascending: false });
 
-    if (error) { console.error('[RKProfile] loadAddresses:', error.message); return []; }
+    // Error par [] nahi, null: khaali list ka matlab "koi address nahi"
+    // hota hai — network fail par wahi jhootha empty dikhta tha. Caller
+    // null ko load-fail samjhe (checkout pehle se null-safe hai).
+    if (error) { console.error('[RKProfile] loadAddresses:', error.message); return null; }
     return data || [];
   }
 

@@ -37,7 +37,7 @@
 
   function getDB() { return window.sb || window.supabase; }
 
-  async function subscribe() {
+  async function subscribeInternal() {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
       throw new Error('Push not supported in this browser');
     }
@@ -45,26 +45,41 @@
     if (!VAPID_KEY) throw new Error('VAPID key missing — push setup nahi hua');
     const reg = await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
+    let created = false;
     if (!sub) {
       sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(VAPID_KEY),
       });
+      created = true;
     }
-    return sub;
+    return { sub, created };
+  }
+
+  async function subscribe() {
+    return (await subscribeInternal()).sub;
   }
 
   async function save(userId) {
-    const sub = await subscribe();
+    const { sub, created } = await subscribeInternal();
     const db = getDB();
-    if (!db) throw new Error('Supabase client missing');
-    const { error } = await db.from('push_subscriptions').upsert({
-      user_id: userId,
-      endpoint: sub.endpoint,
-      keys: (sub.toJSON() && sub.toJSON().keys) || {},
-      updated_at: new Date().toISOString(),
-    }, { onConflict: 'endpoint' });
-    if (error) throw error;
+    try {
+      if (!db) throw new Error('Supabase client missing');
+      const { error } = await db.from('push_subscriptions').upsert({
+        user_id: userId,
+        endpoint: sub.endpoint,
+        keys: (sub.toJSON() && sub.toJSON().keys) || {},
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'endpoint' });
+      if (error) throw error;
+    } catch (err) {
+      // DB mein save nahi hua to nayi browser subscription bhi wapas lo —
+      // warna reload par toggle ON dikhega lekin push kabhi aayega nahi
+      // (server ke paas endpoint hi nahi hai). Pehle se maujood subscription
+      // ko haath nahi lagate, wo kisi aur account ki ho sakti hai.
+      if (created) { try { await sub.unsubscribe(); } catch (_) { /* ignore */ } }
+      throw err;
+    }
     return true;
   }
 
@@ -76,8 +91,22 @@
       if (reg) sub = await reg.pushManager.getSubscription();
     } catch (_) { /* ignore */ }
     if (sub) {
-      if (db) await db.from('push_subscriptions').delete().eq('endpoint', sub.endpoint).catch(() => {});
-      await sub.unsubscribe().catch(() => {});
+      // BUG FIX: Supabase query builder par .catch() hota hi nahi (sirf
+      // .then hai) — pehle yahan .catch lagane se TypeError aata tha,
+      // unsubscribe tak code pahunchta hi nahi tha aur notification band
+      // karna hamesha fail hota tha. Ab delete sahi se await hota hai;
+      // delete fail ho jaye tab bhi browser unsubscribe rukta nahi —
+      // bachi hui stale row agle push par 404/410 se saaf ho jaati hai
+      // (api/_notify.js).
+      if (db) {
+        try { await db.from('push_subscriptions').delete().eq('endpoint', sub.endpoint); }
+        catch (_) { /* stale row baad mein saaf hogi */ }
+      }
+      // Unsubscribe asal mein fail ho to jhootha success mat do — UI
+      // toggle ON hi rahega aur user dobara try kar sakega.
+      let ok = true;
+      try { ok = await sub.unsubscribe(); } catch (_) { ok = false; }
+      if (ok === false) throw new Error('Notification band nahi hua — dobara try karein');
     }
     return true;
   }

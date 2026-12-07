@@ -622,11 +622,11 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
   );
 }
 
-function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,shopIsLoading,isSearchActive,searchResults,shopTotal,inStockOnly,setInStockOnly,search,sortBy,setSortBy,cart,addToCart,updQty,onDetail,totalPages,shopPage,setShopPage,onSidebarPick,wishlistIds,onWishlist}){
+function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,shopIsLoading,shopError,onRetryShop,isSearchActive,searchResults,shopTotal,inStockOnly,setInStockOnly,search,sortBy,setSortBy,cart,addToCart,updQty,onDetail,totalPages,shopPage,setShopPage,onSidebarPick,wishlistIds,onWishlist}){
   const prods=visibleShopProds;
   const isLoading=shopIsLoading;
   const activeCatName=allCats.find(c=>c.id===activeCatId)?.name||'All Products';
-  const countLabel=isLoading?'Loading…':(inStockOnly?`${isSearchActive?prods.length:shopTotal} in stock`:`${isSearchActive?searchResults.length:shopTotal} Products`);
+  const countLabel=isLoading?'Loading…':(shopError&&prods.length===0?'Products load nahi hue':(inStockOnly?`${isSearchActive?prods.length:shopTotal} in stock`:`${isSearchActive?searchResults.length:shopTotal} Products`));
   return(
     <div className="flex items-start max-w-site mx-auto px-4 md:px-7">
       <DesktopSidebar allCats={allCats} activeCatId={activeCatId} catEmoji={catEmoji} counts={catCounts} onPick={onSidebarPick}/>
@@ -652,11 +652,17 @@ function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,sh
           {isLoading
             ?<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4" aria-busy="true" aria-label="Products load ho rahe hain">{[...Array(8)].map((_,i)=><SkelCard key={i}/>)}</div>
             :prods.length===0
-              ?<div className="text-center py-16">
-                <div style={{fontSize:'3rem'}}>🔍</div>
-                <p className="mt-2.5 font-semibold font-poppins text-sm" style={{color:'var(--gray)'}}>"{search||activeCatName}" mein koi product nahi mila</p>
-                {inStockOnly&&<button onClick={()=>setInStockOnly(false)} className="text-xs font-bold font-poppins mt-2" style={{color:'var(--primary)'}}>"In stock only" filter hataayein</button>}
-              </div>
+              ?shopError
+                ?<div className="text-center py-16">
+                  <div style={{fontSize:'3rem'}}>📡</div>
+                  <p className="mt-2.5 font-semibold font-poppins text-sm" style={{color:'var(--gray)'}}>Products load nahi hue — internet check karke dobara try karein</p>
+                  <button onClick={onRetryShop} className="text-xs font-bold font-poppins mt-3 px-4 py-2 rounded-xl text-white" style={{background:'var(--primary-dark)'}}>Dobara try karein</button>
+                </div>
+                :<div className="text-center py-16">
+                  <div style={{fontSize:'3rem'}}>🔍</div>
+                  <p className="mt-2.5 font-semibold font-poppins text-sm" style={{color:'var(--gray)'}}>"{search||activeCatName}" mein koi product nahi mila</p>
+                  {inStockOnly&&<button onClick={()=>setInStockOnly(false)} className="text-xs font-bold font-poppins mt-2" style={{color:'var(--primary)'}}>"In stock only" filter hataayein</button>}
+                </div>
               :<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4">{prods.map(p=><PCard key={p._cardKey||p.id} p={p} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>)}</div>
           }
           {/* Ek-akshar search par list useProducts se aati hai (search hook
@@ -1393,7 +1399,7 @@ export default function App(){
   const {cats,loading:catsLoading}=useCategories();
   const {banners,loading:bannersLoading}=useBanners();
   // Bug fix #4: only let the search hook run while the search UI is actually active/visible
-  const {results:searchResults,loading:searchLoading}=useSearch(search,!searchDisabled);
+  const {results:searchResults,loading:searchLoading,error:searchFetchError,refetch:refetchSearch}=useSearch(search,!searchDisabled);
 
   // #34 fix: locked pages (checkout/detail/success) par search clear karna
   // band kar diya — useSearch pehle se gated hai (locked pages par query run
@@ -1506,13 +1512,22 @@ export default function App(){
     // hoti hai — useProducts ko full-list fetch par mat bhejo.
     inStockOnly:inStockOnly&&search.trim().length<=1,
   };
-  const {products:shopProds,loading:shopLoading,total:shopTotal,totalPages}=useProducts(shopOpts);
+  const {products:shopProds,loading:shopLoading,error:shopFetchError,total:shopTotal,totalPages,refetch:refetchShop}=useProducts(shopOpts);
 
   // Module 4: shared derived state for the listing page (desktop + mobile
   // both read from this so sort/filter/search logic isn't duplicated).
   const isSearchActive=search.trim().length>1;
   const rawShopProds=isSearchActive?searchResults:shopProds;
   const shopIsLoading=isSearchActive?searchLoading:shopLoading;
+  // Search active ho to list search hook se aati hai — useProducts ka error
+  // wahan mat dikhao, warna sahi search results ke saath galat message aayega.
+  // Search index load fail ho to wahi sachcha error + Dobara try dikhao,
+  // "koi product nahi mila" nahi. Results maujood hon (realtime refetch
+  // fail) to error chhupao — list sahi hai, sirf taaza nahi.
+  const shopError=isSearchActive
+    ?searchFetchError&&searchResults.length===0
+    :shopFetchError&&shopProds.length===0;
+  const retryShop=isSearchActive?refetchSearch:refetchShop;
   const visibleShopProds=sortFilterProds(rawShopProds);
 
   // Featured products for home
@@ -1818,16 +1833,37 @@ export default function App(){
   // rahein.
   const [wishlist,setWishlist]=useState([]);
   const [wishlistBusy,setWishlistBusy]=useState(false);
+  // State mein abhi kiski rows hain ('guest' ya user uid) — load fail par
+  // usi user/guest ki maujooda rows rakhein, dusre account ki na dikhayein.
+  const wishlistOwnerRef=useRef('guest');
+  const wishlistLoadErrorUidRef=useRef(null);
   // #18 fix: guest wishlist localStorage mein (login zaroori nahi)
   const loadGuestWishlist=()=>{
     try{ const g=JSON.parse(localStorage.getItem('rk_guest_wishlist')||'[]'); return Array.isArray(g)?g.filter(id=>id):[]; }catch{ return []; }
   };
   useEffect(()=>{
-    if(!user){setWishlist(loadGuestWishlist().map(id=>({product_id:id})));return;}
+    if(!user){wishlistOwnerRef.current='guest';wishlistLoadErrorUidRef.current=null;setWishlist(loadGuestWishlist().map(id=>({product_id:id})));return;}
     let cancelled=false;
     (async()=>{
-      const {data}=await supabase.from('wishlist').select('*').eq('user_id',user.uid).order('created_at',{ascending:false});
+      const {data,error}=await supabase.from('wishlist').select('*').eq('user_id',user.uid).order('created_at',{ascending:false});
       if(cancelled)return;
+      if(error){
+        // Load fail ko khaali wishlist mat mano: hearts gayab ho jaate the aur
+        // guest merge bina jaane pehle se DB mein maujood items dobara insert
+        // karne ki koshish karta tha (duplicate/error). Maujooda rows rakho;
+        // state dusre account ki ho to sirf guest hearts dikhao. Toast ek
+        // baar per user (auth refresh par effect dobara chalta hai).
+        if(wishlistOwnerRef.current!==user.uid&&wishlistOwnerRef.current!=='guest'){
+          wishlistOwnerRef.current='guest';
+          setWishlist(loadGuestWishlist().map(id=>({product_id:id})));
+        }
+        if(wishlistLoadErrorUidRef.current!==user.uid){
+          wishlistLoadErrorUidRef.current=user.uid;
+          showToast('Wishlist load nahi hui — internet check karke page refresh karein');
+        }
+        return;
+      }
+      wishlistLoadErrorUidRef.current=null;
       let rows=data||[];
       // Guest wishlist (localStorage) ko login par DB mein merge karo
       const guest=loadGuestWishlist();
@@ -1859,7 +1895,7 @@ export default function App(){
         const pending=guest.filter(id=>!mergedIds.has(id)).map(id=>({product_id:id}));
         if(pending.length) rows=[...pending,...rows];
       }
-      if(!cancelled)setWishlist(rows);
+      if(!cancelled){wishlistOwnerRef.current=user.uid;setWishlist(rows);}
     })();
     return()=>{cancelled=true;};
   },[user]);
@@ -1923,12 +1959,28 @@ export default function App(){
   // price_alerts table (user_id, product_id) + DB trigger notify_price_alerts:
   // admin price kam kare ya stock 0->>0 ho to notifications table me insert.
   const [priceAlerts,setPriceAlerts]=useState([]);
+  const priceAlertsOwnerRef=useRef(null);
+  const priceAlertsLoadErrorUidRef=useRef(null);
   useEffect(()=>{
-    if(!user){setPriceAlerts([]);return;}
+    if(!user){priceAlertsOwnerRef.current=null;priceAlertsLoadErrorUidRef.current=null;setPriceAlerts([]);return;}
     let cancelled=false;
     (async()=>{
-      const {data}=await supabase.from('price_alerts').select('product_id').eq('user_id',user.uid);
-      if(!cancelled)setPriceAlerts((data||[]).map(d=>d.product_id));
+      const {data,error}=await supabase.from('price_alerts').select('product_id').eq('user_id',user.uid);
+      if(cancelled)return;
+      if(error){
+        // Load fail par bell state khaali mat karo — pehle se lage alerts
+        // band dikhte the. Usi user ki maujooda state rakho, dusre account
+        // ki ho to saaf karo; toast ek baar per user.
+        if(priceAlertsOwnerRef.current!==user.uid){priceAlertsOwnerRef.current=null;setPriceAlerts([]);}
+        if(priceAlertsLoadErrorUidRef.current!==user.uid){
+          priceAlertsLoadErrorUidRef.current=user.uid;
+          showToast('Price alerts load nahi hue — internet check karke page refresh karein');
+        }
+        return;
+      }
+      priceAlertsLoadErrorUidRef.current=null;
+      priceAlertsOwnerRef.current=user.uid;
+      setPriceAlerts((data||[]).map(d=>d.product_id));
     })();
     return()=>{cancelled=true;};
   },[user]);
@@ -1938,13 +1990,13 @@ export default function App(){
     const has=priceAlerts.includes(id);
     if(has){
       const {error}=await supabase.from('price_alerts').delete().eq('user_id',user.uid).eq('product_id',id);
-      if(!error){setPriceAlerts(l=>l.filter(x=>x!==id));showToast('Price alert band — hata diya 🔕');}
+      if(!error){priceAlertsOwnerRef.current=user.uid;setPriceAlerts(l=>l.filter(x=>x!==id));showToast('Price alert band — hata diya 🔕');}
       else showToast('Alert update nahi hua — dobara try karein');
     }else{
       const {error}=await supabase.from('price_alerts').insert({user_id:user.uid,product_id:id});
-      if(!error){setPriceAlerts(l=>[...l,id]);showToast('Price drop / back-in-stock par notify karenge 🔔');}
+      if(!error){priceAlertsOwnerRef.current=user.uid;setPriceAlerts(l=>[...l,id]);showToast('Price drop / back-in-stock par notify karenge 🔔');}
       // 23505 = pehle se alert hai (double-tap race) — state sync karo, fail mat mano
-      else if(error&&error.code==='23505'){setPriceAlerts(l=>[...l,id]);showToast('Price drop / back-in-stock par notify karenge 🔔');}
+      else if(error&&error.code==='23505'){priceAlertsOwnerRef.current=user.uid;setPriceAlerts(l=>[...l,id]);showToast('Price drop / back-in-stock par notify karenge 🔔');}
       else showToast('Alert update nahi hua — dobara try karein');
     }
   };
@@ -2243,7 +2295,7 @@ export default function App(){
           <>
             <div className="d-view"><DesktopShop
               allCats={allCats} activeCatId={activeCatId} catEmoji={catEmoji} catCounts={catCounts}
-              visibleShopProds={visibleShopProds} shopIsLoading={shopIsLoading}
+              visibleShopProds={visibleShopProds} shopIsLoading={shopIsLoading} shopError={shopError} onRetryShop={retryShop}
               isSearchActive={isSearchActive} searchResults={searchResults} shopTotal={shopTotal}
               inStockOnly={inStockOnly} setInStockOnly={toggleInStockOnly} search={search}
               sortBy={sortBy} setSortBy={changeSort}
@@ -2263,7 +2315,7 @@ export default function App(){
                 <div className="flex items-center justify-between gap-2 mb-2.5">
                   <div className="min-w-0">
                     <div className="font-extrabold font-poppins text-sm" style={{color:'var(--dark)'}} role="status" aria-live="polite">
-                      {shopIsLoading?'Loading…':(inStockOnly?`${isSearchActive?visibleShopProds.length:shopTotal} in stock`:`${isSearchActive?searchResults.length:shopTotal} products`)}
+                      {shopIsLoading?'Loading…':(shopError&&visibleShopProds.length===0?'Products load nahi hue':(inStockOnly?`${isSearchActive?visibleShopProds.length:shopTotal} in stock`:`${isSearchActive?searchResults.length:shopTotal} products`))}
                     </div>
                     <div className="text-[11px] font-poppins truncate" style={{color:'var(--gray)'}}>{allCats.find(c=>c.id===activeCatId)?.name||'All'}{search?` • "${search}"`:''}</div>
                   </div>
@@ -2280,11 +2332,17 @@ export default function App(){
                       ?<div className="grid grid-cols-2 gap-2.5">
                         {visibleShopProds.map(p=><PCard key={p._cardKey||p.id} p={p} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={openDetail} wishlistIds={wishlistIds} onWishlist={toggleWishlist}/>)}
                       </div>
-                      :<div className="text-center py-10">
-                        <div style={{fontSize:'3rem'}}>🔍</div>
-                        <p className="mt-2 text-[0.88rem] font-semibold font-poppins" style={{color:'var(--gray)'}}>Koi product nahi mila</p>
-                        {inStockOnly&&<button onClick={()=>toggleInStockOnly(false)} className="text-xs font-bold font-poppins mt-2" style={{color:'var(--primary)'}}>"In stock only" filter hataayein</button>}
-                      </div>
+                      :shopError
+                        ?<div className="text-center py-10">
+                          <div style={{fontSize:'3rem'}}>📡</div>
+                          <p className="mt-2 text-[0.88rem] font-semibold font-poppins" style={{color:'var(--gray)'}}>Products load nahi hue — internet check karke dobara try karein</p>
+                          <button onClick={retryShop} className="text-xs font-bold font-poppins mt-3 px-4 py-2 rounded-xl text-white" style={{background:'var(--primary-dark)'}}>Dobara try karein</button>
+                        </div>
+                        :<div className="text-center py-10">
+                          <div style={{fontSize:'3rem'}}>🔍</div>
+                          <p className="mt-2 text-[0.88rem] font-semibold font-poppins" style={{color:'var(--gray)'}}>Koi product nahi mila</p>
+                          {inStockOnly&&<button onClick={()=>toggleInStockOnly(false)} className="text-xs font-bold font-poppins mt-2" style={{color:'var(--primary)'}}>"In stock only" filter hataayein</button>}
+                        </div>
                     }
                   </>
                 }

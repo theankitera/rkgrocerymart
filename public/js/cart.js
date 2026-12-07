@@ -41,7 +41,12 @@
   async function dbLoad(userId) {
     const { data, error } = await getDB()
       .from('cart_items').select('*').eq('user_id', userId);
-    if (error) { console.error('[RKCart] dbLoad:', error.message); return []; }
+    // BUG FIX: error par [] return karna "DB cart khaali hai" jaisa lagta
+    // tha — mergeGuestCart guest items ko khaali list par merge karke
+    // localStorage saaf kar deta tha, chahe DB write fail hi kyun na hua
+    // ho, aur asal DB items bhi screen se gayab ho jaate the. Ab error
+    // par null, taaki caller asal khaali cart aur fail mein farq kare.
+    if (error) { console.error('[RKCart] dbLoad:', error.message); return null; }
     return (data || []).map(r => ({
       id: r.product_id, name: r.name, unit: r.unit,
       price: r.price, old: r.old_price, e: r.emoji,
@@ -170,6 +175,17 @@
 
     const dbItems = await dbLoad(userId);
 
+    // DB load fail (network/server): guest cart localStorage mein rehne do
+    // aur upsert queue kar do — online/reload par asal merge hoga. Pehle
+    // fail ko khaali DB mankar guest items merge + LS clear ho jaata tha,
+    // isliye save na hue items hamesha ke liye gayab ho sakte the.
+    if (dbItems === null) {
+      if (guestItems.length) {
+        for (const g of guestItems) await _queueAction({ type: 'upsert', userId, item: g });
+      }
+      return guestItems;
+    }
+
     if (!guestItems.length) return dbItems; // kuch merge nahi karna, bas DB items return
 
     const merged = [...dbItems];
@@ -183,12 +199,21 @@
       }
     }
 
-    // Save merged back to Supabase
+    // Save merged back to Supabase. Koi upsert fail ho to guest cart
+    // localStorage mein rehne do (agla login/reload dobara merge karega,
+    // max-qty wala merge idempotent hai) aur network fail queue kar do —
+    // pehle bina check lsClear() ho jaata tha, save na hue guest items
+    // hamesha ke liye gayab ho sakte the.
+    let allSaved = true;
     for (const item of merged) {
-      await dbUpsert(userId, item);
+      const err = await dbUpsert(userId, item);
+      if (err) {
+        allSaved = false;
+        if (_isNetworkError(err)) await _queueAction({ type: 'upsert', userId, item });
+      }
     }
 
-    lsClear();
+    if (allSaved) lsClear();
     return merged; // return karo, dobara load mat karo
   }
 

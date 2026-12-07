@@ -94,7 +94,9 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   const handleApplyCoupon=async()=>{
     setCouponError('');
     const result=await validateCoupon(couponCode,cartTotal,{userId:user?.uid,productIds:cart.map(i=>i.id)});
-    if(!result.valid){setCouponError(result.reason);setAppliedCoupon(null);return;}
+    // Network fail par pehle se applied coupon mat hatao — code galat
+    // sabit nahi hua, sirf check nahi ho paya. Asal invalid par hi hatao.
+    if(!result.valid){setCouponError(result.reason);if(!result.networkError)setAppliedCoupon(null);return;}
     setAppliedCoupon({code:result.code,type:result.coupon?.discount_type,value:Number(result.coupon?.discount_value)||0,max:result.coupon?.max_discount??null,min:result.coupon?.min_order??null});
     showToast(`✅ Coupon applied — ₹${result.discount} OFF`);
   };

@@ -95,14 +95,22 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   const [rvSending,setRvSending]=useState(false);
   const rvBusyRef=useRef(false); // double-click guard — state update se pehle dusra click bhi ruk jaye
   const [rvMsg,setRvMsg]=useState(null); // {ok,text} — submit ka success/error feedback
+  const [rvLoading,setRvLoading]=useState(true);
+  const [rvLoadError,setRvLoadError]=useState(false);
   const loadReviews=useCallback(async (pid)=>{
+    setRvLoading(true);
     try{
-      const {data}=await supabase.from('reviews')
+      const {data,error}=await supabase.from('reviews')
         .select('customer_name,rating,comment,admin_reply,created_at')
         .eq('product_id',pid).eq('status','approved')
         .order('created_at',{ascending:false}).limit(20);
+      // Load fail par jhootha "Abhi koi review nahi (0)" mat dikhao aur
+      // pehle se dikh rahe reviews bhi mat mitao — error alag se batao.
+      if(error){ setRvLoadError(true); return; }
       setReviews(data||[]);
-    }catch(_){/* ignore */}
+      setRvLoadError(false);
+    }catch(_){ setRvLoadError(true); }
+    finally{ setRvLoading(false); }
   },[]);
   useEffect(()=>{ loadReviews(product.id); },[product.id,loadReviews]);
 
@@ -344,7 +352,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
           {/* ── Customer Reviews ── */}
           <div className="mt-6 pt-6" style={{borderTop:'1px solid var(--border)'}}>
             <p className="text-sm font-bold font-poppins mb-1" style={{color:'var(--dark)'}}>
-              ⭐ Customer Reviews <span style={{color:'var(--gray)',fontWeight:600}}>({reviews.length})</span>
+              ⭐ Customer Reviews {(!rvLoading&&!rvLoadError||reviews.length>0)&&<span style={{color:'var(--gray)',fontWeight:600}}>({reviews.length})</span>}
             </p>
 
             {/* Submit form (login required) */}
@@ -391,6 +399,13 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                   )}
                 </div>
               ))
+              :rvLoading
+              ?<p className="text-xs font-poppins text-center mt-4" style={{color:'var(--gray)'}}>Reviews load ho rahe hain…</p>
+              :rvLoadError
+              ?<div className="text-center mt-4">
+                <p className="text-xs font-poppins" style={{color:'var(--gray)'}}>Reviews load nahi hue — internet check karke dobara try karein.</p>
+                <button type="button" onClick={()=>loadReviews(product.id)} className="mt-2 text-xs font-bold font-poppins rounded-xl px-4 py-2" style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>Dobara try karein</button>
+              </div>
               :<p className="text-xs font-poppins text-center mt-4" style={{color:'var(--gray)'}}>Abhi koi review nahi — pehle aap likhein! ✍️</p>
             }
           </div>
