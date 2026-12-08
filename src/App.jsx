@@ -510,7 +510,7 @@ function Footer({shopSettings,onNav}){
   );
 }
 
-function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBannerIdx,bannerWrapRef,handleBannerClick,homeSections,homeLoading,cart,addToCart,updQty,onDetail,cats,catsLoading,catEmoji,sectionProds,sectionProdsReady,featLoading,featuredProds,dbReviews,shopSettings,showToast,setPage,onSeeAllShop,onPickCategory,wishlistIds,onWishlist,adStrips,onAdClick}){
+function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBannerIdx,bannerWrapRef,handleBannerClick,homeSections,homeLoading,cart,addToCart,updQty,onDetail,cats,catsLoading,catEmoji,sectionProds,sectionProdsReady,sectionProdsError,onRetrySectionProds,featLoading,featuredProds,dbReviews,shopSettings,showToast,setPage,onSeeAllShop,onPickCategory,wishlistIds,onWishlist,adStrips,onAdClick}){
   return(
     <div className="max-w-site mx-auto px-2 md:px-8 pt-4 pb-6 md:pb-8">
       {/* Admin Homepage Builder: sections configured order mein + sirf enabled walay */}
@@ -533,7 +533,12 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
               <div key={c.id}>
                 <h2 className="mb-3"><TitlePill>{c.name}</TitlePill></h2>
                 <div className="rounded-2xl p-5 text-center" style={{background:'var(--card-bg)'}}>
-                  <p className="text-xs font-poppins" style={{color:'var(--gray)'}}>Is category ke products jald aa rahe hain 🛒</p>
+                  {sectionProdsError
+                    ?<>
+                      <p className="text-xs font-poppins" style={{color:'var(--gray)'}}>Products load nahi hue — internet check karke dobara try karein</p>
+                      <button onClick={onRetrySectionProds} className="text-xs font-bold font-poppins mt-3 px-4 py-2 rounded-xl text-white" style={{background:'var(--primary-dark)'}}>Dobara try karein</button>
+                    </>
+                    :<p className="text-xs font-poppins" style={{color:'var(--gray)'}}>Is category ke products jald aa rahe hain 🛒</p>}
                 </div>
               </div>
             );
@@ -1610,13 +1615,18 @@ export default function App(){
   // par `items` undefined rehta aur rail hamesha skeleton dikhati thi. Ab ready
   // hone par undefined/[] dono ko empty state milta hai.
   const [sectionProdsReady,setSectionProdsReady]=useState(false);
+  // Fetch kabhi safal hi na hua ho aur retry bhi khatm ho jaayein to error
+  // flag — rail jhootha "products jald aa rahe hain" nahi bolegi, sachcha
+  // load-error + Dobara try dikhega (useProducts/useSearch jaisa niyam).
+  const [sectionProdsError,setSectionProdsError]=useState(false);
+  const [sectionRetryTick,setSectionRetryTick]=useState(0);
+  const sectionLoadedRef=useRef(false);
   useEffect(()=>{
     if(!cats.length)return;
     let cancelled=false;
-    (async()=>{
-      // try/catch: query fail hone par bhi ready=true set hota hai — warna saari
-      // category rails hamesha skeleton dikhati rehti thin (useHomeSections jaisa
-      // pattern). limit(1000): PostgREST/Supabase ka default cap — catalog 1000
+    let retryTimer=null;
+    const load=async(attempt)=>{
+      // limit(1000): PostgREST/Supabase ka default cap — catalog 1000
       // se zyada ho to yahan pagination chahiye (aaj ~153 products hain).
       let data=null;
       try{
@@ -1626,8 +1636,21 @@ export default function App(){
           .order('is_featured',{ascending:false})
           .order('created_at',{ascending:false})
           .limit(1000);
+        // Error check hi nahi tha — fetch fail par data null hokar saari
+        // category rails khaali ("jald aa rahe hain") aur sidebar counts 0
+        // ho jaate the, aur koi retry bhi nahi tha (effect sirf cats
+        // badalne par chalta hai). Ab error/exception par seemit retry
+        // (2s/5s/15s, useShopSettings jaisa); maujooda sectionProds
+        // kabhi mit-ta nahi.
+        if(res.error)throw res.error;
         data=res.data;
-      }catch(e){data=null;}
+      }catch(e){
+        if(cancelled)return;
+        const delays=[2000,5000,15000];
+        if(attempt<delays.length){retryTimer=setTimeout(()=>load(attempt+1),delays[attempt]);return;}
+        if(!sectionLoadedRef.current){setSectionProdsError(true);setSectionProdsReady(true);}
+        return;
+      }
       if(cancelled)return;
       const map={};
       for(const pr of (data||[])){
@@ -1646,11 +1669,15 @@ export default function App(){
         if(!map[pr.category_id])map[pr.category_id]=[];
         map[pr.category_id].push(enriched);
       }
+      sectionLoadedRef.current=true;
       setSectionProds(map);
+      setSectionProdsError(false);
       setSectionProdsReady(true);
-    })();
-    return()=>{cancelled=true;};
-  },[cats]);
+    };
+    load(0);
+    return()=>{cancelled=true;clearTimeout(retryTimer);};
+  },[cats,sectionRetryTick]);
+  const retrySectionProds=()=>{setSectionProdsError(false);setSectionProdsReady(false);setSectionRetryTick(t=>t+1);};
 
   // Desktop sidebar category counts — sectionProds (home ke liye pehle se ek
   // hi query me loaded) se derived, koi EXTRA query nahi. Sirf ACTIVE products
@@ -1658,7 +1685,9 @@ export default function App(){
   // sectionProdsReady gate: load hone tak keys undefined rehti hain → badge
   // hidden (0 ka flash nahi aata), ready hone par real count aa jata hai.
   const catCounts={};
-  if(sectionProdsReady){
+  // Load fail (error) par counts mat banao — sidebar mein jhoothe 0 badge
+  // dikhte the jabki data aaya hi nahi tha; badge hidden hi sahi hai.
+  if(sectionProdsReady&&!sectionProdsError){
     // 'all' sirf jaani-pehchani categories ka jod nahi — inactive ya bina
     // category wale active products bhi All Products list mein dikhte hain,
     // isliye sidebar ka All badge aur About page ka product count shop ke
@@ -1905,11 +1934,15 @@ export default function App(){
       // #18 fix: guest wishlist localStorage mein (login zaroori nahi)
       const g=loadGuestWishlist();
       if(g.includes(p.id)){
-        try{ localStorage.setItem('rk_guest_wishlist',JSON.stringify(g.filter(id=>id!==p.id))); }catch{}
+        // Storage fail (private mode/quota) par jhootha success mat bolo:
+        // state badal jaata tha lekin refresh par item wapas aa jaata tha.
+        try{ localStorage.setItem('rk_guest_wishlist',JSON.stringify(g.filter(id=>id!==p.id))); }
+        catch{ showToast('Wishlist update save nahi hua — browser storage check karke dobara try karein'); return; }
         setWishlist(l=>l.filter(w=>w.product_id!==p.id));
         showToast('Wishlist se hata diya 💔');
       }else{
-        try{ localStorage.setItem('rk_guest_wishlist',JSON.stringify([...g,p.id])); }catch{}
+        try{ localStorage.setItem('rk_guest_wishlist',JSON.stringify([...g,p.id])); }
+        catch{ showToast('Wishlist save nahi hui — browser storage check karke dobara try karein'); return; }
         setWishlist(l=>[...l,{product_id:p.id}]);
         showToast(`${p.name} wishlist mein add ho gaya ❤️`);
       }
@@ -1922,7 +1955,8 @@ export default function App(){
       if(existing&&!existing.id){
         // Guest wishlist se aaya row jo DB merge mein save nahi ho paya — local se hatao
         const g=loadGuestWishlist().filter(id=>id!==p.id);
-        try{ localStorage.setItem('rk_guest_wishlist',JSON.stringify(g)); }catch{}
+        try{ localStorage.setItem('rk_guest_wishlist',JSON.stringify(g)); }
+        catch{ showToast('Wishlist update save nahi hua — browser storage check karke dobara try karein'); return; }
         setWishlist(l=>l.filter(w=>w.product_id!==p.id));
         showToast('Wishlist se hata diya 💔');
         return;
@@ -1952,6 +1986,9 @@ export default function App(){
         if(!error&&data&&data[0]){setWishlist(l=>[...l,data[0]]);showToast(`${p.name} wishlist mein add ho gaya ❤️`);}
         else showToast('Wishlist update nahi hua — dobara try karein');
       }
+    }catch{
+      // Network exception par pehle chup-chaap kuch nahi hota tha.
+      showToast('Wishlist update nahi hua — internet check karke dobara try karein');
     }finally{setWishlistBusy(false);}
   };
 
@@ -1965,7 +2002,9 @@ export default function App(){
     if(!user){priceAlertsOwnerRef.current=null;priceAlertsLoadErrorUidRef.current=null;setPriceAlerts([]);return;}
     let cancelled=false;
     (async()=>{
-      const {data,error}=await supabase.from('price_alerts').select('product_id').eq('user_id',user.uid);
+      let data,error;
+      try{({data,error}=await supabase.from('price_alerts').select('product_id').eq('user_id',user.uid));}
+      catch{error={};} // network exception bhi load-fail hai — chup-chaap khaali bell mat dikhao
       if(cancelled)return;
       if(error){
         // Load fail par bell state khaali mat karo — pehle se lage alerts
@@ -1988,31 +2027,46 @@ export default function App(){
     if(!user){openLogin();showToast('Price alerts ke liye login karein 🔐');return;}
     const id=p.id||p;
     const has=priceAlerts.includes(id);
+    try{
     if(has){
       const {error}=await supabase.from('price_alerts').delete().eq('user_id',user.uid).eq('product_id',id);
       if(!error){priceAlertsOwnerRef.current=user.uid;setPriceAlerts(l=>l.filter(x=>x!==id));showToast('Price alert band — hata diya 🔕');}
       else showToast('Alert update nahi hua — dobara try karein');
     }else{
       const {error}=await supabase.from('price_alerts').insert({user_id:user.uid,product_id:id});
-      if(!error){priceAlertsOwnerRef.current=user.uid;setPriceAlerts(l=>[...l,id]);showToast('Price drop / back-in-stock par notify karenge 🔔');}
+      if(!error){priceAlertsOwnerRef.current=user.uid;setPriceAlerts(l=>l.includes(id)?l:[...l,id]);showToast('Price drop / back-in-stock par notify karenge 🔔');}
       // 23505 = pehle se alert hai (double-tap race) — state sync karo, fail mat mano
-      else if(error&&error.code==='23505'){priceAlertsOwnerRef.current=user.uid;setPriceAlerts(l=>[...l,id]);showToast('Price drop / back-in-stock par notify karenge 🔔');}
+      else if(error&&error.code==='23505'){priceAlertsOwnerRef.current=user.uid;setPriceAlerts(l=>l.includes(id)?l:[...l,id]);showToast('Price drop / back-in-stock par notify karenge 🔔');}
       else showToast('Alert update nahi hua — dobara try karein');
     }
+    }catch{showToast('Alert update nahi hua — internet check karke dobara try karein');}
   };
 
   // ── Save for Later (cart drawer): item cart se nikal kar wishlist me ──
   const saveForLater=async item=>{
+    // BUG FIX: try/catch nahi tha — wishlist insert ya cart remove par
+    // network exception aaye to chup-chaap kuch nahi hota tha, customer ko
+    // pata hi nahi chalta tha ki save fail hua. Guest localStorage fail
+    // (quota/private mode) par bhi success toast aakar item cart se nikal
+    // jaata tha aur refresh par wishlist se gayab ho jaata tha.
+    let saved=false;
+    try{
     if(!user){
       // #18 fix: guest ke liye wishlist localStorage mein
       const g=loadGuestWishlist();
-      if(!g.includes(item.id)){ try{ localStorage.setItem('rk_guest_wishlist',JSON.stringify([...g,item.id])); }catch{} setWishlist(l=>[...l,{product_id:item.id}]); }
+      if(!g.includes(item.id)){
+        try{ localStorage.setItem('rk_guest_wishlist',JSON.stringify([...g,item.id])); }
+        catch{ showToast('Wishlist mein save nahi hua — item cart mein hi hai, dobara try karein'); return; }
+        setWishlist(l=>l.some(w=>w.product_id===item.id)?l:[...l,{product_id:item.id}]);
+      }
+      saved=true;
       if(window.RKCart)await window.RKCart.removeFromCart(item.id,item.k||item.id);
       showToast('Cart se nikal kar wishlist mein save ho gaya 🔖');
       return;
     }
     const existing=wishlist.find(w=>w.product_id===item.id);
     if(existing){
+      saved=true;
       if(window.RKCart)await window.RKCart.removeFromCart(item.id,item.k||item.id);
       showToast('Cart se nikal kar wishlist mein save ho gaya 🔖');
       return;
@@ -2024,11 +2078,17 @@ export default function App(){
       image:item.image||null,
     }).select();
     if(!error&&data&&data[0]){
-      setWishlist(l=>[...l,data[0]]);
+      saved=true;
+      setWishlist(l=>l.some(w=>w.product_id===item.id)?l:[...l,data[0]]);
       if(window.RKCart)await window.RKCart.removeFromCart(item.id,item.k||item.id);
       showToast('Cart se nikal kar wishlist mein save ho gaya 🔖');
     }else{
       showToast('Wishlist mein save nahi hua — dobara try karein');
+    }
+    }catch{
+      showToast(saved
+        ?'Wishlist mein save ho gaya, lekin cart se nikalna confirm nahi hua — page refresh karke check karein'
+        :'Wishlist mein save nahi hua — internet check karke dobara try karein');
     }
   };
 
@@ -2262,7 +2322,7 @@ export default function App(){
           homeSections={homeSections} homeLoading={homeLoading}
           cart={cart} addToCart={addToCart} updQty={updQty} onDetail={openDetail}
           cats={cats} catsLoading={catsLoading} catEmoji={catEmoji}
-          sectionProds={sectionProds} sectionProdsReady={sectionProdsReady} featLoading={featLoading} featuredProds={featuredProds}
+          sectionProds={sectionProds} sectionProdsReady={sectionProdsReady} sectionProdsError={sectionProdsError} onRetrySectionProds={retrySectionProds} featLoading={featLoading} featuredProds={featuredProds}
           dbReviews={dbReviews} shopSettings={shopSettings} showToast={showToast}
           setPage={setPage} onSeeAllShop={goShopAll}
           onPickCategory={(id)=>{setActiveCatId(id);setPage('shop');setShopPage(1);setSearch('');}}

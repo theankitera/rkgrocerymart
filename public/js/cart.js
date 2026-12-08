@@ -39,8 +39,16 @@
   }
 
   async function dbLoad(userId) {
-    const { data, error } = await getDB()
-      .from('cart_items').select('*').eq('user_id', userId);
+    // Network exception (throw/abort) par pehle ye function reject ho jaata
+    // tha — mergeGuestCart/setUser/init tak throw jaata, notify() kabhi
+    // chalta hi nahi tha aur cart badge/drawer khaali dikhta tha, guest
+    // localStorage items bhi screen par nahi aate the. Ab exception bhi
+    // wahi null (load-fail) raasta leta hai jo error object leta hai.
+    let data, error;
+    try {
+      ({ data, error } = await getDB()
+        .from('cart_items').select('*').eq('user_id', userId));
+    } catch (e) { console.error('[RKCart] dbLoad:', e && e.message); return null; }
     // BUG FIX: error par [] return karna "DB cart khaali hai" jaisa lagta
     // tha — mergeGuestCart guest items ko khaali list par merge karke
     // localStorage saaf kar deta tha, chahe DB write fail hi kyun na hua
@@ -63,27 +71,40 @@
   }
 
   async function dbUpsert(userId, item) {
-    const { error } = await getDB().from('cart_items').upsert({
+    // Exception par throw ki jagah error return karo, taaki caller ka
+    // _isNetworkError check + offline queue wala raasta chal sake —
+    // pehle throw par queue bhi nahi hota tha aur remove/clear mein
+    // notify() ruk jaane se UI purana cart dikhata rehta tha.
+    let error;
+    try {
+    ({ error } = await getDB().from('cart_items').upsert({
       user_id: userId, product_id: item.id, name: item.name,
       unit: item.unit, price: item.price, old_price: item.old || null,
       emoji: item.e, category: item.cat, bg_color: item.bg || null,
       qty: item.qty, image: item.image || null,
       variant: item.variant || '',
       updated_at: new Date().toISOString(),
-    }, { onConflict: 'user_id,product_id,variant' });
+    }, { onConflict: 'user_id,product_id,variant' }));
+    } catch (e) { error = e; }
     if (error) console.error('[RKCart] dbUpsert:', error.message);
     return error || null; // null = success
   }
 
   async function dbDelete(userId, productId, variant) {
-    const { error } = await getDB().from('cart_items').delete()
-      .eq('user_id', userId).eq('product_id', productId).eq('variant', variant || '');
+    let error;
+    try {
+      ({ error } = await getDB().from('cart_items').delete()
+        .eq('user_id', userId).eq('product_id', productId).eq('variant', variant || ''));
+    } catch (e) { error = e; }
     if (error) console.error('[RKCart] dbDelete:', error.message);
     return error || null; // null = success
   }
 
   async function dbClear(userId) {
-    const { error } = await getDB().from('cart_items').delete().eq('user_id', userId);
+    let error;
+    try {
+      ({ error } = await getDB().from('cart_items').delete().eq('user_id', userId));
+    } catch (e) { error = e; }
     if (error) console.error('[RKCart] dbClear:', error.message);
     return error || null; // null = success
   }
@@ -246,7 +267,11 @@
   }
 
   async function init() {
-    const { data: { session } } = await getDB().auth.getSession();
+    // getSession exception par pehle init reject ho jaata tha aur guest
+    // cart bhi screen par nahi aata tha — ab guest cart load karke notify.
+    let session = null;
+    try { ({ data: { session } } = await getDB().auth.getSession()); }
+    catch (_) { session = null; }
     if (session?.user) {
       _userId = session.user.id;
       // Same fix here

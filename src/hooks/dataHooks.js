@@ -7,19 +7,35 @@ export function useCategories(){
   const [cats,setCats]=useState([]);
   const [loading,setLoading]=useState(true);
   const instanceId=useRef(Math.random().toString(36).slice(2)).current;
-  const fetch=useCallback(async()=>{
-    const {data,error}=await supabase.from('categories').select('*,category_images(id,image_url,is_default,sort_order)').eq('is_active',true).order('sort_order');
-    // Fetch fail (network/realtime refetch) par maujooda categories mat mitao —
-    // pehle error par data null hokar list khaali ho jaati thi aur homepage
-    // se saari categories gayab dikhti thi, jabki asal data DB mein tha.
-    if(error){setLoading(false);return;}
-    const enrichedCats=(data||[]).map(c=>{const imgs=(c.category_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);const defImg=imgs.find(i=>i.is_default)||imgs[0];return{...c,display_image:defImg?.image_url||c.image_url||null};});
-    setCats(enrichedCats);setLoading(false);
+  const retryTimer=useRef(null);
+  const fetch=useCallback(async(attempt=0)=>{
+    // Pehla fetch fail ho jaye to pehle koi retry nahi tha — realtime sirf
+    // DB change par chalta hai, isliye categories poore session khaali
+    // rehti thi (aur unpar nirbhar category rails bhi kabhi nahi banti
+    // thi), chahe internet turant wapas aa jaye. Exception par loading
+    // hamesha true atka rehta tha. Ab error/exception par seemit retry
+    // (2s/5s/15s, useShopSettings jaisa); maujooda categories kabhi
+    // mit-ti nahi, retry ke dauraan pehla load skeleton hi dikhata hai.
+    const tryNo=typeof attempt==='number'?attempt:0;
+    try{
+      const {data,error}=await supabase.from('categories').select('*,category_images(id,image_url,is_default,sort_order)').eq('is_active',true).order('sort_order');
+      if(error)throw error;
+      clearTimeout(retryTimer.current);
+      const enrichedCats=(data||[]).map(c=>{const imgs=(c.category_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);const defImg=imgs.find(i=>i.is_default)||imgs[0];return{...c,display_image:defImg?.image_url||c.image_url||null};});
+      setCats(enrichedCats);setLoading(false);
+    }catch{
+      const delays=[2000,5000,15000];
+      if(tryNo<delays.length){
+        clearTimeout(retryTimer.current);
+        retryTimer.current=setTimeout(()=>fetch(tryNo+1),delays[tryNo]);
+      }else setLoading(false);
+    }
   },[]);
   useEffect(()=>{
     fetch();
-    const ch=supabase.channel(`cats-rt-${instanceId}`).on('postgres_changes',{event:'*',schema:'public',table:'categories'},fetch).subscribe();
-    return()=>supabase.removeChannel(ch);
+    // Realtime callback payload bhejta hai — use attempt number mat samjho.
+    const ch=supabase.channel(`cats-rt-${instanceId}`).on('postgres_changes',{event:'*',schema:'public',table:'categories'},()=>fetch()).subscribe();
+    return()=>{clearTimeout(retryTimer.current);supabase.removeChannel(ch);};
   },[fetch]);
   return{cats,loading};
 }
@@ -28,16 +44,29 @@ export function useBanners(){
   const [banners,setBanners]=useState([]);
   const [loading,setLoading]=useState(true);
   const instanceId=useRef(Math.random().toString(36).slice(2)).current;
-  const fetch=useCallback(async()=>{
-    const {data,error}=await supabase.from('banners').select('*').eq('is_active',true).order('sort_order');
-    // Categories jaisa hi: fetch fail par maujooda banners mat mitao.
-    if(error){setLoading(false);return;}
-    setBanners(data||[]);setLoading(false);
+  const retryTimer=useRef(null);
+  const fetch=useCallback(async(attempt=0)=>{
+    // Categories jaisa hi: pehla fetch fail ho to seemit retry (2s/5s/15s),
+    // warna banners poore session gayab rehte the aur exception par
+    // loading atka rehta tha. Maujooda banners kabhi mit-te nahi.
+    const tryNo=typeof attempt==='number'?attempt:0;
+    try{
+      const {data,error}=await supabase.from('banners').select('*').eq('is_active',true).order('sort_order');
+      if(error)throw error;
+      clearTimeout(retryTimer.current);
+      setBanners(data||[]);setLoading(false);
+    }catch{
+      const delays=[2000,5000,15000];
+      if(tryNo<delays.length){
+        clearTimeout(retryTimer.current);
+        retryTimer.current=setTimeout(()=>fetch(tryNo+1),delays[tryNo]);
+      }else setLoading(false);
+    }
   },[]);
   useEffect(()=>{
     fetch();
-    const ch=supabase.channel(`banners-rt-${instanceId}`).on('postgres_changes',{event:'*',schema:'public',table:'banners'},fetch).subscribe();
-    return()=>supabase.removeChannel(ch);
+    const ch=supabase.channel(`banners-rt-${instanceId}`).on('postgres_changes',{event:'*',schema:'public',table:'banners'},()=>fetch()).subscribe();
+    return()=>{clearTimeout(retryTimer.current);supabase.removeChannel(ch);};
   },[fetch]);
   return{banners,loading};
 }
@@ -93,7 +122,12 @@ export function useProducts(options={}){
       q=q.or(`name.ilike."%${sanitizeSearch(search)}%",description.ilike."%${sanitizeSearch(search)}%",categories.name.ilike."%${sanitizeSearch(search)}%"`);
     const from=(page-1)*pageSize;
     q=fullList?q.limit(1000):q.range(from,from+pageSize-1);
-    const {data,count,error:fetchError}=await q;
+    // Exception (network throw/abort) par pehle loading hamesha atka rehta
+    // tha aur error/Dobara try kabhi aata hi nahi tha — baaki hooks ki
+    // tarah exception ko bhi fetchError maano, neeche wala sachcha
+    // error raasta hi chalega.
+    let data=null,count=null,fetchError=null;
+    try{({data,count,error:fetchError}=await q);}catch(e){fetchError=e;}
     if(fid!==loadId.current) return; // purana response — ignore
     if(fetchError){
       // Fetch fail par pehle data null hokar list khaali ho jaati thi aur
@@ -188,8 +222,19 @@ export function useShopSettings(){
   // ko reuse karta hai, isliye static naam par 2nd hook .on() ko subscribe() ke baad
   // call karta tha → 'cannot add postgres_changes callbacks after subscribe()' crash.
   const instanceId=useRef(Math.random().toString(36).slice(2)).current;
-  const fetch=useCallback(async()=>{
-    const {data}=await supabase.from('shop_settings').select('*').eq('id',1).maybeSingle();
+  const retryTimer=useRef(null);
+  const fetch=useCallback(async(attempt=0)=>{
+    // Pehla fetch fail ho jaye to pehle koi retry nahi tha — realtime sirf
+    // DB change par chalta hai, isliye min_order null, timing/contact khaali
+    // aur delivery defaults poore session atke rehte the, chahe internet
+    // turant wapas aa jaye. Ab error/exception par seemit retry (2s/5s/15s);
+    // maujooda settings kabhi mit-ti nahi, aur row hi na ho (data null,
+    // error nahi) to retry nahi — retry se row nahi banegi.
+    const tryNo=typeof attempt==='number'?attempt:0;
+    try{
+    const {data,error}=await supabase.from('shop_settings').select('*').eq('id',1).maybeSingle();
+    if(error) throw error;
+    clearTimeout(retryTimer.current);
     if(data){
       setSettings({
         ...SHOP_SETTINGS_DEFAULTS,
@@ -218,12 +263,20 @@ export function useShopSettings(){
         announcement:data.announcement||'',
       });
     }
+    }catch{
+      const delays=[2000,5000,15000];
+      if(tryNo<delays.length){
+        clearTimeout(retryTimer.current);
+        retryTimer.current=setTimeout(()=>fetch(tryNo+1),delays[tryNo]);
+      }
+    }
     setLoading(false);
   },[]);
   useEffect(()=>{
     fetch();
-    const ch=supabase.channel(`shop-settings-rt-${instanceId}`).on('postgres_changes',{event:'*',schema:'public',table:'shop_settings'},fetch).subscribe();
-    return()=>supabase.removeChannel(ch);
+    // Realtime callback payload bhejta hai — use attempt number mat samjho.
+    const ch=supabase.channel(`shop-settings-rt-${instanceId}`).on('postgres_changes',{event:'*',schema:'public',table:'shop_settings'},()=>fetch()).subscribe();
+    return()=>{clearTimeout(retryTimer.current);supabase.removeChannel(ch);};
   },[fetch]);
   return{settings,loading};
 }
@@ -294,7 +347,13 @@ export function useCouponValidator(){
 export function useHomeSections(){
   const [sections,setSections]=useState({flash:[],deals:[],bestSellers:[],newArrivals:[]});
   const [loading,setLoading]=useState(true);
-  const fetch=useCallback(async()=>{
+  const retryTimer=useRef(null);
+  const fetch=useCallback(async(attempt=0)=>{
+    // Is hook mein realtime bhi nahi hai — pehla fetch fail ho to Flash
+    // Sale/Deals/Best Sellers poore session khaali rehte the, chahe
+    // internet turant wapas aa jaye. Seemit retry (2s/5s/15s); maujooda
+    // sections kabhi mit-te nahi.
+    const tryNo=typeof attempt==='number'?attempt:0;
     try{
       const {data,error}=await supabase.from('products')
         .select('*,categories(id,name,slug),product_images(id,image_url,is_default,sort_order)')
@@ -305,10 +364,8 @@ export function useHomeSections(){
         // the — purane discount wale products kabhi nahi aate the. 300 tak
         // poora catalogue (~153) aa jata hai; usse upar pagination chahiye.
         .limit(300);
-      // Fetch fail par Flash Sale/Deals/Best Sellers khaali mat karo —
-      // pehle error par data null hokar saare home sections gayab ho
-      // jaate the. Maujooda sections hi dikhte rahein.
-      if(error){setLoading(false);return;}
+      if(error)throw error;
+      clearTimeout(retryTimer.current);
       const enriched=(data||[]).map(p=>{
         const imgs=(p.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);
         return{
@@ -337,10 +394,16 @@ export function useHomeSections(){
         bestSellers:flaggedBest.length?[...flaggedBest,...restBest].slice(0,8):inStock.slice(0,8),
         newArrivals:(enriched.some(p=>p.is_new_arrival)?enriched.filter(p=>p.is_new_arrival):enriched).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,8),
       });
-    }catch(e){/* keep previous sections; just stop the loader */}
-    setLoading(false);
+      setLoading(false);
+    }catch{
+      const delays=[2000,5000,15000];
+      if(tryNo<delays.length){
+        clearTimeout(retryTimer.current);
+        retryTimer.current=setTimeout(()=>fetch(tryNo+1),delays[tryNo]);
+      }else setLoading(false);
+    }
   },[]);
-  useEffect(()=>{fetch();},[fetch]);
+  useEffect(()=>{fetch();return()=>clearTimeout(retryTimer.current);},[fetch]);
   return{sections,loading};
 }
 
@@ -363,7 +426,23 @@ export function useHomepageConfig(){
   // par mat giro — admin ke band kiye sections dobara dikhne lagte the.
   // Default fallback sirf pehle load ke liye hai (table missing/empty).
   const loadedRef=useRef(false);
-  const fetch=useCallback(async()=>{
+  const retryTimer=useRef(null);
+  const fetch=useCallback(async(attempt=0)=>{
+    // Pehla fetch fail ho jaye to pehle koi retry nahi tha — realtime sirf
+    // DB change par chalta hai, isliye DEFAULT order poore session rehta
+    // tha aur admin ke band kiye sections bhi dikhte the, chahe internet
+    // turant wapas aa jaye. Ab error/exception par seemit retry
+    // (2s/5s/15s); table khaali ho (error nahi) to retry nahi.
+    const tryNo=typeof attempt==='number'?attempt:0;
+    const scheduleRetry=()=>{
+      const delays=[2000,5000,15000];
+      if(tryNo<delays.length){
+        clearTimeout(retryTimer.current);
+        retryTimer.current=setTimeout(()=>fetch(tryNo+1),delays[tryNo]);
+        return true;
+      }
+      return false;
+    };
     try{
       // Saare rows (enabled + disabled) — taaki aggregate fallback ko pata ho ki
       // kis category ka apna row hai (disabled category ko fallback mein dobara
@@ -372,6 +451,7 @@ export function useHomepageConfig(){
         .select('section_key,enabled,sort_order,ad_strip_id,category_id')
         .order('sort_order');
       if(!error&&data&&data.length){
+        clearTimeout(retryTimer.current);
         // Har section ab object hai (key + ad_strip_id + category_id + enabled) —
         // taaki Ad Strips aur HAR CATEGORY dono Section Order ke andar hi
         // position/visibility control ho sakein (admin har category ko alag se
@@ -379,9 +459,18 @@ export function useHomepageConfig(){
         setSections(data.map(s=>({key:s.section_key,ad_strip_id:s.ad_strip_id||null,category_id:s.category_id||null,enabled:s.enabled!==false})));
         setConfigured(true);
         loadedRef.current=true;
-      }else if(error&&loadedRef.current){
-        // Realtime refetch fail — maujooda config hi rakho.
+      }else if(error){
+        // Fetch fail — asal config aayi hi nahi. Pehle se load config ho
+        // to wahi rakho; na ho to DEFAULT fallback dikhao, lekin retry
+        // karo taaki admin ka asal order khud aa jaye.
+        if(!loadedRef.current){
+          setSections(DEFAULT_HOMEPAGE_SECTIONS);
+          setConfigured(false);
+        }
+        if(scheduleRetry())return;
       }else{
+        // Table khaali hai — ye asal jawab hai, retry se row nahi banegi.
+        clearTimeout(retryTimer.current);
         setSections(DEFAULT_HOMEPAGE_SECTIONS);
         setConfigured(false);
       }
@@ -390,13 +479,15 @@ export function useHomepageConfig(){
         setSections(DEFAULT_HOMEPAGE_SECTIONS);
         setConfigured(false);
       }
+      if(scheduleRetry())return;
     }
     setLoading(false);
   },[]);
   useEffect(()=>{
     fetch();
-    const ch=supabase.channel(`homepage-sections-rt-${instanceId}`).on('postgres_changes',{event:'*',schema:'public',table:'homepage_sections'},fetch).subscribe();
-    return()=>supabase.removeChannel(ch);
+    // Realtime callback payload bhejta hai — use attempt number mat samjho.
+    const ch=supabase.channel(`homepage-sections-rt-${instanceId}`).on('postgres_changes',{event:'*',schema:'public',table:'homepage_sections'},()=>fetch()).subscribe();
+    return()=>{clearTimeout(retryTimer.current);supabase.removeChannel(ch);};
   },[fetch]);
   return{sections,configured,loading};
 }
@@ -406,18 +497,32 @@ export function useHomepageConfig(){
 export function useReviews(){
   const [reviews,setReviews]=useState([]);
   const [loading,setLoading]=useState(true);
-  const fetch=useCallback(async()=>{
+  const retryTimer=useRef(null);
+  const fetch=useCallback(async(attempt=0)=>{
+    // Is hook mein realtime nahi hai — pehla fetch fail ho to approved
+    // reviews poore session gayab rehte the, chahe internet turant wapas
+    // aa jaye. Seemit retry (2s/5s/15s); maujooda reviews kabhi mit-te nahi.
+    const tryNo=typeof attempt==='number'?attempt:0;
     try{
       const {data,error}=await supabase.from('reviews')
         .select('customer_name,rating,comment,admin_reply,products(name)')
         .eq('status','approved')
         .order('created_at',{ascending:false})
         .limit(12);
-      if(!error)setReviews(data||[]);
-    }catch(_){/* keep [] */}
+      if(error)throw error;
+      clearTimeout(retryTimer.current);
+      setReviews(data||[]);
+    }catch{
+      const delays=[2000,5000,15000];
+      if(tryNo<delays.length){
+        clearTimeout(retryTimer.current);
+        retryTimer.current=setTimeout(()=>fetch(tryNo+1),delays[tryNo]);
+        return;
+      }
+    }
     setLoading(false);
   },[]);
-  useEffect(()=>{fetch();},[fetch]);
+  useEffect(()=>{fetch();return()=>clearTimeout(retryTimer.current);},[fetch]);
   return{reviews,loading};
 }
 
@@ -425,15 +530,19 @@ export function useReviews(){
 export function useAdStrips(){
   const [strips,setStrips]=useState([]);
   const [loading,setLoading]=useState(true);
-  const fetch=useCallback(async()=>{
+  const retryTimer=useRef(null);
+  const fetch=useCallback(async(attempt=0)=>{
+    // Is hook mein realtime nahi hai — pehla fetch fail ho to ad strips
+    // poore session gayab rehti thi, chahe internet turant wapas aa jaye.
+    // Seemit retry (2s/5s/15s); maujooda strips kabhi mit-ti nahi.
+    const tryNo=typeof attempt==='number'?attempt:0;
     try{
       const {data,error}=await supabase.from('homepage_ad_sections')
         .select('id,title,position,homepage_ad_images(id,image_url,link_type,link_value,sort_order,is_active)')
         .eq('is_active',true)
         .order('position',{ascending:true});
-      // Error par loading band karo (pehle return se loading hamesha
-      // true atka rehta tha) aur maujooda strips mat mitao.
-      if(error){setLoading(false);return;}
+      if(error)throw error;
+      clearTimeout(retryTimer.current);
       const out=(data||[])
         .map(s=>({
           ...s,
@@ -445,10 +554,17 @@ export function useAdStrips(){
         }))
         .filter(s=>s.images.length>0);
       setStrips(out);
-    }catch(_){/* keep [] */}
+    }catch{
+      const delays=[2000,5000,15000];
+      if(tryNo<delays.length){
+        clearTimeout(retryTimer.current);
+        retryTimer.current=setTimeout(()=>fetch(tryNo+1),delays[tryNo]);
+        return;
+      }
+    }
     setLoading(false);
   },[]);
-  useEffect(()=>{fetch();},[fetch]);
+  useEffect(()=>{fetch();return()=>clearTimeout(retryTimer.current);},[fetch]);
   return{strips,loading,refetch:fetch};
 }
 

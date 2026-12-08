@@ -230,6 +230,7 @@ function OrdersTab({ state, showToast, setState }) {
   const [orderLimit,setOrderLimit]=useState(25);
   const [loadingMore,setLoadingMore]=useState(false);
   const [cancelling,setCancelling]=useState(false);
+  const reorderingRef=useRef(false);
 
   async function loadMoreOrders(){
     setLoadingMore(true);
@@ -275,15 +276,27 @@ function OrdersTab({ state, showToast, setState }) {
 
   async function reorder(orderId) {
     if (!window.RKOrders) { showToast('Buy Again abhi nahi chala — dobara try karein'); return; }
-    // Asal added count dekho — saare item band/stock-khatm hon to pehle bhi
-    // "add ho gaye" bolkar khaali cart ke saath home bhej deta tha.
-    const res = await window.RKOrders.reorder(orderId);
-    const added = res?.added || 0, skipped = res?.skipped || 0;
-    if (added > 0) {
-      showToast(skipped ? `${added} items cart mein add ho gaye, ${skipped} item stock mein nahi mila 🛒` : 'Items cart mein add ho gaye! 🛒');
-      setTimeout(()=>window.location.href='index.html',1600);
-    } else {
-      showToast('Is order ke items ab stock mein nahi hain');
+    // Double-tap par dusra reorder pehle ke upar quantity aur badha deta tha
+    // (stock cap tak) — guard click ke saath hi lagao.
+    if (reorderingRef.current) return;
+    reorderingRef.current=true;
+    try {
+      // Asal added count dekho — saare item band/stock-khatm hon to pehle bhi
+      // "add ho gaye" bolkar khaali cart ke saath home bhej deta tha.
+      // Fetch fail (res.error) ko stock-khatm mat bolo.
+      const res = await window.RKOrders.reorder(orderId);
+      if (res?.error) { showToast('Buy Again nahi chala — internet check karke dobara try karein'); return; }
+      const added = res?.added || 0, skipped = res?.skipped || 0;
+      if (added > 0) {
+        showToast(skipped ? `${added} items cart mein add ho gaye, ${skipped} item stock mein nahi mila 🛒` : 'Items cart mein add ho gaye! 🛒');
+        setTimeout(()=>window.location.href='index.html',1600);
+      } else {
+        showToast('Is order ke items ab stock mein nahi hain');
+      }
+    } catch (_) {
+      showToast('Buy Again nahi chala — internet check karke dobara try karein');
+    } finally {
+      reorderingRef.current=false;
     }
   }
 
@@ -293,29 +306,51 @@ function OrdersTab({ state, showToast, setState }) {
     const isCod=o.payment_method==='cod';
     if(!window.confirm(isCod?'Kya aap ye order cancel karna chahte hain?':'Kya aap ye order cancel karna chahte hain? Paise wapas mil jayenge (refund 3-5 working days).'))return;
     setCancelling(true);
-    // Sirf pending/confirmed order hi cancel ho — screen purani ho aur store
-    // ne beech mein pack/out-for-delivery kar diya ho to bina is shart ke
-    // woh order bhi cancel ho jaata tha. Koi row update na ho = status
-    // aage badh chuka hai; fresh status laakar screen par wahi dikhao.
-    const {data,error}=await supabase.from('orders').update({status:'cancelled'})
-      .eq('id',o.id).eq('user_id',state.user?.id)
-      .in('status',['pending','confirmed'])
-      .select('id,status');
-    setCancelling(false);
-    if(error){showToast('Order cancel nahi hua — dobara try karein.');return;}
-    if(!data||!data.length){
-      const {data:fresh}=await supabase.from('orders').select('*').eq('id',o.id).eq('user_id',state.user?.id).maybeSingle();
-      if(fresh){
-        if(setState)setState(prev=>({...prev,orders:prev.orders.map(x=>x.id===o.id?{...x,...fresh}:x)}));
-        const statuses=['pending','confirmed','packed','out_for_delivery','delivered'];
-        setModal(m=>m?{...m,o:fresh,curIdx:statuses.indexOf(fresh.status)}:m);
+    // Exception (network throw/abort) par pehle try/catch hi nahi tha —
+    // setCancelling(false) kabhi chalta hi nahi tha, isliye button hamesha
+    // "Cancel ho raha hai..." par atka rehta tha aur koi message bhi nahi
+    // aata tha. Ab exception par bhi sachcha toast aur finally mein button
+    // wapas chalu. Cancel ki shartein bilkul waisi hi hain.
+    try{
+      // Sirf pending/confirmed order hi cancel ho — screen purani ho aur store
+      // ne beech mein pack/out-for-delivery kar diya ho to bina is shart ke
+      // woh order bhi cancel ho jaata tha. Koi row update na ho = status
+      // aage badh chuka hai; fresh status laakar screen par wahi dikhao.
+      const {data,error}=await supabase.from('orders').update({status:'cancelled'})
+        .eq('id',o.id).eq('user_id',state.user?.id)
+        .in('status',['pending','confirmed'])
+        .select('id,status');
+      if(error){showToast('Order cancel nahi hua — dobara try karein.');return;}
+      if(!data||!data.length){
+        // Fresh status laana fail ho jaye to jhootha "store ne aage badha
+        // diya" mat bolo — asal wajah pata hi nahi, sachcha message do.
+        let fresh=null;
+        try{
+          const {data:f,error:freshError}=await supabase.from('orders').select('*').eq('id',o.id).eq('user_id',state.user?.id).maybeSingle();
+          if(freshError)throw freshError;
+          fresh=f;
+        }catch(_){
+          showToast('Order ka status confirm nahi hua — internet check karke dobara try karein.');
+          return;
+        }
+        if(fresh){
+          if(setState)setState(prev=>({...prev,orders:prev.orders.map(x=>x.id===o.id?{...x,...fresh}:x)}));
+          const statuses=['pending','confirmed','packed','out_for_delivery','delivered'];
+          setModal(m=>m?{...m,o:fresh,curIdx:statuses.indexOf(fresh.status)}:m);
+          showToast('Ye order ab cancel nahi ho sakta — store ne ise aage badha diya hai.');
+        }else{
+          showToast('Ye order ab cancel nahi ho sakta.');
+        }
+        return;
       }
-      showToast('Ye order ab cancel nahi ho sakta — store ne ise aage badha diya hai.');
-      return;
+      if(setState)setState(prev=>({...prev,orders:prev.orders.map(x=>x.id===o.id?{...x,status:'cancelled'}:x)}));
+      setModal(m=>m?{...m,o:{...m.o,status:'cancelled'}}:m);
+      showToast(isCod?'Order cancel ho gaya.':'Order cancel ho gaya. Refund 3-5 working days mein milega.');
+    }catch(_){
+      showToast('Order cancel nahi hua — dobara try karein.');
+    }finally{
+      setCancelling(false);
     }
-    if(setState)setState(prev=>({...prev,orders:prev.orders.map(x=>x.id===o.id?{...x,status:'cancelled'}:x)}));
-    setModal(m=>m?{...m,o:{...m.o,status:'cancelled'}}:m);
-    showToast(isCod?'Order cancel ho gaya.':'Order cancel ho gaya. Refund 3-5 working days mein milega.');
   }
 
   return (
@@ -743,20 +778,40 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
   // khatm/band product bhi normal dikhta tha. Isliye fresh product laakar
   // card wala pack hi dikhao; fetch fail ho to snapshot hi rahega.
   const [fresh,setFresh]=useState({});
-  const [freshLoaded,setFreshLoaded]=useState(false);
+  // freshLoaded sirf boolean tha — wishlist badalne par (naya item judne
+  // par) purana true rehta tha aur naye item ka fresh record na milne par
+  // use jhootha "Ab available nahi hai" dikh jaata tha. Ab ye yaad rakho
+  // ki fresh data kis wishKey ke liye aaya hai; unavailable sirf usi
+  // key ke load hone ke baad bolo.
+  const [freshLoadedKey,setFreshLoadedKey]=useState('');
   const addAllBusyRef=useRef(false);
   const [addingAll,setAddingAll]=useState(false);
   const wishKey=state.wishlist.map(w=>w.product_id).filter(Boolean).join(',');
   useEffect(()=>{
-    if(!wishKey){ setFresh({}); setFreshLoaded(false); return; }
+    if(!wishKey){ setFresh({}); setFreshLoadedKey(''); return; }
     let alive=true;
-    (async()=>{
-      const {data,error}=await supabase.from('products').select('id,name,selling_price,unit_value,is_active,stock_quantity,units,product_images(image_url,is_default,sort_order)').in('id',wishKey.split(','));
-      if(!alive||error||!data)return;
-      const m={}; data.forEach(p=>{m[p.id]=p;});
-      setFresh(m); setFreshLoaded(true);
-    })();
-    return()=>{alive=false;};
+    let retryTimer=null;
+    // Pehla fetch fail ho jaye to pehle koi retry nahi tha aur exception
+    // par unhandled rejection aata tha — purana snapshot daam/stock tab
+    // khule rehne tak dikhta rehta tha chahe internet turant wapas aa
+    // jaye. Ab error/exception par seemit retry (2s/5s/15s, dataHooks
+    // jaisa); retry ke dauraan snapshot/maujooda fresh hi dikhta hai,
+    // kuch mit-ta nahi.
+    const load=async(attempt=0)=>{
+      try{
+        const {data,error}=await supabase.from('products').select('id,name,selling_price,unit_value,is_active,stock_quantity,units,product_images(image_url,is_default,sort_order)').in('id',wishKey.split(','));
+        if(error||!data)throw error||new Error('fresh wishlist load fail');
+        if(!alive)return;
+        const m={}; data.forEach(p=>{m[p.id]=p;});
+        setFresh(m); setFreshLoadedKey(wishKey);
+      }catch{
+        if(!alive)return;
+        const delays=[2000,5000,15000];
+        if(attempt<delays.length)retryTimer=setTimeout(()=>load(attempt+1),delays[attempt]);
+      }
+    };
+    load();
+    return()=>{alive=false;clearTimeout(retryTimer);};
   },[wishKey]);
   async function addToCart(w) {
     if (!window.RKCart) return;
@@ -803,6 +858,9 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     // jaati thi (addToCart maujooda line ki qty badhata hai).
     if (addAllBusyRef.current||!window.RKCart||!state.wishlist.length) return;
     addAllBusyRef.current=true; setAddingAll(true);
+    // added catch mein bhi chahiye — beech mein exception aaye to message
+    // sachcha rahe ki kitne item cart mein ja chuke hain.
+    let added=0;
     try {
     // Cart line key (k) se milao — sirf id se milane par multi-unit line
     // (id::label) kabhi match nahi hoti thi aur Add All dobara add karta tha.
@@ -818,7 +876,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     // hain" message aata tha jabki asal mein data aaya hi nahi tha.
     if(error){ showToast('Items add nahi hue — internet check karke dobara try karein'); return; }
     const fresh={}; (prods||[]).forEach(p=>{fresh[p.id]=p;});
-    let added=0, skipped=0;
+    let skipped=0;
     for (const w of state.wishlist) {
       const f=fresh[w.product_id];
       const pack=f?cardDisplayUnit(f):null;
@@ -832,14 +890,27 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
       added++;
     }
     showToast(added?`${added} items cart mein add! 🛒`:(skipped?`${skipped} items stock mein nahi hain`:'Sab items pehle se cart mein hain ✅'));
+    } catch {
+      // Pehle try/finally hi tha, catch nahi — fetch par network exception
+      // (throw/abort) aaye to button reset ho jaata tha lekin koi message
+      // nahi aata tha, customer ko pata hi nahi chalta tha ki Add All fail
+      // hua. Kuch item add ho chuke hon to woh bhi sachcha batao.
+      showToast(added?`${added} items add ho gaye, baaki add nahi hue — cart check karke dobara try karein`:'Items add nahi hue — internet check karke dobara try karein');
     } finally {
       addAllBusyRef.current=false; setAddingAll(false);
     }
   }
   async function remove(w) {
-    const {error}=await supabase.from('wishlist').delete().eq('id',w.id).eq('user_id',state.user.id);
-    if (!error) { setState(s=>({...s,wishlist:s.wishlist.filter(x=>x.id!==w.id)})); showToast('Wishlist se hata diya'); }
-    else showToast('Wishlist se nahi hata — dobara try karein');
+    // Exception (network throw/abort) par pehle koi message hi nahi aata
+    // tha — item screen par rehta tha aur customer ko pata hi nahi chalta
+    // tha ki Remove fail hua. Error aur exception dono par sachcha toast.
+    try {
+      const {error}=await supabase.from('wishlist').delete().eq('id',w.id).eq('user_id',state.user.id);
+      if (!error) { setState(s=>({...s,wishlist:s.wishlist.filter(x=>x.id!==w.id)})); showToast('Wishlist se hata diya'); }
+      else showToast('Wishlist se nahi hata — dobara try karein');
+    } catch {
+      showToast('Wishlist se nahi hata — dobara try karein');
+    }
   }
   return (
     <Card title={state.loadErrors?.wishlist?'My Wishlist':`My Wishlist (${state.wishlist.length})`} icon="❤️"
@@ -857,7 +928,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
           const dUnit=pack?pack.label:(f?(f.unit_value||''):(w.unit||''));
           const dPrice=pack?(pack.price??f.selling_price):(f?f.selling_price:w.price);
           const dImage=(pack&&pack.image_url)||(f?primaryImgOf(f):null)||w.image;
-          const unavailable=freshLoaded&&(!f||!f.is_active);
+          const unavailable=freshLoadedKey===wishKey&&wishKey!==''&&(!f||!f.is_active);
           const oos=!unavailable&&f&&cardDisplayStock(f)<=0;
           return (
             <div key={w.id} className="flex gap-3 items-center px-4 md:px-5 py-3.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
@@ -899,13 +970,23 @@ function NotificationsTab({ state, setState, showToast }) {
     // Update fail ho to screen par read mat dikhao — pehle error check hi
     // nahi tha, isliye fail hone par bhi notification read dikhta tha aur
     // reload par unread wapas aa jaata tha.
-    const {error}=await supabase.from('notifications').update({is_read:true}).eq('id',n.id).eq('user_id',state.user.id);
-    if (error) { showToast('Notification read mark nahi hua — dobara try karein'); return; }
+    // Exception par bhi wahi sachcha toast — pehle network throw par
+    // chup-chaap kuch nahi hota tha, customer ko fail ka pata hi nahi chalta tha.
+    try {
+      const {error}=await supabase.from('notifications').update({is_read:true}).eq('id',n.id).eq('user_id',state.user.id);
+      if (error) { showToast('Notification read mark nahi hua — dobara try karein'); return; }
+    } catch {
+      showToast('Notification read mark nahi hua — dobara try karein'); return;
+    }
     setState(s=>({...s,notifications:s.notifications.map(x=>x.id===n.id?{...x,is_read:true}:x)}));
   }
   async function markAll() {
-    const {error}=await supabase.from('notifications').update({is_read:true}).eq('user_id',state.user.id).eq('is_read',false);
-    if (error) { showToast('Notifications read mark nahi hue — dobara try karein'); return; }
+    try {
+      const {error}=await supabase.from('notifications').update({is_read:true}).eq('user_id',state.user.id).eq('is_read',false);
+      if (error) { showToast('Notifications read mark nahi hue — dobara try karein'); return; }
+    } catch {
+      showToast('Notifications read mark nahi hue — dobara try karein'); return;
+    }
     setState(s=>({...s,notifications:s.notifications.map(n=>({...n,is_read:true}))}));
     showToast('Sab notifications read mark ho gaye ✅');
   }
@@ -1438,16 +1519,26 @@ export default function AccountPage() {
   async function toggleAlert(productId) {
     if (!state.user) return;
     const has = state.priceAlerts.includes(productId);
-    if (has) {
-      const {error}=await supabase.from('price_alerts').delete().eq('user_id',state.user.id).eq('product_id',productId);
-      if (!error) { setState(s=>({...s,priceAlerts:s.priceAlerts.filter(x=>x!==productId)})); showToast('Price alert band — hata diya 🔕'); }
-      else showToast('Alert update nahi hua — dobara try karein');
-    } else {
-      const {error}=await supabase.from('price_alerts').insert({user_id:state.user.id,product_id:productId});
-      if (!error) { setState(s=>({...s,priceAlerts:[...s.priceAlerts,productId]})); showToast('Price drop / back-in-stock par notify karenge 🔔'); }
-      // 23505 = pehle se alert hai (double-tap race) — state sync karo, fail mat mano
-      else if (error&&error.code==='23505') { setState(s=>({...s,priceAlerts:[...s.priceAlerts,productId]})); showToast('Price drop / back-in-stock par notify karenge 🔔'); }
-      else showToast('Alert update nahi hua — dobara try karein');
+    // Exception (network throw/abort) par pehle koi message hi nahi aata
+    // tha — alert on/off hua ya nahi, customer ko pata hi nahi chalta tha.
+    try {
+      if (has) {
+        const {error}=await supabase.from('price_alerts').delete().eq('user_id',state.user.id).eq('product_id',productId);
+        if (!error) { setState(s=>({...s,priceAlerts:s.priceAlerts.filter(x=>x!==productId)})); showToast('Price alert band — hata diya 🔕'); }
+        else showToast('Alert update nahi hua — dobara try karein');
+      } else {
+        const {error}=await supabase.from('price_alerts').insert({user_id:state.user.id,product_id:productId});
+        // Double-tap race mein dusra insert 23505 deta hai aur pehla state
+        // mein productId jod chuka hota hai — dobara jodne se duplicate
+        // entry ban jaati thi, isliye append se pehle includes check.
+        const addAlert=()=>setState(s=>s.priceAlerts.includes(productId)?s:{...s,priceAlerts:[...s.priceAlerts,productId]});
+        if (!error) { addAlert(); showToast('Price drop / back-in-stock par notify karenge 🔔'); }
+        // 23505 = pehle se alert hai (double-tap race) — state sync karo, fail mat mano
+        else if (error&&error.code==='23505') { addAlert(); showToast('Price drop / back-in-stock par notify karenge 🔔'); }
+        else showToast('Alert update nahi hua — dobara try karein');
+      }
+    } catch {
+      showToast('Alert update nahi hua — dobara try karein');
     }
   }
 

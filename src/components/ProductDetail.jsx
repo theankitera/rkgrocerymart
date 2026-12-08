@@ -85,7 +85,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
 
   // Related products: same category, same useProducts() hook already used by
   // the Shop page — no new backend query shape, just a different call site.
-  const {products:relatedRaw,loading:relatedLoading}=useProducts({categoryId:product.category_id,pageSize:9});
+  const {products:relatedRaw,loading:relatedLoading,error:relatedError,refetch:refetchRelated}=useProducts({categoryId:product.category_id,pageSize:9});
   const related=(relatedRaw||[]).filter(p=>p.id!==product.id).slice(0,8);
 
   // ── Customer Reviews (list + submit) ───────────────────────────────
@@ -412,20 +412,32 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
         </div>
       </div>
 
-      {/* ── Related products ── */}
-      {(relatedLoading||related.length>0)&&(
+      {/* ── Related products ──
+          Fetch fail par pehle poora section chup-chaap gayab ho jaata tha —
+          customer ko pata hi nahi chalta tha ki related products load hi
+          nahi hue, aur retry ka koi raasta nahi tha. Ab error par sachcha
+          message + Dobara try button; maujooda related list ho to wahi
+          dikhti rehti hai (useProducts error par list mitaata nahi). */}
+      {(relatedLoading||related.length>0||relatedError)&&(
         <div className="mt-10 pt-6" style={{borderTop:'1px solid var(--border)'}}>
           <p className="text-base font-bold font-poppins mb-4" style={{color:'var(--dark)'}}>Aapko Ye Bhi Pasand Aa Sakta Hai</p>
-          <div className="flex gap-3 md:gap-4 overflow-x-auto pb-1 snap-x scrollbar-hide">
-            {relatedLoading
-              ?[...Array(4)].map((_,i)=><div key={i} className="flex-shrink-0 w-36 md:w-44 snap-start"><SkelCard/></div>)
-              :related.map(p=>(
+          {relatedLoading
+            ?<div className="flex gap-3 md:gap-4 overflow-x-auto pb-1 snap-x scrollbar-hide">
+              {[...Array(4)].map((_,i)=><div key={i} className="flex-shrink-0 w-36 md:w-44 snap-start"><SkelCard/></div>)}
+            </div>
+            :related.length>0
+            ?<div className="flex gap-3 md:gap-4 overflow-x-auto pb-1 snap-x scrollbar-hide">
+              {related.map(p=>(
                 <div key={p.id} className="flex-shrink-0 w-36 md:w-44 snap-start min-w-0">
                   <PCard p={p} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>
                 </div>
-              ))
-            }
-          </div>
+              ))}
+            </div>
+            :<div className="text-center">
+              <p className="text-xs font-poppins" style={{color:'var(--gray)'}}>Related products load nahi hue — internet check karke dobara try karein.</p>
+              <button type="button" onClick={()=>refetchRelated()} className="mt-2 text-xs font-bold font-poppins rounded-xl px-4 py-2" style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>Dobara try karein</button>
+            </div>
+          }
         </div>
       )}
 

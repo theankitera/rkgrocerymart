@@ -240,10 +240,12 @@
     if (!orderId) return null;
     const { data: order, error: oErr } = await getDB()
       .from('orders').select('*').eq('id', orderId).single();
-    if (oErr) { console.error('[RKOrders] getOrderDetails:', oErr.message); return null; }
+    // Fetch fail ko khaali order mat mano — caller (reorder) isey stock-khatm
+    // samajhkar jhootha "items stock mein nahi hain" bol deta tha.
+    if (oErr) { console.error('[RKOrders] getOrderDetails:', oErr.message); return { error: true }; }
     const { data: items, error: iErr } = await getDB()
       .from('order_items').select('*').eq('order_id', orderId);
-    if (iErr) console.error('[RKOrders] getOrderDetails (items):', iErr.message);
+    if (iErr) { console.error('[RKOrders] getOrderDetails (items):', iErr.message); return { error: true }; }
     return { ...order, items: items || [] };
   }
 
@@ -256,7 +258,10 @@
    * - Inactive / out-of-stock products skip, qty stock se capped.
    */
   async function reorder(orderId) {
-    const order = await getOrderDetails(orderId);
+    let order;
+    try { order = await getOrderDetails(orderId); }
+    catch (e) { console.error('[RKOrders] reorder:', e?.message); return { products: [], added: 0, skipped: 0, error: true }; }
+    if (order?.error) return { products: [], added: 0, skipped: 0, error: true };
     if (!order?.items?.length) return { products: [], added: 0, skipped: 0 };
 
     const productIds = order.items.map(i => i.product_id).filter(Boolean);
@@ -264,10 +269,16 @@
     // Fetch current prices + stock from products table
     let freshPrices = {};
     if (productIds.length) {
-      const { data: freshProducts } = await getDB()
-        .from('products')
-        .select('id,name,selling_price,original_price,unit_value,is_active,stock_quantity,units,product_images(image_url,is_default,sort_order)')
-        .in('id', productIds);
+      let freshProducts, freshError;
+      try {
+        ({ data: freshProducts, error: freshError } = await getDB()
+          .from('products')
+          .select('id,name,selling_price,original_price,unit_value,is_active,stock_quantity,units,product_images(image_url,is_default,sort_order)')
+          .in('id', productIds));
+      } catch (e) { freshError = e; }
+      // Fresh fetch fail par har item unavailable mankar jhootha stock
+      // message aata tha — data aaya hi nahi, kuch add bhi mat karo.
+      if (freshError) { console.error('[RKOrders] reorder (products):', freshError.message); return { products: [], added: 0, skipped: 0, error: true }; }
 
       (freshProducts || []).forEach(p => { freshPrices[p.id] = p; });
     }
