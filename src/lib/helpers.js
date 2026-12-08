@@ -1,5 +1,5 @@
 export const goLogin=()=>{ window.location.href='login.html'; };
-export const goLoginForCheckout=()=>{ sessionStorage.setItem('rk_redirect','checkout'); window.location.href='login.html'; };
+export const goLoginForCheckout=()=>{ try{ sessionStorage.setItem('rk_redirect','checkout'); }catch(e){/* storage band ho to bhi login page khule */} window.location.href='login.html'; };
 
 // {min_order} App.jsx mein Admin settings se bharta hai — hardcoded nahi
 export const TICKER=['🎉 Aaj ke fresh deals — roz naye offers!','⚡ Fast delivery — 20-55 minute!','🛒 Minimum order sirf ₹{min_order}!','📱 Online payment aur COD accepted!','🥚 Farm fresh ande daily!','🍦 Ice cream aur cold drinks — thanda swaad!','🧹 Ghar ki safai ka poora saaman!'];

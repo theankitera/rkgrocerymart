@@ -360,12 +360,18 @@
   }
 
   // Shop settings (id=1) padhkar storeInfo + support-page contact update karo.
-  async function loadShopSettings() {
+  async function loadShopSettings(attempt) {
+    attempt = attempt || 0;
     try {
       if (!state.supabase) return;
-      const { data } = await state.supabase.from('shop_settings')
+      const { data, error } = await state.supabase.from('shop_settings')
         .select('contact,whatsapp,open_time,close_time,delivery_radius,delivery_charge,min_order')
         .eq('id', 1).maybeSingle();
+      // Pehla fetch fail ho to seemit retry — warna assistant/support page
+      // poora session purani static timing/contact/min-order par atka
+      // rehta tha chahe internet turant wapas aa jaye. Row hi na ho to
+      // retry nahi (woh asal khaali state hai).
+      if (error) throw error;
       if (!data) return;
       const s = CONFIG.storeInfo;
       const fmtT = (t) => { if (!t) return ''; const p = String(t).split(':'); let h = +p[0]; const m = p[1] || '00'; const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ':' + m + ' ' + ap; };
@@ -451,7 +457,10 @@
           spFaq.textContent = chargeText + minText + 'Payment se pehle final amount hamesha dikh jaata hai — koi chhupa charge kabhi nahi hota.';
         }
       }
-    } catch (e) { /* settings optional — static values rehte hain */ }
+    } catch (e) {
+      /* settings optional — static values rehte hain, lekin seemit retry */
+      if (attempt < 3) setTimeout(() => loadShopSettings(attempt + 1), [2000, 5000, 15000][attempt]);
+    }
   }
 
   // Live coupons (Admin se set hote hain) — RK Mart Assistant sirf wahi offers bataye
@@ -459,14 +468,20 @@
   // dikhao; code mein kabhi coupon hardcode mat karo. Widget banne se pehle
   // chale to CONFIG update hota hai; baad mein chale to rendered FAQ/card
   // bhi update hote hain.
-  async function loadLiveCoupons() {
+  async function loadLiveCoupons(attempt) {
+    attempt = attempt || 0;
     try {
       const sb = state.supabase || _getClient();
       if (!sb) return;
       const today = new Date().toISOString().slice(0, 10);
-      const { data } = await sb.from('coupons')
+      const { data, error } = await sb.from('coupons')
         .select('code,discount_type,discount_value,min_order,expiry_date,description,usage_limit,used_count,customer_ids,product_ids,category_ids')
         .eq('is_active', true).order('created_at', { ascending: false }).limit(20);
+      // Error check zaroori: pehle network fail par data null hokar
+      // jhootha "koi active offer nahi" dikh jaata tha — aur dusri call
+      // (initSupabase) fail ho to pehle se load live coupon bhi mit
+      // jaata tha. Ab fail par maujooda offer rehta hai + seemit retry.
+      if (error) throw error;
       // Sirf wahi offer dikhao jo checkout par asal mein chalega: expiry ke
       // alawa usage-limit khatm wala aur customer/product/category targeted
       // coupon bhi hatao — woh code sabko dikhane par checkout reject kar
@@ -513,14 +528,22 @@
           if (p) p.innerHTML = esc(cardBody).replace(/\n/g, '<br>');
         }
       });
-    } catch (e) { /* coupons optional — static values rehte hain */ }
+    } catch (e) {
+      /* coupons optional — maujooda offer rehta hai, seemit retry */
+      if (attempt < 3) setTimeout(() => loadLiveCoupons(attempt + 1), [2000, 5000, 15000][attempt]);
+    }
   }
 
   async function getOrCreateSession() {
-    state.sessionId = localStorage.getItem('ananya-session-id');
+    // Storage band/blocked ho (private mode, cookies off) to getItem/setItem
+    // throw karta hai — pehle woh exception init() tak jaata tha aur uske
+    // baad wale subscribeToAdminReplies/history/auto-open kabhi chalte hi
+    // nahi the. Ab storage fail par session id sirf memory mein rehta hai,
+    // chat is page par normal chalti hai.
+    try { state.sessionId = localStorage.getItem('ananya-session-id'); } catch (e) { state.sessionId = null; }
     if (!state.sessionId) {
       state.sessionId = 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
-      localStorage.setItem('ananya-session-id', state.sessionId);
+      try { localStorage.setItem('ananya-session-id', state.sessionId); } catch (e) { /* memory-only session */ }
     }
     if (state.supabase) {
       try {
@@ -1407,10 +1430,12 @@
         }
       }, 3000);
 
-      if (!localStorage.getItem('ananya-visited')) {
-        localStorage.setItem('ananya-visited', '1');
-        setTimeout(() => { if (!state.isOpen) openWidget(); }, 6000);
-      }
+      try {
+        if (!localStorage.getItem('ananya-visited')) {
+          localStorage.setItem('ananya-visited', '1');
+          setTimeout(() => { if (!state.isOpen) openWidget(); }, 6000);
+        }
+      } catch (e) { /* storage band ho to auto-open mat karo, har load par khulta rahega */ }
     }
   }
 

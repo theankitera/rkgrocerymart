@@ -24,7 +24,18 @@
       const raw = sessionStorage.getItem(CACHE_KEY);
       if (!raw) return null;
       const cached = JSON.parse(raw);
-      if (Date.now() - cached.timestamp > CACHE_TTL) {
+      // Kharab cache kabhi istemal mat karo: timestamp gayab/NaN ho to
+      // Date.now()-undefined = NaN hota hai aur NaN > TTL false rehta hai,
+      // isliye purani location hamesha ke liye chipak jaati thi; future
+      // timestamp (clock badla ho) par bhi age negative hokar cache kabhi
+      // expire nahi hota tha. lat/lng number na hon to delivery distance
+      // NaN ban jaata tha. Aisi entry hata kar GPS se taazi location lo.
+      const age = Date.now() - cached.timestamp;
+      const lat = typeof cached.lat === 'number' ? cached.lat : NaN;
+      const lng = typeof cached.lng === 'number' ? cached.lng : NaN;
+      if (!Number.isFinite(age) || age < 0 || age > CACHE_TTL ||
+          !Number.isFinite(lat) || lat < -90 || lat > 90 ||
+          !Number.isFinite(lng) || lng < -180 || lng > 180) {
         sessionStorage.removeItem(CACHE_KEY);
         return null;
       }

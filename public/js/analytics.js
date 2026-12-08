@@ -34,7 +34,20 @@
     var THROTTLE_MS = 30 * 60 * 1000;
     var now = Date.now();
     if (now - last < THROTTLE_MS) return;
+    // Throttle pehle set karo taaki dusra tab/refresh duplicate na bheje,
+    // lekin insert fail ho jaaye to neeche ise wapas hata do — pehle
+    // timestamp fetch se pehle hi pakka ho jaata tha, isliye network fail
+    // ya HTTP error (fetch 4xx/5xx par reject nahi hota) par woh page
+    // view 30 minute tak hamesha ke liye gayab ho jaata tha aur Admin ke
+    // Visitors/Conversion numbers kam dikhte the.
     try { localStorage.setItem(TK, String(now)); } catch (e) { /* ignore */ }
+    function clearThrottle() {
+      try {
+        // Sirf apna wala timestamp hatao — beech mein kisi aur tab ne
+        // safal insert karke naya timestamp likha ho to use mat chhedo.
+        if (localStorage.getItem(TK) === String(now)) localStorage.removeItem(TK);
+      } catch (e) { /* ignore */ }
+    }
 
     // ── Insert page view (fire-and-forget) ─────────────────────────────
     var payload = {
@@ -53,6 +66,11 @@
       },
       body: JSON.stringify(payload),
       keepalive: true,
-    }).catch(function () { /* silently ignore */ });
+    }).then(function (res) {
+      // HTTP error par bhi fetch resolve hota hai — insert asal mein
+      // nahi hua, to throttle hatao taaki agle page load par dobara
+      // koshish ho.
+      if (!res.ok) clearThrottle();
+    }).catch(function () { clearThrottle(); /* silently ignore */ });
   } catch (e) { /* never break the site */ }
 })();

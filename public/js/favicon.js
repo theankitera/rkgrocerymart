@@ -22,6 +22,11 @@
   'use strict';
 
   var DEFAULTS = null; // [{ link, href }] — pehli apply par capture
+  // React (realtime settings) ne icon laga diya ho to is script ka dheema
+  // initial fetch uske baad resolve hokar purana/empty URL overwrite na
+  // kare — warna admin ka naya favicon khule tab mein wapas purana ho
+  // jaata tha. External call ke baad initial fetch ka result ignore.
+  var externalApplied = false;
 
   function iconLinks() {
     return Array.prototype.slice.call(
@@ -56,7 +61,12 @@
 
   // React (App.jsx) realtime ke liye isi ko call karta hai — pehle se defined
   // rakho taaki initial fetch se pehle call ho jaye to bhi safely kaam kare.
-  window.RKSetFavicon = applyFavicon;
+  // Sirf asal (non-empty) URL par flag lagao: App mount par settings load
+  // hone se pehle RKSetFavicon('') chal jaata hai — us par flag lag jaye
+  // to initial fetch bekaar ho jaayega aur React settings fail ho to
+  // favicon kabhi lagega hi nahi. Admin baad mein favicon hataye ('')
+  // tab tak initial fetch kab ka resolve ho chuka hota hai, race nahi hai.
+  window.RKSetFavicon = function (url) { if (url) externalApplied = true; applyFavicon(url); };
 
   function fetchAndApply() {
     var cfg = window.__RK_CONFIG__;
@@ -72,7 +82,10 @@
     })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (rows) {
-        var url = (rows && rows[0] && rows[0].favicon_url) || '';
+        // HTTP error par rows null aata hai — use "favicon hata diya"
+        // mat samjho, warna pehle se laga icon bhi mit jaata tha.
+        if (externalApplied || !Array.isArray(rows)) return;
+        var url = (rows[0] && rows[0].favicon_url) || '';
         applyFavicon(url);
       })
       .catch(function () { captureDefaults(); }); // offline/RLS fail → static

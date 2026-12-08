@@ -28,13 +28,41 @@
           store.createIndex("byTag", "tag", { unique: false });
         }
       };
-      req.onsuccess = function () { resolve(req.result); };
+      req.onsuccess = function () {
+        var db = req.result;
+        // Dusra tab/SW naya version maange to ye connection use block na kare
+        db.onversionchange = function () { db.close(); };
+        resolve(db);
+      };
       req.onerror = function () { reject(req.error); };
+      // BUG FIX: onblocked nahi tha — dusri khuli connection upgrade roke to
+      // promise kabhi settle hi nahi hota tha, aur cart.js ke await wale
+      // raaste (queue/drop-stale/flush) hamesha atke rehte the. Ab reject
+      // hota hai; saare caller try/catch mein hain, agla mauka phir try karega.
+      req.onblocked = function () { reject(new Error("IndexedDB blocked")); };
     });
   }
 
-  function enqueue(tag, payload) {
+  // Har kaam ke baad connection band karo — pehle har open() ek connection
+  // khula chhod deta tha, jo aage ke version upgrade ko block kar sakta tha.
+  function withDb(work) {
     return open().then(function (db) {
+      return work(db).then(
+        function (value) { db.close(); return value; },
+        function (err) { db.close(); throw err; }
+      );
+    });
+  }
+
+  // BUG FIX: transactions mein onabort nahi tha — abort par (bina error
+  // event ke) promise hang ho jaata tha. Ab abort bhi reject karta hai.
+  function txFail(tx, reject) {
+    tx.onerror = function () { reject(tx.error); };
+    tx.onabort = function () { reject(tx.error || new Error("IndexedDB transaction aborted")); };
+  }
+
+  function enqueue(tag, payload) {
+    return withDb(function (db) {
       return new Promise(function (resolve, reject) {
         var tx = db.transaction(STORE, "readwrite");
         var store = tx.objectStore(STORE);
@@ -49,36 +77,37 @@
         };
         store.add({ tag: tag, payload: payload, ts: Date.now() });
         tx.oncomplete = function () { resolve(); };
-        tx.onerror = function () { reject(tx.error); };
+        txFail(tx, reject);
       });
     });
   }
 
   function list(tag) {
-    return open().then(function (db) {
+    return withDb(function (db) {
       return new Promise(function (resolve, reject) {
         var tx = db.transaction(STORE, "readonly");
         var store = tx.objectStore(STORE);
         var req = store.index("byTag").getAll(tag);
         req.onsuccess = function () { resolve(req.result || []); };
         req.onerror = function () { reject(req.error); };
+        tx.onabort = function () { reject(tx.error || new Error("IndexedDB transaction aborted")); };
       });
     });
   }
 
   function remove(id) {
-    return open().then(function (db) {
+    return withDb(function (db) {
       return new Promise(function (resolve, reject) {
         var tx = db.transaction(STORE, "readwrite");
         tx.objectStore(STORE).delete(id);
         tx.oncomplete = function () { resolve(); };
-        tx.onerror = function () { reject(tx.error); };
+        txFail(tx, reject);
       });
     });
   }
 
   function update(id, patch) {
-    return open().then(function (db) {
+    return withDb(function (db) {
       return new Promise(function (resolve, reject) {
         var tx = db.transaction(STORE, "readwrite");
         var store = tx.objectStore(STORE);
@@ -91,7 +120,7 @@
           }
         };
         tx.oncomplete = function () { resolve(); };
-        tx.onerror = function () { reject(tx.error); };
+        txFail(tx, reject);
       });
     });
   }

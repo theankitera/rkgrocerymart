@@ -27,6 +27,10 @@
   async function loadProfile(userId) {
     if (!userId) return null;
 
+    // Exception (network throw/abort) par bhi wahi null jo error par milta
+    // hai — pehle throw caller tak jaata tha (App.jsx fire-and-forget call
+    // par unhandled rejection; checkout allSettled se bach jaata tha).
+    try {
     const { data, error } = await getDB()
       .from('profiles')
       .select('*')
@@ -42,9 +46,14 @@
       return null;
     }
     return data;
+    } catch (e) {
+      console.error('[RKProfile] loadProfile:', e && e.message);
+      return null;
+    }
   }
 
   async function _createProfile(userId) {
+    try {
     const { data: authData } = await getDB().auth.getUser();
     const meta = authData?.user?.user_metadata || {};
     const email = authData?.user?.email || '';
@@ -72,6 +81,10 @@
       return null;
     }
     return data;
+    } catch (e) {
+      console.error('[RKProfile] _createProfile:', e && e.message);
+      return null;
+    }
   }
 
   /**
@@ -82,6 +95,7 @@
   async function updateProfile(userId, data) {
     if (!userId) return null;
 
+    try {
     const payload = { ...data, updated_at: new Date().toISOString() };
     const { data: updated, error } = await getDB()
       .from('profiles')
@@ -92,6 +106,12 @@
 
     if (error) { console.error('[RKProfile] updateProfile:', error.message); return null; }
     return updated;
+    } catch (e) {
+      // Exception par bhi null — caller ka upsert fallback waisa hi chalega
+      // jaisa error par chalta hai (wahi values, idempotent).
+      console.error('[RKProfile] updateProfile:', e && e.message);
+      return null;
+    }
   }
 
   /* ══════════════════════════════════════════════════════════
@@ -102,6 +122,7 @@
   async function loadAddresses(userId) {
     if (!userId) return [];
 
+    try {
     const { data, error } = await getDB()
       .from('addresses')
       .select('*')
@@ -114,6 +135,11 @@
     // null ko load-fail samjhe (checkout pehle se null-safe hai).
     if (error) { console.error('[RKProfile] loadAddresses:', error.message); return null; }
     return data || [];
+    } catch (e) {
+      // Exception bhi load-fail hai, khaali list nahi — wahi null.
+      console.error('[RKProfile] loadAddresses:', e && e.message);
+      return null;
+    }
   }
 
   /**
@@ -136,6 +162,7 @@
     };
 
     let result;
+    try {
     if (addr.id) {
       // Update
       const { data, error } = await getDB()
@@ -157,6 +184,10 @@
       if (error) { console.error('[RKProfile] saveAddress (insert):', error.message); return null; }
       result = data;
     }
+    } catch (e) {
+      console.error('[RKProfile] saveAddress:', e && e.message);
+      return null;
+    }
 
     // Only unset other addresses' default flag AFTER the new/edited one is
     // confirmed saved — avoids ending up with zero default addresses if this
@@ -171,8 +202,13 @@
         .update({ is_default: false })
         .eq('user_id', userId)
         .neq('id', result.id);
-      let { error: unsetErr } = await unsetOthers();
-      if (unsetErr) ({ error: unsetErr } = await unsetOthers());
+      // Exception par bhi wahi raasta jo error par hai: ek retry, phir
+      // saved address wapas. Pehle throw caller tak jaata tha aur checkout
+      // "Error! Dobara try karo" bolta tha — address save ho chuka hota
+      // tha, dobara save se duplicate ban jaata tha.
+      let unsetErr = null;
+      try { ({ error: unsetErr } = await unsetOthers()); } catch (e) { unsetErr = e; }
+      if (unsetErr) { try { ({ error: unsetErr } = await unsetOthers()); } catch (e) { unsetErr = e; } }
       if (unsetErr) console.error('[RKProfile] saveAddress (unset others):', unsetErr.message);
     }
 
@@ -185,11 +221,13 @@
   async function deleteAddress(userId, addressId) {
     if (!userId || !addressId) return false;
 
+    let deleted;
+    try {
     // .select() zaroori: bina iske 0-row delete (address doosri tab se pehle
     // hi delete ho chuka ho) bhi error=null deta tha aur caller ko jhootha
     // "delete ho gaya" success milta tha. Deleted row ka is_default bhi
     // yahin se milta hai — alag pre-select ki race bhi khatm.
-    const { data: deleted, error } = await getDB()
+    const { data: delRows, error } = await getDB()
       .from('addresses')
       .delete()
       .eq('id', addressId)
@@ -197,9 +235,18 @@
       .select('is_default');
 
     if (error) { console.error('[RKProfile] deleteAddress:', error.message); return false; }
-    if (!deleted || !deleted.length) return false;
+    if (!delRows || !delRows.length) return false;
+    deleted = delRows;
+    } catch (e) {
+      console.error('[RKProfile] deleteAddress:', e && e.message);
+      return false;
+    }
 
     if (deleted[0].is_default) {
+      // Delete sach mein ho chuka hai — promote wale step par exception
+      // aaye to bhi true hi wapas karo. Pehle throw caller tak jaata tha
+      // aur "delete nahi hua" toast aata tha jabki address gaya tha.
+      try {
       const { data: remaining, error: remErr } = await getDB()
         .from('addresses')
         .select('id')
@@ -219,6 +266,9 @@
           .eq('user_id', userId);
         if (promoteErr) console.error('[RKProfile] deleteAddress (promote):', promoteErr.message);
       }
+      } catch (e) {
+        console.error('[RKProfile] deleteAddress (promote):', e && e.message);
+      }
     }
     return true;
   }
@@ -229,6 +279,7 @@
    *  default addresses if the second update failed. */
   async function setDefaultAddress(userId, addressId) {
     if (!userId || !addressId) return false;
+    try {
     // .select() zaroori: purani screen ka stale id (address doosri tab se
     // delete ho chuka) 0 row update karta tha, error=null aata tha, phir
     // neeche wala unset asal default ko bhi hata deta tha — zero default
@@ -248,6 +299,10 @@
       .neq('id', addressId);
     if (unsetErr) { console.error('[RKProfile] setDefaultAddress (unset others):', unsetErr.message); return false; }
     return true;
+    } catch (e) {
+      console.error('[RKProfile] setDefaultAddress:', e && e.message);
+      return false;
+    }
   }
 
   /* ══════════════════════════════════════════════════════════

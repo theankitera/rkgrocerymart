@@ -1825,7 +1825,7 @@ export default function App(){
   },[]);
 
   useEffect(()=>{
-    if(user){const r=sessionStorage.getItem('rk_redirect');if(r==='checkout'){sessionStorage.removeItem('rk_redirect');setPage('checkout');}}
+    if(user){let r=null;try{r=sessionStorage.getItem('rk_redirect');}catch(e){}if(r==='checkout'){try{sessionStorage.removeItem('rk_redirect');}catch(e){}setPage('checkout');}}
   },[user]);
 
   const toastTimer=useRef(null);
@@ -2131,7 +2131,7 @@ export default function App(){
   // existing onAuthStateChange listener — this just decides when to show it.
   const [authModal,setAuthModal]=useState(null); // null | 'login' | 'signup'
   const openLogin=()=>setAuthModal('login');
-  const openLoginForCheckout=()=>{sessionStorage.setItem('rk_redirect','checkout');setAuthModal('login');};
+  const openLoginForCheckout=()=>{try{sessionStorage.setItem('rk_redirect','checkout');}catch(e){/* storage band ho to bhi login modal khule */}setAuthModal('login');};
 
   const goToCheckout=()=>{setCartOpen(false);if(user)setPage('checkout');else openLoginForCheckout();};
 

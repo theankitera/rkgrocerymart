@@ -151,6 +151,34 @@
     } catch (e) { console.warn('[RKCart] queue:', e.message); }
   }
 
+
+  // BUG FIX: online DB write safal ho jaaye to usi user ke purane queued
+  // actions stale ho jaate hain — unhe queue se hatao, warna agla flush/SW
+  // replay unhe dobara chala dega: hataya hua item purane queued upsert se
+  // cart mein wapas aa jaata tha, dobara joda item purane queued delete se
+  // mit jaata tha, aur purana queued clear naye items samet poora cart saaf
+  // kar deta tha. productId null = clear safal, user ke saare queued actions
+  // stale. Warna sirf usi product+variant ke upsert/delete aur queued clear
+  // stale hain (clear ke baad ka koi bhi safal write clear ko purana karta hai).
+  async function _dropStaleQueued(userId, productId, variant) {
+    try {
+      if (!window.RKSyncQueue) return;
+      const entries = await window.RKSyncQueue.list('sync-cart');
+      for (const entry of entries) {
+        const q = entry.payload || {};
+        if (q.userId !== userId) continue;
+        let stale = false;
+        if (productId == null || q.type === 'clear') stale = true;
+        else {
+          const qPid = q.type === 'upsert' ? (q.item && q.item.id) : q.productId;
+          const qVar = q.type === 'upsert' ? ((q.item && q.item.variant) || '') : (q.variant || '');
+          stale = String(qPid) === String(productId) && qVar === (variant || '');
+        }
+        if (stale) await window.RKSyncQueue.remove(entry.id);
+      }
+    } catch (e) { console.warn('[RKCart] drop-stale:', e.message); }
+  }
+
   // Queue mein baaki actions ko page se hi replay (browsers bina background
   // sync ke bhi kaam karein + turant sync ke liye).
   async function flushQueue() {
@@ -231,6 +259,8 @@
       if (err) {
         allSaved = false;
         if (_isNetworkError(err)) await _queueAction({ type: 'upsert', userId, item });
+      } else {
+        await _dropStaleQueued(userId, item.id, item.variant || '');
       }
     }
 
@@ -305,6 +335,7 @@
       if (navigator.onLine) {
         const err = await dbDelete(_userId, productId, variant);
         if (err && _isNetworkError(err)) await _queueAction({ type: 'delete', userId: _userId, productId, variant });
+        else if (!err) await _dropStaleQueued(_userId, productId, variant);
       } else {
         await _queueAction({ type: 'delete', userId: _userId, productId, variant });
       }
@@ -328,6 +359,7 @@
       if (navigator.onLine) {
         const err = await dbClear(_userId);
         if (err && _isNetworkError(err)) await _queueAction({ type: 'clear', userId: _userId });
+        else if (!err) await _dropStaleQueued(_userId, null);
       } else {
         await _queueAction({ type: 'clear', userId: _userId });
       }
@@ -341,9 +373,11 @@
         if (item) {
           const err = await dbUpsert(_userId, item);
           if (err && _isNetworkError(err)) await _queueAction({ type: 'upsert', userId: _userId, item });
+          else if (!err) await _dropStaleQueued(_userId, item.id, item.variant || '');
         } else {
           const err = await dbDelete(_userId, productId, '');
           if (err && _isNetworkError(err)) await _queueAction({ type: 'delete', userId: _userId, productId, variant: '' });
+          else if (!err) await _dropStaleQueued(_userId, productId, '');
         }
       } else {
         if (item) await _queueAction({ type: 'upsert', userId: _userId, item });
