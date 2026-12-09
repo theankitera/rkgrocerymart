@@ -863,14 +863,18 @@ function Newsletter({showToast}){
   const [err,setErr]=useState('');
   const submit=async e=>{
     e.preventDefault();
-    const em=email.trim();
+    // Email hamesha chhote aksharon mein save karo: unique check bade/
+    // chhote akshar alag maan sakta hai, isliye "A@x.com" ke baad
+    // "a@x.com" dobara subscribe hokar duplicate row bana sakta tha
+    // aur offers do baar jaate the. Ek hi roop se duplicate pakda jaata hai.
+    const em=email.trim().toLowerCase();
     if(!em||!/\S+@\S+\.\S+/.test(em)){setErr('Sahi email daalein 🙏');document.getElementById('newsletter-email')?.focus();return;}
     if(busy)return;
     setErr('');
     setBusy(true);
     try{
       const {error}=await supabase.from('newsletter_subscribers').insert({email:em});
-      if(error&&error.code==='23505'){showToast('Ye email pehle se subscribed hai ✅');}
+      if(error&&error.code==='23505'){showToast('Ye email pehle se subscribed hai ✅');setEmail('');}
       else if(error){showToast('Subscribe nahi hua — dobara try karein 🙏');}
       else{showToast('Subscribe ho gaye! Offers aapke inbox mein 🎉');setEmail('');}
     }catch(_){showToast('Subscribe nahi hua — dobara try karein 🙏');}
@@ -1324,6 +1328,11 @@ export default function App(){
   const bannerWrapRef=useRef(null);
   const [success,setSuccess]=useState(null);
   const [user,setUser]=useState(null);
+  // Abhi screen par kis account hai — dheeme wishlist/price-alert toggle
+  // ka result logout ya dusre account ke login ke BAAD aaye to purane
+  // account ka heart/bell guest/dusre account ki screen par na lage.
+  const currentUidRef=useRef(null);
+  useEffect(()=>{currentUidRef.current=user?.uid||null;},[user]);
   const [detailProduct,setDetailProduct]=useState(null);
   // Detail page kahan se khula tha — "Wapas Jao" hamesha shop bhejta tha,
   // home ke Flash Sale/Featured card se aaya customer bhi purani
@@ -1874,7 +1883,14 @@ export default function App(){
     if(!user){wishlistOwnerRef.current='guest';wishlistLoadErrorUidRef.current=null;setWishlist(loadGuestWishlist().map(id=>({product_id:id})));return;}
     let cancelled=false;
     (async()=>{
-      const {data,error}=await supabase.from('wishlist').select('*').eq('user_id',user.uid).order('created_at',{ascending:false});
+      // Exception (network throw/abort) par pehle catch hi nahi tha —
+      // unhandled rejection aata tha, toast bhi nahi, aur account badalne
+      // par pichhle account ke hearts screen par bane rehte the (error
+      // wala raasta unhe guest hearts se badal deta hai). Price-alerts
+      // ki tarah exception ko bhi load-fail maano.
+      let data,error;
+      try{({data,error}=await supabase.from('wishlist').select('*').eq('user_id',user.uid).order('created_at',{ascending:false}));}
+      catch{error={};}
       if(cancelled)return;
       if(error){
         // Load fail ko khaali wishlist mat mano: hearts gayab ho jaate the aur
@@ -1907,7 +1923,14 @@ export default function App(){
           // Snapshot bhi toggleWishlist jaisa card wala (admin default) pack
           // ka — main product ka daam lene se wishlist daam aur Add par cart
           // pack/daam alag ho jaate the; unit bhi ab save hota hai.
-          const {data:prods}=await supabase.from('products').select('id,name,selling_price,unit_value,units,categories(name),product_images(image_url,is_default,sort_order)').in('id',fresh);
+          // Merge ke dono await par bhi exception guard: throw ho jaaye to
+          // poora effect ruk jaata tha — DB wishlist state mein aati hi
+          // nahi thi aur guest hearts bhi pending rows mein nahi dikhte
+          // the. Fail par prods/ins khaali rakho; neeche pending wala
+          // raasta guest items dikha deta hai aur localStorage bana rehta
+          // hai, taaki agle login par merge dobara try ho.
+          let prods=null;
+          try{({data:prods}=await supabase.from('products').select('id,name,selling_price,unit_value,units,categories(name),product_images(image_url,is_default,sort_order)').in('id',fresh));}catch{prods=null;}
           const toInsert=(prods||[]).map(p=>{
             const pack=cardDisplayUnit(p);
             const imgs=(p.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);
@@ -1915,7 +1938,8 @@ export default function App(){
             return {user_id:user.uid,product_id:p.id,name:(pack&&pack.title)||p.name,unit:pack?pack.label:p.unit_value,price:pack?(pack.price??p.selling_price):p.selling_price,emoji:null,category:p.categories?.name||null,image:(pack&&pack.image_url)||primary};
           });
           if(toInsert.length){
-            const {data:ins,error}=await supabase.from('wishlist').insert(toInsert).select();
+            let ins=null,error=null;
+            try{({data:ins,error}=await supabase.from('wishlist').insert(toInsert).select());}catch{error={};}
             if(!error&&ins&&ins.length){ rows=[...ins,...rows]; try{ localStorage.removeItem('rk_guest_wishlist'); }catch{} }
           }
         }else{ try{ localStorage.removeItem('rk_guest_wishlist'); }catch{} }
@@ -1949,6 +1973,7 @@ export default function App(){
       return;
     }
     if(wishlistBusy)return;
+    const uid=user.uid;
     setWishlistBusy(true);
     try{
       const existing=wishlist.find(w=>w.product_id===p.id);
@@ -1962,7 +1987,8 @@ export default function App(){
         return;
       }
       if(existing){
-        const {error}=await supabase.from('wishlist').delete().eq('id',existing.id).eq('user_id',user.uid);
+        const {error}=await supabase.from('wishlist').delete().eq('id',existing.id).eq('user_id',uid);
+        if(currentUidRef.current!==uid)return; // account badal gaya — purana result nayi screen par nahi
         if(!error){setWishlist(l=>l.filter(w=>w.id!==existing.id));showToast('Wishlist se hata diya 💔');}
         else showToast('Wishlist update nahi hua — dobara try karein');
       }else{
@@ -1975,7 +2001,7 @@ export default function App(){
         // hamesha default pack leta hai), isliye _searchUnit hata kar.
         const pack=cardDisplayUnit({...p,_searchUnit:null});
         const {data,error}=await supabase.from('wishlist').insert({
-          user_id:user.uid,product_id:p.id,name:(pack&&pack.title)||p.name,
+          user_id:uid,product_id:p.id,name:(pack&&pack.title)||p.name,
           unit:pack?pack.label:p.unit_value,
           price:pack?(pack.price??p.selling_price):p.selling_price,
           emoji:null,category:p.categories?.name||null,
@@ -1983,12 +2009,13 @@ export default function App(){
           // (Account → Wishlist me dikhe)
           image:(pack&&pack.image_url)||p.primary_image||null,
         }).select();
+        if(currentUidRef.current!==uid)return;
         if(!error&&data&&data[0]){setWishlist(l=>[...l,data[0]]);showToast(`${p.name} wishlist mein add ho gaya ❤️`);}
         else showToast('Wishlist update nahi hua — dobara try karein');
       }
     }catch{
       // Network exception par pehle chup-chaap kuch nahi hota tha.
-      showToast('Wishlist update nahi hua — internet check karke dobara try karein');
+      if(currentUidRef.current===uid)showToast('Wishlist update nahi hua — internet check karke dobara try karein');
     }finally{setWishlistBusy(false);}
   };
 
@@ -2026,20 +2053,23 @@ export default function App(){
   const toggleAlert=async p=>{
     if(!user){openLogin();showToast('Price alerts ke liye login karein 🔐');return;}
     const id=p.id||p;
+    const uid=user.uid;
     const has=priceAlerts.includes(id);
     try{
     if(has){
-      const {error}=await supabase.from('price_alerts').delete().eq('user_id',user.uid).eq('product_id',id);
-      if(!error){priceAlertsOwnerRef.current=user.uid;setPriceAlerts(l=>l.filter(x=>x!==id));showToast('Price alert band — hata diya 🔕');}
+      const {error}=await supabase.from('price_alerts').delete().eq('user_id',uid).eq('product_id',id);
+      if(currentUidRef.current!==uid)return; // account badal gaya — purana bell result nayi screen par nahi
+      if(!error){priceAlertsOwnerRef.current=uid;setPriceAlerts(l=>l.filter(x=>x!==id));showToast('Price alert band — hata diya 🔕');}
       else showToast('Alert update nahi hua — dobara try karein');
     }else{
-      const {error}=await supabase.from('price_alerts').insert({user_id:user.uid,product_id:id});
-      if(!error){priceAlertsOwnerRef.current=user.uid;setPriceAlerts(l=>l.includes(id)?l:[...l,id]);showToast('Price drop / back-in-stock par notify karenge 🔔');}
+      const {error}=await supabase.from('price_alerts').insert({user_id:uid,product_id:id});
+      if(currentUidRef.current!==uid)return;
+      if(!error){priceAlertsOwnerRef.current=uid;setPriceAlerts(l=>l.includes(id)?l:[...l,id]);showToast('Price drop / back-in-stock par notify karenge 🔔');}
       // 23505 = pehle se alert hai (double-tap race) — state sync karo, fail mat mano
-      else if(error&&error.code==='23505'){priceAlertsOwnerRef.current=user.uid;setPriceAlerts(l=>l.includes(id)?l:[...l,id]);showToast('Price drop / back-in-stock par notify karenge 🔔');}
+      else if(error&&error.code==='23505'){priceAlertsOwnerRef.current=uid;setPriceAlerts(l=>l.includes(id)?l:[...l,id]);showToast('Price drop / back-in-stock par notify karenge 🔔');}
       else showToast('Alert update nahi hua — dobara try karein');
     }
-    }catch{showToast('Alert update nahi hua — internet check karke dobara try karein');}
+    }catch{if(currentUidRef.current===uid)showToast('Alert update nahi hua — internet check karke dobara try karein');}
   };
 
   // ── Save for Later (cart drawer): item cart se nikal kar wishlist me ──
@@ -2050,6 +2080,7 @@ export default function App(){
     // (quota/private mode) par bhi success toast aakar item cart se nikal
     // jaata tha aur refresh par wishlist se gayab ho jaata tha.
     let saved=false;
+    const uid=user?.uid||null;
     try{
     if(!user){
       // #18 fix: guest ke liye wishlist localStorage mein
@@ -2072,11 +2103,16 @@ export default function App(){
       return;
     }
     const {data,error}=await supabase.from('wishlist').insert({
-      user_id:user.uid,product_id:item.id,name:item.name,unit:item.unit,
+      user_id:uid,product_id:item.id,name:item.name,unit:item.unit,
       price:item.price,emoji:item.e||null,category:item.cat||null,
       // Save for Later se wishlist me jane par image bhi store karo
       image:item.image||null,
     }).select();
+    // Account badal gaya (logout/dusra login) to purana result nayi screen
+    // par mat lagao aur naye account ke cart se wahi item mat hatao —
+    // wishlist save purane account mein ho chuka hai, uska cart item
+    // agle login par existing-wishlist raaste se nikal jaayega.
+    if(currentUidRef.current!==uid)return;
     if(!error&&data&&data[0]){
       saved=true;
       setWishlist(l=>l.some(w=>w.product_id===item.id)?l:[...l,data[0]]);
@@ -2086,6 +2122,7 @@ export default function App(){
       showToast('Wishlist mein save nahi hua — dobara try karein');
     }
     }catch{
+      if(uid&&currentUidRef.current!==uid)return; // purane account ka toast nayi screen par nahi
       showToast(saved
         ?'Wishlist mein save ho gaya, lekin cart se nikalna confirm nahi hua — page refresh karke check karein'
         :'Wishlist mein save nahi hua — internet check karke dobara try karein');
@@ -2162,11 +2199,28 @@ export default function App(){
   const handleBannerClick=useCallback((b)=>{
     const link=(b?.link_url||'').trim();
     if(!link){setActiveCatId('all');setSearch('');setPage('shop');setShopPage(1);return;}
-    if(/^https?:\/\//i.test(link)){window.open(link,'_blank','noopener');return;}
-    const catMatch=link.match(/^\/?category\/([\w-]+)\/?$/i);
+    // Admin aksar apni hi site ka poora URL paste kar deta hai
+    // (https://rkgrocerymart.vercel.app/category/dairy) — pehle wo naye
+    // tab mein poori site dobara kholta tha. Apni site ka URL ho to uska
+    // path nikaal kar andar hi resolve karo; bahari URL pehle jaisa naya tab.
+    let path=link;
+    if(/^https?:\/\//i.test(link)){
+      try{
+        const u=new URL(link);
+        if(u.hostname!==window.location.hostname){window.open(link,'_blank','noopener');return;}
+        path=u.pathname;
+      }catch(e){window.open(link,'_blank','noopener');return;}
+    }
+    // Query/hash wala link ("/category/dairy?ref=banner") aur bade akshar
+    // wala slug ("/category/Dairy") pehle match hi nahi hota tha aur banner
+    // generic shop khol deta tha. Ab path ka pehla hissa, case-insensitive
+    // slug, aur slug na ho to category ke naam se bhi match hota hai.
+    const catMatch=path.match(/^\/?category\/([^/?#]+)\/?(?:[?#].*)?$/i);
     if(catMatch){
-      const key=catMatch[1];
-      const found=cats.find(c=>c.slug===key||String(c.id)===key);
+      let key=catMatch[1];
+      try{key=decodeURIComponent(key);}catch(e){/* kharab encoding — jaisa hai waisa */}
+      const norm=s=>String(s||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+      const found=norm(key)?cats.find(c=>String(c.id)===key||norm(c.slug)===norm(key)||norm(c.name)===norm(key)):null;
       if(found){setActiveCatId(found.id);setPage('shop');setShopPage(1);setSearch('');return;}
     }
     // Unrecognised path — safe fallback so the click never feels broken.

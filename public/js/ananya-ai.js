@@ -359,6 +359,34 @@
     loadLiveCoupons();
   }
 
+  // Widget pehle ban chuka ho to rendered FAQ/Store-Info/WhatsApp banner
+  // bhi CONFIG se refresh karo — loadShopSettings sirf CONFIG badalta tha,
+  // isliye delivery/minimum-order/contact/timing ke live Admin values
+  // chat jawab mein to aate the lekin FAQ tab aur Store Info cards mein
+  // purani static values hi dikhti rehti thi (coupon ke liye ye refresh
+  // pehle se tha, settings ke liye nahi).
+  function refreshRenderedStoreInfo() {
+    const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    document.querySelectorAll('.ananya-faq-item').forEach(item => {
+      const f = CONFIG.faqs[Number(item.getAttribute('data-idx'))];
+      const a = item.querySelector('.ananya-faq-a');
+      if (f && a) a.innerHTML = esc(f.a).replace(/\n/g, '<br>');
+    });
+    document.querySelectorAll('.ananya-info-card').forEach(cEl => {
+      const t = cEl.querySelector('strong');
+      const card = t && CONFIG.infoCards.find((c) => c.title === t.textContent.trim());
+      const p = cEl.querySelector('p');
+      if (card && p) p.innerHTML = esc(card.body).replace(/\n/g, '<br>');
+    });
+    document.querySelectorAll('.ananya-whatsapp-banner').forEach(banner => {
+      banner.href = 'https://wa.me/' + CONFIG.whatsappNumber + '?text=Namaste! RK Grocery Mart se help chahiye.';
+      if (!banner.classList.contains('ananya-whatsapp-banner-inline')) {
+        const span = banner.querySelector('.ananya-whatsapp-text span');
+        if (span) span.textContent = fmtPhone(CONFIG.storeInfo.whatsapp || CONFIG.storeInfo.phone) + ' par connect karein';
+      }
+    });
+  }
+
   // Shop settings (id=1) padhkar storeInfo + support-page contact update karo.
   async function loadShopSettings(attempt) {
     attempt = attempt || 0;
@@ -457,6 +485,7 @@
           spFaq.textContent = chargeText + minText + 'Payment se pehle final amount hamesha dikh jaata hai — koi chhupa charge kabhi nahi hota.';
         }
       }
+      refreshRenderedStoreInfo();
     } catch (e) {
       /* settings optional — static values rehte hain, lekin seemit retry */
       if (attempt < 3) setTimeout(() => loadShopSettings(attempt + 1), [2000, 5000, 15000][attempt]);
@@ -473,7 +502,10 @@
     try {
       const sb = state.supabase || _getClient();
       if (!sb) return;
-      const today = new Date().toISOString().slice(0, 10);
+      // Aaj ki taareekh IST mein: toISOString() UTC deta hai, isliye raat
+      // 12 baje ke baad bhi subah 5:30 tak kal expire hua coupon assistant
+      // live offer bolta rehta tha, jabki checkout use reject kar deta tha.
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
       const { data, error } = await sb.from('coupons')
         .select('code,discount_type,discount_value,min_order,expiry_date,description,usage_limit,used_count,customer_ids,product_ids,category_ids')
         .eq('is_active', true).order('created_at', { ascending: false }).limit(20);

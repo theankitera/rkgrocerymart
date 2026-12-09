@@ -105,12 +105,18 @@
         // Check for an update whenever the tab regains focus, and every
         // few minutes while open — browsers only check on hard navigation
         // by default, this catches updates sooner.
+        // reg.update() offline par reject hota hai — bina catch ke har
+        // focus/5-minute par unhandled rejection aata tha.
+        function checkUpdate() {
+          try {
+            var u = reg.update();
+            if (u && u.catch) u.catch(function () {});
+          } catch (e) { /* ignore */ }
+        }
         document.addEventListener("visibilitychange", function () {
-          if (document.visibilityState === "visible") reg.update();
+          if (document.visibilityState === "visible") checkUpdate();
         });
-        setInterval(function () {
-          reg.update();
-        }, 5 * 60 * 1000);
+        setInterval(checkUpdate, 5 * 60 * 1000);
       })
       .catch(function (err) {
         console.warn("[RKPWA] Service worker register failed:", err);
@@ -171,10 +177,16 @@
         return;
       }
       if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      deferredPrompt.userChoice.finally(function () {
-        deferredPrompt = null;
-      });
+      // beforeinstallprompt event sirf EK baar use hota hai — prompt()
+      // se pehle hi reference saaf karo, warna dusri baar (banner ya
+      // Get App button) wahi consumed event phir chalane par error
+      // aata hai aur button dead lagta hai.
+      var dp = deferredPrompt;
+      deferredPrompt = null;
+      try {
+        var shown = dp.prompt();
+        if (shown && shown.catch) shown.catch(function () {});
+      } catch (e) { /* consumed prompt — chup-chaap chhodo */ }
     });
   }
 
@@ -238,7 +250,20 @@
     // returns true if a prompt/sheet was actually shown
     promptInstall: function () {
       if (deferredPrompt) {
-        deferredPrompt.prompt();
+        // Ek-baari event hai: pehle reference saaf karo taaki dusra
+        // Get App tap consumed prompt par error na de — us par caller
+        // (appDownload.js) ko false milega aur wo Add-to-Home-Screen
+        // hint dikha dega. Install banner bhi hatao, warna uska
+        // Install button bina prompt ke dead reh jaata tha.
+        var dp = deferredPrompt;
+        deferredPrompt = null;
+        hideInstallBanner();
+        try {
+          var shown = dp.prompt();
+          if (shown && shown.catch) shown.catch(function () {});
+        } catch (e) {
+          return false;
+        }
         return true;
       }
       if (isIOS()) {

@@ -12,21 +12,30 @@ function compressImage(file, maxPx = 1200, quality = 0.85) {
     reader.onload = (e) => {
       const img = new Image();
       img.onload = () => {
-        let { width, height } = img;
-        if (width > maxPx || height > maxPx) {
-          if (width > height) { height = Math.round(height * maxPx / width); width = maxPx; }
-          else { width = Math.round(width * maxPx / height); height = maxPx; }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width; canvas.height = height;
-        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-        canvas.toBlob((blob) => resolve(blob || file), 'image/jpeg', quality);
+        // Canvas/context/draw/toBlob mein se kuch bhi throw kare (context
+        // null, bahut badi photo par memory) to pehle promise kabhi
+        // settle hi nahi hota tha — Profile Save "Saving..." par hamesha
+        // atka rehta tha. Compress fail ho to asal file hi upload ho.
+        try {
+          let { width, height } = img;
+          if (!width || !height) { resolve(file); return; }
+          if (width > maxPx || height > maxPx) {
+            if (width > height) { height = Math.round(height * maxPx / width); width = maxPx; }
+            else { width = Math.round(width * maxPx / height); height = maxPx; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width; canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) { resolve(file); return; }
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob((blob) => resolve(blob || file), 'image/jpeg', quality);
+        } catch (err) { resolve(file); }
       };
       img.onerror = () => resolve(file);
-      img.src = e.target.result;
+      try { img.src = e.target.result; } catch (err) { resolve(file); }
     };
     reader.onerror = () => resolve(file);
-    reader.readAsDataURL(file);
+    try { reader.readAsDataURL(file); } catch (err) { resolve(file); }
   });
 }
 

@@ -146,6 +146,9 @@ self.addEventListener("push", (event) => {
   let payload = {};
   try { payload = event.data.json(); }
   catch (e) { payload = { title: "RK Grocery Mart", body: event.data.text() }; }
+  // Kharab payload (null/string/number) par payload.title padhte hi exception
+  // aata tha aur notification dikhta hi nahi tha — object na ho to default lo.
+  if (!payload || typeof payload !== "object") payload = {};
 
   event.waitUntil(
     self.registration.showNotification(payload.title || "RK Grocery Mart", {
@@ -161,7 +164,24 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = event.notification.data || "/index.html";
-  event.waitUntil(self.clients.openWindow(url));
+  event.waitUntil((async () => {
+    // Site pehle se khuli ho to naya tab mat kholo — wahi tab focus karke
+    // notification wale page par le jao (har tap par duplicate tab banta tha).
+    try {
+      const target = new URL(url, self.location.origin);
+      if (target.origin === self.location.origin) {
+        const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        for (const win of wins) {
+          if (new URL(win.url).origin !== self.location.origin) continue;
+          if (win.url !== target.href) {
+            try { await win.navigate(target.href); } catch (e) { /* navigate na ho to focus hi sahi */ }
+          }
+          try { return await win.focus(); } catch (e) { break; }
+        }
+      }
+    } catch (e) { /* kuch bhi fail ho to neeche naya window khulega */ }
+    return self.clients.openWindow(url);
+  })());
 });
 
 // ── BACKGROUND SYNC (offline cart actions replay) ────────────────────

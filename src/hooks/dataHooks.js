@@ -300,7 +300,14 @@ export function useCouponValidator(){
     // coupon bhi nahi hatata.
     if(error) return{valid:false,networkError:true,reason:'Coupon check nahi ho paya — internet check karke dobara try karein'};
     if(!data) return{valid:false,reason:'Coupon code valid nahi hai'};
-    if(data.expiry_date&&new Date(data.expiry_date)<new Date(new Date().toDateString())) return{valid:false,reason:'Coupon expire ho chuka hai'};
+    // Expiry ki aaj ki taareekh device ke timezone se banti thi — assistant
+    // (ananya-ai/chat API) Asia/Kolkata se faisla karta hai, isliye device
+    // UTC/aage ke timezone par ho to assistant offer bolta tha lekin
+    // checkout expire bol deta tha (ya ulta, expire coupon checkout par
+    // chal jaata tha). Dukaan IST par hai — yahan bhi aaj ki taareekh
+    // Asia/Kolkata mein banao, expiry wale din shaam tak valid rahe.
+    const todayIST=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    if(data.expiry_date&&String(data.expiry_date).slice(0,10)<todayIST) return{valid:false,reason:'Coupon expire ho chuka hai'};
     if(data.usage_limit!=null&&(data.used_count||0)>=data.usage_limit) return{valid:false,reason:'Coupon ki usage limit khatam ho gayi'};
     if(data.min_order&&orderTotal<data.min_order) return{valid:false,reason:`Minimum order ₹${data.min_order} hona chahiye`};
 

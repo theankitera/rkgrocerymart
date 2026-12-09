@@ -19,6 +19,12 @@
 
   let _cart = [];
   let _userId = null;
+  // setUser/init ka seq: dheema cart load (mergeGuestCart) logout ya dusre
+  // account ke login ke BAAD pura ho to purane account ka cart screen par
+  // wapas aa jaata tha — guest ko dikhta tha, aur guest ke add localStorage
+  // mein jaakar agle login par dusre account ke DB cart mein merge ho
+  // jaate the. Sirf sabse nayi setUser/init call ka result lagega.
+  let _loadSeq = 0;
 
   // Multi-unit (2026-08): ek hi product ke alag units alag cart lines hain.
   // Line key = product.id (single-unit) ya product.id + '::' + variant label.
@@ -32,7 +38,26 @@
     try { localStorage.setItem(LS_KEY, JSON.stringify(cart)); } catch (_) {}
   }
   function lsLoad() {
-    try { return JSON.parse(localStorage.getItem(LS_KEY) || '[]'); } catch (_) { return []; }
+    // Kharab/purana saved data (non-array, null item, NaN qty/price) waisa hi
+    // _cart mein jaata tha — notify() ka spread crash ho jaata tha ya
+    // count/total NaN ban jaata tha, aur cart tab tak atka rehta tha jab tak
+    // customer khud browser storage saaf na kare. Ab sirf sahi lines aati
+    // hain; kharab line chhod di jaati hai, daam/qty guess nahi hota.
+    try {
+      const parsed = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(item => {
+        if (!item || typeof item !== 'object') return false;
+        if (item.id === null || item.id === undefined || item.id === '') return false;
+        const qty = Math.floor(Number(item.qty));
+        const price = Number(item.price);
+        if (!Number.isFinite(qty) || qty < 1) return false;
+        if (!Number.isFinite(price) || price < 0) return false;
+        item.qty = qty;
+        item.price = price;
+        return true;
+      });
+    } catch (_) { return []; }
   }
   function lsClear() {
     try { localStorage.removeItem(LS_KEY); } catch (_) {}
@@ -126,9 +151,13 @@
    * Dono idempotent hain (upsert same data / delete / clear), isliye
    * concurrent replay safe hai.
    */
-  async function _getSessionToken() {
+  async function _getSessionToken(expectedUid) {
     try {
       const { data: { session } } = await getDB().auth.getSession();
+      // Token usi account ka ho jiske liye action queue ho raha hai —
+      // account badal chuka ho to naye account ke token ke saath purana
+      // action queue mat karo (replay RLS par fail hota / galat lagta).
+      if (expectedUid && session?.user?.id !== expectedUid) return null;
       return session?.access_token || null;
     } catch (_) { return null; }
   }
@@ -144,9 +173,12 @@
   async function _queueAction(action) {
     try {
       if (!window.RKSyncQueue) return;
-      const token = await _getSessionToken();
+      const token = await _getSessionToken(action.userId || _userId);
       if (!token) return; // bina token replay possible nahi — session refresh par dobara try
-      await window.RKSyncQueue.enqueue('sync-cart', { ...action, userId: _userId, token });
+      // Action jis account ke liye bana tha wahi userId rakho — dheema
+      // write pura hote-hote logout/dusra login ho jaaye to purana
+      // queued upsert/delete naye account ke naam par replay ho jaata tha.
+      await window.RKSyncQueue.enqueue('sync-cart', { ...action, userId: action.userId || _userId, token });
       await _registerSync();
     } catch (e) { console.warn('[RKCart] queue:', e.message); }
   }
@@ -209,7 +241,7 @@
    * setUser() phir separate dbLoad() karta tha jo race condition create karta tha.
    * Ab mergeGuestCart() hi final merged cart return karta hai — no extra dbLoad needed.
    */
-  async function mergeGuestCart(userId) {
+  async function mergeGuestCart(userId, isCurrent) {
     const guestItems = lsLoad();
 
     // BUG FIX (2026-08): offline hone par DB read/write fail hoga — guest
@@ -264,17 +296,24 @@
       }
     }
 
-    if (allSaved) lsClear();
+    // Stale merge (beech mein logout/dusra login ho gaya) localStorage
+    // saaf na kare — logout ke baad guest ne jo joda wo mit jaata tha.
+    // Guest items LS mein reh jaayein to wahi user dobara login par
+    // max-qty merge idempotent hai, duplicate nahi banta.
+    if (allSaved && (!isCurrent || isCurrent())) lsClear();
     return merged; // return karo, dobara load mat karo
   }
 
   async function setUser(user) {
+    const seq = ++_loadSeq;
     if (user && user.uid) {
       _userId = user.uid;
       // BUG FIX (High #6): mergeGuestCart ka result seedha use karo.
       // Pehle: await mergeGuestCart(); _cart = await dbLoad(); ← race condition
       // Ab:    _cart = await mergeGuestCart(); ← single source of truth
-      _cart = await mergeGuestCart(_userId);
+      const merged = await mergeGuestCart(_userId, () => seq === _loadSeq);
+      if (seq !== _loadSeq) return; // beech mein logout/dusra login — purana cart mat lagao
+      _cart = merged;
       notify(_cart);
     } else {
       // BUG FIX: asal logout par logged-in cart ko guest localStorage mein
@@ -297,15 +336,21 @@
   }
 
   async function init() {
+    const seq = ++_loadSeq;
     // getSession exception par pehle init reject ho jaata tha aur guest
     // cart bhi screen par nahi aata tha — ab guest cart load karke notify.
     let session = null;
     try { ({ data: { session } } = await getDB().auth.getSession()); }
     catch (_) { session = null; }
+    // init dheema ho aur beech mein setUser (login/logout) chal gaya ho to
+    // init ka purana result naye cart ko overwrite na kare.
+    if (seq !== _loadSeq) { flushQueue(); return; }
     if (session?.user) {
       _userId = session.user.id;
       // Same fix here
-      _cart = await mergeGuestCart(_userId);
+      const merged = await mergeGuestCart(_userId, () => seq === _loadSeq);
+      if (seq !== _loadSeq) { flushQueue(); return; }
+      _cart = merged;
     } else {
       _cart = lsLoad();
     }
@@ -330,14 +375,17 @@
     const key = k || lineKey({ id: productId });
     const item = _cart.find(i => lineKey(i) === key);
     const variant = item && item.variant ? item.variant : '';
+    // uid abhi pakdo — dheema dbDelete pura hote-hote account badal jaaye
+    // to queue/drop-stale naye account ke naam par na jaaye.
+    const uid = _userId;
     _cart = _cart.filter(i => lineKey(i) !== key);
-    if (_userId) {
+    if (uid) {
       if (navigator.onLine) {
-        const err = await dbDelete(_userId, productId, variant);
-        if (err && _isNetworkError(err)) await _queueAction({ type: 'delete', userId: _userId, productId, variant });
-        else if (!err) await _dropStaleQueued(_userId, productId, variant);
+        const err = await dbDelete(uid, productId, variant);
+        if (err && _isNetworkError(err)) await _queueAction({ type: 'delete', userId: uid, productId, variant });
+        else if (!err) await _dropStaleQueued(uid, productId, variant);
       } else {
-        await _queueAction({ type: 'delete', userId: _userId, productId, variant });
+        await _queueAction({ type: 'delete', userId: uid, productId, variant });
       }
     } else { lsSave(_cart); }
     notify(_cart);
@@ -354,34 +402,36 @@
   }
 
   async function clearCart() {
+    const uid = _userId; // dheema dbClear ke beech account badle to queue purane account ki hi rahe
     _cart = [];
-    if (_userId) {
+    if (uid) {
       if (navigator.onLine) {
-        const err = await dbClear(_userId);
-        if (err && _isNetworkError(err)) await _queueAction({ type: 'clear', userId: _userId });
-        else if (!err) await _dropStaleQueued(_userId, null);
+        const err = await dbClear(uid);
+        if (err && _isNetworkError(err)) await _queueAction({ type: 'clear', userId: uid });
+        else if (!err) await _dropStaleQueued(uid, null);
       } else {
-        await _queueAction({ type: 'clear', userId: _userId });
+        await _queueAction({ type: 'clear', userId: uid });
       }
     } else { lsClear(); }
     notify(_cart);
   }
 
   async function _persist(item, productId) {
-    if (_userId) {
+    const uid = _userId; // dheema upsert/delete ke beech account badle to queue purane account ki hi rahe
+    if (uid) {
       if (navigator.onLine) {
         if (item) {
-          const err = await dbUpsert(_userId, item);
-          if (err && _isNetworkError(err)) await _queueAction({ type: 'upsert', userId: _userId, item });
-          else if (!err) await _dropStaleQueued(_userId, item.id, item.variant || '');
+          const err = await dbUpsert(uid, item);
+          if (err && _isNetworkError(err)) await _queueAction({ type: 'upsert', userId: uid, item });
+          else if (!err) await _dropStaleQueued(uid, item.id, item.variant || '');
         } else {
-          const err = await dbDelete(_userId, productId, '');
-          if (err && _isNetworkError(err)) await _queueAction({ type: 'delete', userId: _userId, productId, variant: '' });
-          else if (!err) await _dropStaleQueued(_userId, productId, '');
+          const err = await dbDelete(uid, productId, '');
+          if (err && _isNetworkError(err)) await _queueAction({ type: 'delete', userId: uid, productId, variant: '' });
+          else if (!err) await _dropStaleQueued(uid, productId, '');
         }
       } else {
-        if (item) await _queueAction({ type: 'upsert', userId: _userId, item });
-        else await _queueAction({ type: 'delete', userId: _userId, productId, variant: '' });
+        if (item) await _queueAction({ type: 'upsert', userId: uid, item });
+        else await _queueAction({ type: 'delete', userId: uid, productId, variant: '' });
       }
     } else {
       lsSave(_cart);

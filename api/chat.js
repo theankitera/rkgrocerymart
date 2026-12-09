@@ -152,7 +152,10 @@ async function fetchLiveCoupons() {
   try {
     const data = await supabaseSelect('coupons?select=code,discount_type,discount_value,min_order,expiry_date,description,usage_limit,used_count,customer_ids,product_ids,category_ids&is_active=eq.true&order=created_at.desc&limit=20', {});
     if (!Array.isArray(data)) return [];
-    const today = new Date().toISOString().slice(0, 10);
+    // Aaj ki taareekh IST mein: server UTC par chalta hai, toISOString()
+    // se raat 12 baje ke baad bhi subah 5:30 IST tak kal expire hua coupon
+    // assistant live offer bolta rehta tha, jabki checkout reject karta tha.
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     // Sirf wahi coupon sabko batao jo checkout par asal mein chalega:
     // expiry ke alawa usage-limit khatm wala aur customer/product/category
     // targeted coupon bhi hatao — assistant ke paas user/cart context nahi

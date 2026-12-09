@@ -231,6 +231,7 @@ function OrdersTab({ state, showToast, setState }) {
   const [loadingMore,setLoadingMore]=useState(false);
   const [cancelling,setCancelling]=useState(false);
   const reorderingRef=useRef(false);
+  const viewOrderSeqRef=useRef(0);
 
   async function loadMoreOrders(){
     setLoadingMore(true);
@@ -251,10 +252,24 @@ function OrdersTab({ state, showToast, setState }) {
     // store ne beech mein pack/out-for-delivery kar diya ho tab bhi modal
     // purana status aur Cancel button dikhata tha. Fresh order row laakar
     // wahi dikhao; fetch fail ho to list wala hi rahega.
-    const [{ data: items, error: itemsError }, { data: fresh }] = await Promise.all([
-      supabase.from('order_items').select('*').eq('order_id', o.id),
-      supabase.from('orders').select('*').eq('id', o.id).eq('user_id', state.user?.id).maybeSingle(),
-    ]);
+    // Exception (network throw/abort) par pehle try/catch hi nahi tha —
+    // order tap karne par modal chup-chaap khulta hi nahi tha, koi
+    // message bhi nahi aata tha. Aur ek order dheema load ho raha ho
+    // aur customer dusra order khol le, to pehle wala baad mein aakar
+    // dusre ke modal ko purane order se badal deta tha. Ab sirf sabse
+    // nayi tap ka result lagta hai, exception par sachcha toast aata hai.
+    const seq=++viewOrderSeqRef.current;
+    let items, itemsError, fresh;
+    try{
+      [{ data: items, error: itemsError }, { data: fresh }] = await Promise.all([
+        supabase.from('order_items').select('*').eq('order_id', o.id),
+        supabase.from('orders').select('*').eq('id', o.id).eq('user_id', state.user?.id).maybeSingle(),
+      ]);
+    }catch(_){
+      if(seq===viewOrderSeqRef.current) showToast('Order details load nahi hue — internet check karke dobara try karein');
+      return;
+    }
+    if(seq!==viewOrderSeqRef.current) return;
     const ord = fresh || o;
     if (fresh && setState) setState(prev=>({...prev,orders:prev.orders.map(x=>x.id===ord.id?{...x,...fresh}:x)}));
     // 'packed' status timeline mein tha hi nahi — pack ho chuke order par
@@ -667,6 +682,7 @@ function ProfileTab({ state, setState, showToast }) {
   const [file, setFile]    = useState(null);
   const [saving, setSaving]= useState(false);
   const [errField, setErrField] = useState(''); // 'name' | 'phone' (aria-invalid ke liye)
+  const avatarPickRef = useRef(0);
 
   const p = state.profile||{};
 
@@ -683,8 +699,22 @@ function ProfileTab({ state, setState, showToast }) {
     const f = e.target.files[0]; if (!f) return;
     if (!f.type.startsWith('image/')) { showToast('Sirf photo file (JPG/PNG) chunein!'); e.target.value=''; return; }
     if (f.size > 2*1024*1024) { showToast('Photo 2MB se chhoti honi chahiye!'); e.target.value=''; return; }
+    // Do photo jaldi-jaldi chunein to pehli ka dheema read baad mein
+    // aakar preview pehli photo ka dikha deta tha, jabki Save dusri
+    // photo upload karta tha. Sirf sabse nayi chuni photo ka preview
+    // lage; read fail ho to file bhi hatao taaki bina dekhi photo
+    // chup-chaap save na ho jaaye.
+    const pick = ++avatarPickRef.current;
     setFile(f);
-    const r = new FileReader(); r.onload=ev=>setPreview(ev.target.result); r.readAsDataURL(f);
+    const r = new FileReader();
+    r.onload = ev => { if (avatarPickRef.current === pick) setPreview(ev.target.result); };
+    r.onerror = r.onabort = () => {
+      if (avatarPickRef.current !== pick) return;
+      setFile(null); setPreview(null);
+      const inp = document.getElementById('avatarInput'); if (inp) inp.value = '';
+      showToast('Photo padh nahi paaye — dobara chunein');
+    };
+    try { r.readAsDataURL(f); } catch (err) { r.onerror(); }
   }
 
   async function saveProfile() {
