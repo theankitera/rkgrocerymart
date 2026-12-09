@@ -5,7 +5,7 @@ import { PCard } from './PCard';
 import { SkelCard } from './Skeletons';
 import { useProducts } from '../hooks/dataHooks';
 import { supabase } from '../lib/supabaseClient';
-import { calcDiscount } from '../lib/helpers';
+import { calcDiscount, cardDisplayUnit, expandPackCards, packImageUrl } from '../lib/helpers';
 
 // ── Product Detail Page (Module 5: Tailwind restyle — same product-fetch,
 //    add-to-cart, and stock-guard logic as before. Only new *data* usage is
@@ -40,11 +40,15 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   // (id::label) banane se card se add ki gayi line (sirf id) se alag dusri
   // cart line ban jaati thi aur card par quantity bhi nahi dikhti thi.
   const units=(product.units&&Array.isArray(product.units)&&product.units.length>1)?product.units:null;
-  const [selUnit,setSelUnit]=useState(()=>{if(!units)return 0;const si=units.findIndex(u=>u&&product._searchUnit&&u.label===product._searchUnit);if(si>=0)return si;const di=units.findIndex(u=>u&&u.default);return di>=0?di:0;}); // search wala pack, warna default
+  // Clicked pack-card ka pack (_searchUnit) hi shuruaat mein selected —
+  // cardDisplayUnit wahi pack deta hai jo card dikha raha tha; bina uske
+  // (ad strip jaisa raasta) admin ka default pack. Baaki pack chips se
+  // switch karke chune ja sakte hain.
+  const [selUnit,setSelUnit]=useState(()=>{if(!units)return 0;const i=units.indexOf(cardDisplayUnit(product));return i>=0?i:0;});
   const sel=units&&units[selUnit]?units[selUnit]:null;
   const lineKey=sel?`${product.id}::${sel.label}`:product.id;
   const inC=cart.find(i=>(i.k||i.id)===lineKey);
-  const price=sel?sel.price:product.selling_price;
+  const price=sel?(sel.price??product.selling_price):product.selling_price;
   const mrp=sel?sel.mrp:product.original_price;
   const unitLabel=sel?sel.label:product.unit_value;
   const stockQty=sel?(typeof sel.stock==='number'?sel.stock:product.stock_quantity):product.stock_quantity;
@@ -54,7 +58,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   const oos=stockQty<=0;
   const atMax=inC&&typeof stockQty==='number'&&inC.qty>=stockQty;
   const savings=mrp&&mrp>price?mrp-price:0;
-  const addPayload=sel?{...product,_variant:sel.label,selling_price:sel.price,unit_value:sel.label,original_price:sel.mrp??product.original_price,stock_quantity:stockQty,primary_image:sel.image_url||product.primary_image,name:sel.title||product.name}:product;
+  const addPayload=sel?{...product,_variant:sel.label,selling_price:sel.price??product.selling_price,unit_value:sel.label,original_price:sel.mrp??product.original_price,stock_quantity:stockQty,primary_image:packImageUrl(product,sel),name:sel.title||product.name}:product;
   const touchStartX=useRef(null);
   const touchStartY=useRef(null);
   const isDragging=useRef(false);
@@ -68,12 +72,18 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   const boundUrls=(Array.isArray(product.units)?product.units:[]).map(u=>u&&u.image_url).filter(Boolean);
   const images=[...galleryBase,...boundUrls.filter(url=>!galleryBase.some(i=>i.image_url===url)).map((url,i)=>({image_url:url,sort_order:100+i}))];
   const mainSrc=images[selImg]?.image_url||null;
-  // Unit badle to photo bhi usi unit se bind wali par slide ho jaye
+  // Pack badle (ya clicked pack ke saath detail khule) to photo bhi usi
+  // pack ki bandhi photo par slide ho; bandhi photo na ho to product ki
+  // default/main photo par wapas — pehle bina-photo wale pack par pichhle
+  // pack ki bandhi photo hi dikhti rehti thi. Default photo gallery mein
+  // pehli hai (buildGalleryImages); gallery hi na ho (sirf dusre packs ki
+  // bandhi photos hon) to koi photo nahi — dusre pack ki photo fallback
+  // nahi banti.
   useEffect(()=>{
-    const url=sel&&sel.image_url;
-    if(!url)return;
-    const idx=images.findIndex(i=>i.image_url===url);
+    const url=packImageUrl(product,sel);
+    const idx=url?images.findIndex(i=>i.image_url===url):-1;
     if(idx>=0)setSelImg(idx);
+    else setSelImg(galleryBase.length?0:-1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[selUnit]);
   const alerted=priceAlerts&&priceAlerts.includes(product.id);
@@ -86,7 +96,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   // Related products: same category, same useProducts() hook already used by
   // the Shop page — no new backend query shape, just a different call site.
   const {products:relatedRaw,loading:relatedLoading,error:relatedError,refetch:refetchRelated}=useProducts({categoryId:product.category_id,pageSize:9});
-  const related=(relatedRaw||[]).filter(p=>p.id!==product.id).slice(0,8);
+  const related=expandPackCards((relatedRaw||[]).filter(p=>p.id!==product.id).slice(0,8)); // related ke har product ke saare pack alag card
 
   // ── Customer Reviews (list + submit) ───────────────────────────────
   const [reviews,setReviews]=useState([]);
@@ -428,7 +438,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
             :related.length>0
             ?<div className="flex gap-3 md:gap-4 overflow-x-auto pb-1 snap-x scrollbar-hide">
               {related.map(p=>(
-                <div key={p.id} className="flex-shrink-0 w-36 md:w-44 snap-start min-w-0">
+                <div key={p._cardKey||p.id} className="flex-shrink-0 w-36 md:w-44 snap-start min-w-0">
                   <PCard p={p} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>
                 </div>
               ))}

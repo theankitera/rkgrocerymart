@@ -55,6 +55,9 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   // maujooda list/selection/form chhedna hai ya nahi.
   const addrsLoadedRef=useRef(false);
   const newAddrRef=useRef(newAddr);newAddrRef.current=newAddr;
+  // Dheema address-save pura hone tak account badal sakta hai — purane
+  // account ka saved address naye account ki list/selection mein na aaye.
+  const userUidRef=useRef(user?.uid||null);userUidRef.current=user?.uid||null;
   useEffect(()=>{rzpOrderRef.current=null;rzpKeyRef.current='';rzpPaidRef.current=false;},[cart]);
   // GPS / delivery-radius state — GPS stays OPTIONAL. If the user denies or
   // it fails, checkout still works with the manually-entered/saved address.
@@ -65,6 +68,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   // isliye admin ke banaye coupons kabhi customer use nahi kar paata tha.
   const {validate:validateCoupon,checking:couponChecking}=useCouponValidator();
   const [couponCode,setCouponCode]=useState('');
+  const couponCodeRef=useRef(couponCode);couponCodeRef.current=couponCode;
   const [appliedCoupon,setAppliedCoupon]=useState(null); // {code,type,value,max,min}
   const [couponError,setCouponError]=useState('');
   // ── Reward points redeem: 100 pts = ₹10 (server-side create_order RPC validate karta hai) ──
@@ -116,7 +120,16 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   },[user,rewardReload]);
   const handleApplyCoupon=async()=>{
     setCouponError('');
+    const codeAtStart=couponCode.trim().toUpperCase();
+    const uidAtStart=user?.uid||null;
     const result=await validateCoupon(couponCode,cartTotal,{userId:user?.uid,productIds:cart.map(i=>i.id)});
+    // Check ke dauraan input editable hai — customer code badal de to
+    // purane code ka result/error naye code par lag jaata tha (galat
+    // coupon apply ya sahi code ke neeche purani error). Account badal
+    // jaaye to purane account ke liye validate hua coupon nayi screen
+    // par apply ho jaata tha. Dono haal mein purana result chhodo.
+    if((userUidRef.current||null)!==uidAtStart)return;
+    if(couponCodeRef.current.trim().toUpperCase()!==codeAtStart){showToast('Coupon code badal gaya — naye code par Apply dabayein');return;}
     // Network fail par pehle se applied coupon mat hatao — code galat
     // sabit nahi hua, sirf check nahi ho paya. Asal invalid par hi hatao.
     if(!result.valid){setCouponError(result.reason);if(!result.networkError)setAppliedCoupon(null);return;}
@@ -199,11 +212,24 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     setAddrErrField('');
     if(!window.RKProfile||!user){showToast('Login zaroori hai!');return;}
     setSavingAddr(true);
+    const uid=user.uid;
+    const snapshot=newAddr;
     try{
-      const saved=await window.RKProfile.saveAddress(user.uid,newAddr);
-      if(saved){setAddresses(prev=>{const next=newAddr.is_default?prev.map(a=>({...a,is_default:false})):prev;return[...next,saved];});setSelectedAddrId(saved.id);setShowNewForm(false);setNewAddr({label:'Home',line1:'',line2:'',city:'',pincode:'',is_default:false});showToast('Address save ho gaya! 📍');}
+      const saved=await window.RKProfile.saveAddress(uid,snapshot);
+      // Save dheema ho aur beech mein logout/dusra login ho jaaye to
+      // purana address naye account ki screen par select na ho (DB mein
+      // wo purane account ke paas hi rehta hai).
+      if(userUidRef.current!==uid)return;
+      if(saved){
+        setAddresses(prev=>prev.some(a=>a.id===saved.id)?prev:[...(snapshot.is_default?prev.map(a=>({...a,is_default:false})):prev),saved]);
+        // Save ke dauraan form mein sudhaar type ho gaya ho to use
+        // saaf karke purana (galat) address select mat karo — badla
+        // hua form khula rehta hai taaki customer use save kar sake.
+        if(newAddrRef.current!==snapshot){showToast('Address save ho gaya, lekin form ke naye badlaav abhi save nahi hue — dobara Save karein.');return;}
+        setSelectedAddrId(saved.id);setShowNewForm(false);setNewAddr({label:'Home',line1:'',line2:'',city:'',pincode:'',is_default:false});showToast('Address save ho gaya! 📍');
+      }
       else showToast('Address save nahi hua.');
-    }catch(err){showToast('Error! Dobara try karo.');}
+    }catch(err){if(userUidRef.current===uid)showToast('Error! Dobara try karo.');}
     finally{setSavingAddr(false);}
   };
   // Razorpay checkout script ko ek baar load karo (cache karke)

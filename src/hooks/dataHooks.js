@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
-import { calcDiscount, cardDisplayStock, cardDisplayDiscount, cardDisplayPrice } from '../lib/helpers';
+import { calcDiscount, cardDisplayStock, cardDisplayDiscount, cardDisplayPrice, expandPackCards } from '../lib/helpers';
 
 // ── Data Hooks ────────────────────────────────────────────
 export function useCategories(){
@@ -150,7 +150,12 @@ export function useProducts(options={}){
       primary_image:(()=>{const imgs=(p.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);return(imgs.find(i=>i.is_default)||imgs[0])?.image_url||null;})(),
     }));
     if(fullList){
-      let list=enrichedAll;
+      // Multi-pack: filter/sort/page-kaat pack-cards par ho — pehle product
+      // par hota tha, isliye "In stock only" mein khatm pack ka card aa
+      // jaata tha, kharidne layak pack wala product chhup jaata tha aur
+      // price sort default pack ke daam se hota tha jabki card dusre pack
+      // ka daam dikhata tha. total bhi ab pack-cards ki ginti hai.
+      let list=expandPackCards(enrichedAll);
       if(inStockOnly) list=list.filter(p=>!(cardDisplayStock(p)<=0));
       if(priceSort){
         // Barabar daam par created_at desc wala order bana rahe (stable sort).
@@ -386,9 +391,12 @@ export function useHomeSections(){
           primary_image:(imgs.find(i=>i.is_default)||imgs[0])?.image_url||null,
         };
       });
-      // Card par dikhne wale (default) pack ka stock — main stock >0 par bhi
-      // default pack khatm ho to Flash/Deals mein Out of Stock card aata tha.
-      const inStock=enriched.filter(p=>cardDisplayStock(p)>0);
+      // Multi-pack: sections pack-cards par banein — har pack ka apna
+      // stock/discount (expandPackCards discount pack ka lagata hai), isliye
+      // Flash/Deals mein sirf wahi pack aayega jo asal mein stock mein hai
+      // aur jiska OFF hai; dusra pack apne card ke saath apni jagah lega.
+      const packCards=expandPackCards(enriched);
+      const inStock=packCards.filter(p=>cardDisplayStock(p)>0);
       // Flash Sale: admin ke is_flash_sale flag wale products (preferred);
       // agar koi flag nahi to purana behaviour — 20%+ discount wale.
       const flaggedFlash=inStock.filter(p=>p.is_flash_sale);
@@ -399,7 +407,7 @@ export function useHomeSections(){
         flash:flashSource.sort((a,b)=>b.discount-a.discount).slice(0,8),
         deals:inStock.filter(p=>p.discount>0).sort((a,b)=>b.discount-a.discount).slice(0,8),
         bestSellers:flaggedBest.length?[...flaggedBest,...restBest].slice(0,8):inStock.slice(0,8),
-        newArrivals:(enriched.some(p=>p.is_new_arrival)?enriched.filter(p=>p.is_new_arrival):enriched).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,8),
+        newArrivals:(packCards.some(p=>p.is_new_arrival)?packCards.filter(p=>p.is_new_arrival):packCards).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,8),
       });
       setLoading(false);
     }catch{
@@ -755,12 +763,9 @@ export function useSearch(query,active){
       const exact=index.filter(p=>{const hw=p._hay.split(' ');return groups.every(g=>g.some(w=>hw.includes(w)));});
       const hits=(exact.length?exact:index.filter(p=>groups.every(g=>g.some(w=>p._hay.includes(w))))).slice(0,40);
       // Search par saare unit alag-alag card bankar aayein, har card apne
-      // unit se bind photo/price ke saath (PCard _searchUnit padhta hai).
-      setResults(hits.flatMap(({_hay,...p})=>{
-        const units=Array.isArray(p.units)?p.units.filter(u=>u&&u.label):[];
-        if(units.length<2)return[p];
-        return units.map(u=>({...p,_searchUnit:u.label,_cardKey:`${p.id}::${u.label}`}));
-      }));
+      // unit se bind photo/price ke saath — wahi shared expandPackCards
+      // jo baaki har listing surface use karti hai.
+      setResults(expandPackCards(hits.map(({_hay,...p})=>p)));
       lastOkKey.current=key;setError(false);
       setLoading(false);
     },350);

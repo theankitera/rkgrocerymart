@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react';
 import { Search, ShoppingCart, User, Download, Home, ShoppingBag, SlidersHorizontal, X, Zap, Leaf, BadgePercent, ShieldCheck, Package, Headphones, Send, MessageCircle, ChevronLeft, ChevronRight, Store, Users, Star, Truck, Clock, MapPin, Wallet, RotateCcw, FileText, Lock, Mail, HelpCircle, CheckCircle2, ScrollText } from 'lucide-react';
 import { supabase } from './lib/supabaseClient';
-import { TICKER, calcDiscount, catEmoji, cardDisplayStock, cardDisplayPrice, cardDisplayUnit } from './lib/helpers';
+import { TICKER, calcDiscount, catEmoji, cardDisplayStock, cardDisplayPrice, cardDisplayUnit, expandPackCards, packImageUrl } from './lib/helpers';
 import { openAppDownload } from './lib/appDownload';
 import { useCategories, useBanners, useProducts, useSearch, useHomeSections, useHomepageConfig, useReviews, useAdStrips, useShopSettings, DEFAULT_HOMEPAGE_SECTIONS } from './hooks/dataHooks';
 import { SkelCard, SkelBanner } from './components/Skeletons';
@@ -93,7 +93,7 @@ function CategoryRail({cats,catsLoading,catEmoji,onClick,activeCatId=null,headin
                   className={`flex-shrink-0 ${tileClass} snap-start flex flex-col items-center gap-1.5 group outline-none`}>
                   {/* Blinkit-style image-first rounded card */}
                   <div className="relative w-full aspect-square rounded-2xl overflow-hidden transition-all duration-200 group-active:scale-95 group-hover:-translate-y-1 group-hover:shadow-lg"
-                    style={{background:'var(--light)',border:'1px solid var(--border)',boxShadow:active?'0 0 0 2.5px var(--primary), 0 4px 14px rgba(211,47,47,0.25)':'0 2px 10px rgba(0,0,0,0.06)',transition:'box-shadow 0.2s ease, transform 0.2s ease'}}>
+                    style={{background:'var(--light)',border:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))',boxShadow:active?'0 0 0 2.5px var(--primary), 0 4px 14px rgba(211,47,47,0.25)':'0 2px 10px rgba(0,0,0,0.06)',transition:'box-shadow 0.2s ease, transform 0.2s ease'}}>
                     {(c.display_image||c.image_url)
                       ?<img src={c.display_image||c.image_url} alt={c.name} width={400} height={400} loading="lazy"
                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"/>
@@ -395,6 +395,10 @@ function TitlePill({children, icon}){
 // gradient pill (baki layout bilkul same — See All right, products neeche).
 function ProductRail({title,loading,products,onSeeAll,cart,addToCart,updQty,onDetail,titlePill,titleIcon,wishlistIds,onWishlist}){
   if(!loading&&(!products||products.length===0))return null;
+  // Multi-pack: rail ke har product ke saare pack alag card (home category
+  // rails, Today's Deals, Featured, Best Sellers, New Arrivals sab yahi
+  // rail use karte hain). Pehle se expanded list par helper kuch nahi badalta.
+  const cards=expandPackCards(products||[]);
   return(
     <div>
       <div className="flex items-center justify-between mb-3">
@@ -406,8 +410,8 @@ function ProductRail({title,loading,products,onSeeAll,cart,addToCart,updQty,onDe
       <div className="flex gap-3 md:gap-4 overflow-x-auto pb-1 snap-x scrollbar-hide">
         {loading||!products
           ?[...Array(4)].map((_,i)=><div key={i} className="flex-shrink-0 w-36 md:w-44 snap-start"><SkelCard/></div>)
-          :products.map(p=>(
-            <div key={p.id} className="flex-shrink-0 w-36 md:w-44 snap-start">
+          :cards.map(p=>(
+            <div key={p._cardKey||p.id} className="flex-shrink-0 w-36 md:w-44 snap-start">
               <PCard p={p} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>
             </div>
           ))
@@ -421,7 +425,7 @@ function DesktopSidebar({allCats,activeCatId,catEmoji,onPick,counts}){
   return(
     <div className="sticky rounded-2xl p-3 mr-4 my-4 flex-shrink-0"
       style={{width:200,background:'var(--card-bg)',top:'var(--header-h)',boxShadow:'0 2px 10px rgba(0,0,0,0.06)',maxHeight:'calc(100vh - var(--header-h) - 20px)',overflowY:'auto'}}>
-      <div className="text-[11px] font-bold font-poppins uppercase tracking-wide pb-2 mb-1.5" style={{color:'var(--gray)',borderBottom:'1px solid var(--border)'}}>Categories</div>
+      <div className="text-[11px] font-bold font-poppins uppercase tracking-wide pb-2 mb-1.5" style={{color:'var(--gray)',borderBottom:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))'}}>Categories</div>
       {allCats.map(c=>{
         const active=activeCatId===c.id;
         return(
@@ -740,8 +744,8 @@ function FlashSale({prods,loading,cart,addToCart,updQty,onDetail,wishlistIds,onW
       <div className="flex gap-3 md:gap-4 overflow-x-auto pb-1 mt-4 snap-x scrollbar-hide">
         {loading
           ?[...Array(4)].map((_,i)=><div key={i} className="flex-shrink-0 w-36 md:w-44 snap-start"><SkelCard/></div>)
-          :prods.map(p=>(
-            <div key={p.id} className="flex-shrink-0 w-36 md:w-44 snap-start">
+          :expandPackCards(prods).map(p=>(
+            <div key={p._cardKey||p.id} className="flex-shrink-0 w-36 md:w-44 snap-start">
               <PCard p={p} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>
             </div>
           ))
@@ -1342,6 +1346,14 @@ export default function App(){
   const [detailFrom,setDetailFrom]=useState('shop');
   const detailScrollRef=useRef(null);
   const detailBackRef=useRef(false);
+  // Ad-strip product dheema load ho raha ho aur customer tab tak doosri
+  // ad dabaa de ya home se kahin aur chala jaaye, to purana load baad mein
+  // aakar use kheench kar purane product ke detail par le jaata tha.
+  // Sirf sabse nayi ad tap ka result lage, aur woh bhi tab jab customer
+  // abhi usi page par ho jahan se tap hua tha.
+  const adClickSeqRef=useRef(0);
+  const pageRef=useRef(page);
+  useEffect(()=>{pageRef.current=page;},[page]);
   const [shopPage,setShopPage]=useState(1);
   // Module 4: listing-page in-stock filter. Bina search ke ye useProducts
   // mein poori list par lagta hai (page/total/pagination sahi rahen);
@@ -1369,10 +1381,14 @@ export default function App(){
   const mobileSearchRef=useRef(null);
   const clearSearch=(inputRef)=>{setSearch('');setShopPage(1);inputRef.current?.focus();};
   const sortFilterProds=(list)=>{
-    // Card par dikhne wale pack ka stock (search/default pack) — sirf main
-    // product ka stock dekhne se in-stock list mein Out of Stock card aa
-    // jaata tha aur kharidne layak pack wala card chhup jaata tha.
-    const out=inStockOnly?list.filter(p=>!(cardDisplayStock(p)<=0)):list;
+    // Multi-pack: pehle har pack ka alag card banao, phir filter/sort
+    // pack-card par lage — warna "In stock only" mein khatm pack ka card
+    // aa jaata tha aur kharidne layak pack wala product chhup jaata tha.
+    // (Search results pehle se expanded hain; helper unhe dobara nahi badalta.
+    // Bina search ke in-stock/price-sort wala raasta useProducts ke andar
+    // bhi yahi expansion karke page kaatta hai.)
+    const cards=expandPackCards(list);
+    const out=inStockOnly?cards.filter(p=>!(cardDisplayStock(p)<=0)):cards;
     // Search ke dauraan list client-side aati hai (relevance order) aur
     // server sort lagu nahi hota tha — "Price: Low to High" chunne par bhi
     // order nahi badalta tha. Search results poori list hain (pagination
@@ -1577,6 +1593,8 @@ export default function App(){
 
   // Ad strip image click → category ya product par redirect
   const handleAdClick=async (img)=>{
+    const seq=++adClickSeqRef.current;
+    const fromPage=page;
     if(img.link_type==='category'&&img.link_value){
       // Category Admin mein band/delete ho chuki ho to purani ad usee par
       // le jaati thi — shop mein woh category sidebar mein hai hi nahi aur
@@ -1600,6 +1618,7 @@ export default function App(){
         const {data,error}=await supabase.from('products')
           .select('*,categories(id,name,slug),product_images(id,image_url,is_default,sort_order)')
           .eq('id',img.link_value).eq('is_active',true).maybeSingle();
+        if(seq!==adClickSeqRef.current||pageRef.current!==fromPage)return;
         if(error)showToast('Product khul nahi paya — dobara try karein 🙏');
         else if(!data)showToast('Ye product ab available nahi hai 🙏');
         if(data){
@@ -1610,7 +1629,7 @@ export default function App(){
           setPage('detail');
           window.scrollTo(0,0);
         }
-      }catch(_){showToast('Product khul nahi paya — dobara try karein 🙏');}
+      }catch(_){if(seq===adClickSeqRef.current&&pageRef.current===fromPage)showToast('Product khul nahi paya — dobara try karein 🙏');}
     }
   };
 
@@ -1995,11 +2014,12 @@ export default function App(){
         // .select() zaroori: insert ke baad REAL DB id chahiye (delete/state sync
         // ke liye). Pehle 'tmp-' id use karte the — delete par DB me match nahi
         // hota tha aur heart remove nahi hota tha.
-        // Snapshot card wala (admin default) pack ka — main product ka daam/unit
-        // lene se wishlist me dikhne wala daam aur Add par cart me jaane wala
-        // pack/daam alag ho jaate the. Search wala pack nahi (wishlist Add
-        // hamesha default pack leta hai), isliye _searchUnit hata kar.
-        const pack=cardDisplayUnit({...p,_searchUnit:null});
+        // Snapshot usi pack ka jis card par heart dabaa — main product ya
+        // default pack ka daam/unit lene se wishlist me dikhne wala daam aur
+        // us pack ke Add par cart me jaane wala pack/daam alag ho jaate the.
+        // (Account → Wishlist me fresh data se har pack ka alag card banta
+        // hai; snapshot sirf fresh load se pehle/fail par dikhta hai.)
+        const pack=cardDisplayUnit(p);
         const {data,error}=await supabase.from('wishlist').insert({
           user_id:uid,product_id:p.id,name:(pack&&pack.title)||p.name,
           unit:pack?pack.label:p.unit_value,
@@ -2007,7 +2027,7 @@ export default function App(){
           emoji:null,category:p.categories?.name||null,
           // Wishlist rows me pack ki bind photo, warna product ka image
           // (Account → Wishlist me dikhe)
-          image:(pack&&pack.image_url)||p.primary_image||null,
+          image:packImageUrl(p,pack),
         }).select();
         if(currentUidRef.current!==uid)return;
         if(!error&&data&&data[0]){setWishlist(l=>[...l,data[0]]);showToast(`${p.name} wishlist mein add ho gaya ❤️`);}
@@ -2268,7 +2288,7 @@ export default function App(){
             {/* Search — desktop only, center (mobile gets a full-width row below) */}
             <div className="hidden md:block flex-1 max-w-xl mx-auto">
               <div className="search-box w-full flex items-center gap-3 rounded-2xl p-2.5"
-                style={{background:'var(--light)',border:'1.5px solid var(--border)',opacity:searchDisabled?0.5:1}}>
+                style={{background:'var(--light)',border:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))',opacity:searchDisabled?0.5:1}}>
                 <Search size={18} style={{color:'var(--gray)'}} className="flex-shrink-0"/>
                 <input ref={desktopSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
                   spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
@@ -2315,7 +2335,7 @@ export default function App(){
           {/* Mobile search — full width row below logo/actions */}
           <div className="md:hidden w-full mt-3">
             <div className="search-box w-full flex items-center gap-3 rounded-2xl p-3"
-              style={{background:'var(--light)',border:'1.5px solid var(--border)',opacity:searchDisabled?0.5:1}}>
+              style={{background:'var(--light)',border:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))',opacity:searchDisabled?0.5:1}}>
               <Search size={16} style={{color:'var(--gray)'}} className="flex-shrink-0"/>
               <input ref={mobileSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
                 spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
@@ -2513,7 +2533,7 @@ export default function App(){
 
         {/* ── PRODUCT DETAIL ── */}
         {page==='detail'&&detailProduct&&(
-          <ProductDetail key={detailProduct.id} product={detailProduct} cart={cart} addToCart={addToCart} updQty={updQty} onBack={()=>{detailBackRef.current=true;setPage(detailFrom);}} onDetail={openDetail} wishlistIds={wishlistIds} onWishlist={toggleWishlist} priceAlerts={priceAlerts} onToggleAlert={toggleAlert} openLogin={openLogin}/>
+          <ProductDetail key={detailProduct._cardKey||`${detailProduct.id}::${detailProduct._searchUnit||''}`} product={detailProduct} cart={cart} addToCart={addToCart} updQty={updQty} onBack={()=>{detailBackRef.current=true;setPage(detailFrom);}} onDetail={openDetail} wishlistIds={wishlistIds} onWishlist={toggleWishlist} priceAlerts={priceAlerts} onToggleAlert={toggleAlert} openLogin={openLogin}/>
         )}
 
         {/* ── CHECKOUT ── */}

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { useShopSettings } from '../../hooks/dataHooks';
 import { uploadToCloudinary } from '../../lib/cloudinary';
-import { cardDisplayUnit, cardDisplayStock, normalizePhone, phoneInputValue } from '../../lib/helpers';
+import { cardDisplayUnit, cardDisplayStock, expandPackCards, packImageUrl, normalizePhone, phoneInputValue } from '../../lib/helpers';
 
 // Web push VAPID public key (browser-safe) — push.js ise read karta hai.
 // Public key hi yahan aata hai; private key sirf server-side (Vercel env) hoti hai.
@@ -105,15 +105,15 @@ function CardActionBtn({ onClick, children, disabled }) {
   );
 }
 
-function EmptyState({ icon, title, sub, cta, onCta }) {
+function EmptyState({ icon, title, sub, cta, onCta, ctaDisabled }) {
   return (
     <div className="text-center py-10 px-5">
       <div className="text-5xl mb-2.5">{icon}</div>
       <div className="text-sm font-bold font-poppins" style={{color:'var(--dark)'}}>{title}</div>
       <div className="text-xs font-poppins mt-1" style={{color:'var(--muted)'}}>{sub}</div>
       {cta && (
-        <button onClick={onCta}
-          className="mt-4 inline-flex items-center gap-1 text-white rounded-full px-5 py-2.5 text-xs font-bold font-poppins"
+        <button onClick={onCta} disabled={ctaDisabled}
+          className="mt-4 inline-flex items-center gap-1 text-white rounded-full px-5 py-2.5 text-xs font-bold font-poppins disabled:opacity-60"
           style={{background:'var(--primary)'}}>{cta}</button>
       )}
     </div>
@@ -141,10 +141,10 @@ function Badge({ status }) {
   return <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-extrabold font-poppins tracking-wide mt-1" style={{background:bg,color:text}}>{statusLabel(status)}</span>;
 }
 
-function Toggle({ on, onClick, label }) {
+function Toggle({ on, onClick, label, disabled }) {
   return (
-    <button type="button" role="switch" aria-checked={!!on} aria-label={label||'Toggle'}
-      className="w-[46px] h-[32px] rounded-full relative cursor-pointer flex-shrink-0 transition-colors duration-300 border-0 p-0" style={{background:on?'var(--primary)':'#CBD5E1'}} onClick={onClick}>
+    <button type="button" role="switch" aria-checked={!!on} aria-label={label||'Toggle'} disabled={disabled}
+      className="w-[46px] h-[32px] rounded-full relative cursor-pointer flex-shrink-0 transition-colors duration-300 border-0 p-0 disabled:opacity-60 disabled:cursor-not-allowed" style={{background:on?'var(--primary)':'#CBD5E1'}} onClick={onClick}>
       <span className="w-5 h-5 bg-white rounded-full absolute top-[6px] transition-all duration-300" style={{left:on?'23px':'3px', boxShadow:'0 1px 4px rgba(0,0,0,0.2)'}}/>
     </button>
   );
@@ -351,7 +351,10 @@ function OrdersTab({ state, showToast, setState }) {
         if(fresh){
           if(setState)setState(prev=>({...prev,orders:prev.orders.map(x=>x.id===o.id?{...x,...fresh}:x)}));
           const statuses=['pending','confirmed','packed','out_for_delivery','delivered'];
-          setModal(m=>m?{...m,o:fresh,curIdx:statuses.indexOf(fresh.status)}:m);
+          // Cancel dheema ho aur customer modal band karke doosra order khol
+          // le, to purane order ka result naye modal ko badal deta tha — sirf
+          // wahi order khula ho tabhi modal update karo (neeche bhi waisa hi).
+          setModal(m=>m&&m.o.id===o.id?{...m,o:fresh,curIdx:statuses.indexOf(fresh.status)}:m);
           showToast('Ye order ab cancel nahi ho sakta — store ne ise aage badha diya hai.');
         }else{
           showToast('Ye order ab cancel nahi ho sakta.');
@@ -359,7 +362,7 @@ function OrdersTab({ state, showToast, setState }) {
         return;
       }
       if(setState)setState(prev=>({...prev,orders:prev.orders.map(x=>x.id===o.id?{...x,status:'cancelled'}:x)}));
-      setModal(m=>m?{...m,o:{...m.o,status:'cancelled'}}:m);
+      setModal(m=>m&&m.o.id===o.id?{...m,o:{...m.o,status:'cancelled'}}:m);
       showToast(isCod?'Order cancel ho gaya.':'Order cancel ho gaya. Refund 3-5 working days mein milega.');
     }catch(_){
       showToast('Order cancel nahi hua — dobara try karein.');
@@ -476,6 +479,10 @@ function AddressesTab({ state, setState, showToast }) {
   const [form, setForm] = useState(null); // null = hidden, {} = new, {id,...} = edit
   const [addrErrField, setAddrErrField] = useState(''); // kis field ki galti hai (aria-invalid ke liye)
   const [addrBusy, setAddrBusy] = useState(false); // save/delete/default double-click guard
+  // Save chalte samay form editable tha — dheema save pura hone par
+  // setForm(null) beech mein kiye sudhaar mita deta tha, aur customer
+  // doosra address Edit/Add khol le to woh naya form band ho jaata tha.
+  // Isliye busy rehne tak form ke inputs/Edit/Add/Cancel band rehte hain.
 
   // Reload fail ho to purani list hi rehti hai — pehle error check hi nahi
   // tha, isliye save/delete/default ke baad success toast aa jaata tha lekin
@@ -612,7 +619,7 @@ function AddressesTab({ state, setState, showToast }) {
 
   return (
     <>
-      <Card title={state.loadErrors?.addresses?'Saved Addresses':`Saved Addresses (${state.addresses.length})`} icon="📍" action={<CardActionBtn onClick={()=>setForm({})}>+ Add New</CardActionBtn>} noBody>
+      <Card title={state.loadErrors?.addresses?'Saved Addresses':`Saved Addresses (${state.addresses.length})`} icon="📍" action={<CardActionBtn onClick={()=>setForm({})} disabled={addrBusy}>+ Add New</CardActionBtn>} noBody>
         {state.addresses.length
           ? state.addresses.map(a=>(
             <div key={a.id} className="flex gap-3 items-start px-4 md:px-5 py-3.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
@@ -624,7 +631,7 @@ function AddressesTab({ state, setState, showToast }) {
                 </div>
                 <div className="text-[11px] font-poppins leading-snug" style={{color:'var(--gray)'}}>{a.line1}{a.line2?', '+a.line2:''}<br/>{a.city}{a.pincode?' - '+a.pincode:''}</div>
                 <div className="flex gap-1.5 mt-2 flex-wrap">
-                  <button onClick={()=>setForm({...a})} className="text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md" style={{background:'var(--tint-blue-bg)',color:'var(--tint-blue-text)'}}>✏️ Edit</button>
+                  <button onClick={()=>setForm({...a})} disabled={addrBusy} className="text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md disabled:opacity-60" style={{background:'var(--tint-blue-bg)',color:'var(--tint-blue-text)'}}>✏️ Edit</button>
                   <button onClick={()=>deleteAddr(a.id)} disabled={addrBusy} className="text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md disabled:opacity-60" style={{background:'var(--tint-red-bg)',color:'var(--red)'}}>🗑️ Delete</button>
                   {!a.is_default&&<button onClick={()=>setDefault(a.id)} disabled={addrBusy} className="text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md disabled:opacity-60" style={{background:'var(--primary-light)',color:'var(--primary)'}}>✓ Set Default</button>}
                 </div>
@@ -633,41 +640,41 @@ function AddressesTab({ state, setState, showToast }) {
           ))
           : state.loadErrors?.addresses
             ? <LoadErrorState title="Addresses load nahi hue"/>
-            : <EmptyState icon="📍" title="Koi address nahi" sub="Delivery ke liye address add karo" cta="+ Add Address" onCta={()=>setForm({})}/>}
+            : <EmptyState icon="📍" title="Koi address nahi" sub="Delivery ke liye address add karo" cta="+ Add Address" onCta={()=>setForm({})} ctaDisabled={addrBusy}/>}
       </Card>
 
       {form!==null && (
         <Card title={f.id?'✏️ Edit Address':'➕ New Address'}>
           <div className="mb-3">
             <label className={labelCls} style={{color:'var(--gray)'}}>Label</label>
-            <input className={inputCls} style={inputStyle} name="address-label" aria-label="Address label" autoComplete="off" placeholder="e.g. Home / Office" value={f.label||''} onChange={e=>upd({label:e.target.value})}/>
+            <input className={inputCls} style={inputStyle} name="address-label" aria-label="Address label" autoComplete="off" placeholder="e.g. Home / Office" disabled={addrBusy} value={f.label||''} onChange={e=>upd({label:e.target.value})}/>
           </div>
           <div className="mb-3">
             <label className={labelCls} htmlFor="acc-addr-line1" style={{color:'var(--gray)'}}>Address Line 1 *</label>
-            <input id="acc-addr-line1" className={inputCls} style={inputStyle} name="address-line1" autoComplete="address-line1" placeholder="House no., Street name" value={f.line1||''} aria-invalid={addrErrField==='line1'?true:undefined} aria-describedby={addrErrField==='line1'?'acc-addr-form-error':undefined} onChange={e=>{upd({line1:e.target.value});if(addrErrField==='line1')setAddrErrField('');}} required/>
+            <input id="acc-addr-line1" className={inputCls} style={inputStyle} name="address-line1" autoComplete="address-line1" placeholder="House no., Street name" disabled={addrBusy} value={f.line1||''} aria-invalid={addrErrField==='line1'?true:undefined} aria-describedby={addrErrField==='line1'?'acc-addr-form-error':undefined} onChange={e=>{upd({line1:e.target.value});if(addrErrField==='line1')setAddrErrField('');}} required/>
           </div>
           <div className="mb-3">
             <label className={labelCls} htmlFor="acc-addr-line2" style={{color:'var(--gray)'}}>Address Line 2 (Landmark) *</label>
-            <input id="acc-addr-line2" className={inputCls} style={inputStyle} name="address-line2" autoComplete="address-line2" placeholder="Mohalla, Landmark" value={f.line2||''} aria-invalid={addrErrField==='line2'?true:undefined} aria-describedby={addrErrField==='line2'?'acc-addr-form-error':undefined} onChange={e=>{upd({line2:e.target.value});if(addrErrField==='line2')setAddrErrField('');}} required/>
+            <input id="acc-addr-line2" className={inputCls} style={inputStyle} name="address-line2" autoComplete="address-line2" placeholder="Mohalla, Landmark" disabled={addrBusy} value={f.line2||''} aria-invalid={addrErrField==='line2'?true:undefined} aria-describedby={addrErrField==='line2'?'acc-addr-form-error':undefined} onChange={e=>{upd({line2:e.target.value});if(addrErrField==='line2')setAddrErrField('');}} required/>
           </div>
           <div className="grid grid-cols-2 gap-2.5 mb-3">
             <div>
               <label className={labelCls} htmlFor="acc-addr-city" style={{color:'var(--gray)'}}>City *</label>
-              <input id="acc-addr-city" className={inputCls} style={inputStyle} name="city" autoComplete="address-level2" autoCapitalize="words" value={f.city||''} aria-invalid={addrErrField==='city'?true:undefined} aria-describedby={addrErrField==='city'?'acc-addr-form-error':undefined} onChange={e=>{upd({city:e.target.value});if(addrErrField==='city')setAddrErrField('');}} required/>
+              <input id="acc-addr-city" className={inputCls} style={inputStyle} name="city" autoComplete="address-level2" autoCapitalize="words" disabled={addrBusy} value={f.city||''} aria-invalid={addrErrField==='city'?true:undefined} aria-describedby={addrErrField==='city'?'acc-addr-form-error':undefined} onChange={e=>{upd({city:e.target.value});if(addrErrField==='city')setAddrErrField('');}} required/>
             </div>
             <div>
               <label className={labelCls} htmlFor="acc-addr-pin" style={{color:'var(--gray)'}}>Pincode *</label>
-              <input id="acc-addr-pin" className={inputCls} style={inputStyle} name="postal-code" autoComplete="postal-code" inputMode="numeric" placeholder="6-digit pincode" type="tel" value={f.pincode||''} maxLength={6} aria-invalid={addrErrField==='pincode'?true:undefined} aria-describedby={addrErrField==='pincode'?'acc-addr-form-error':undefined} onChange={e=>{upd({pincode:e.target.value.replace(/\D/g,'').slice(0,6)});if(addrErrField==='pincode')setAddrErrField('');}} required/>
+              <input id="acc-addr-pin" className={inputCls} style={inputStyle} name="postal-code" autoComplete="postal-code" inputMode="numeric" placeholder="6-digit pincode" type="tel" disabled={addrBusy} value={f.pincode||''} maxLength={6} aria-invalid={addrErrField==='pincode'?true:undefined} aria-describedby={addrErrField==='pincode'?'acc-addr-form-error':undefined} onChange={e=>{upd({pincode:e.target.value.replace(/\D/g,'').slice(0,6)});if(addrErrField==='pincode')setAddrErrField('');}} required/>
             </div>
           </div>
           {addrErrField&&<div id="acc-addr-form-error" className="text-[11px] font-poppins font-semibold -mt-1 mb-3" style={{color:'var(--red)'}} role="alert">⚠️ {addrErrField==='line1'?'Pura pata zaroori hai':addrErrField==='line2'?'Landmark zaroori hai':addrErrField==='city'?'City zaroori hai':'Sahi 6-digit pincode daalein'}</div>}
           <div className="flex items-center gap-2.5 mb-4">
-            <Toggle on={!!f.is_default} label="Set as default delivery address" onClick={()=>upd({is_default:!f.is_default})}/>
+            <Toggle on={!!f.is_default} disabled={addrBusy} label="Set as default delivery address" onClick={()=>upd({is_default:!f.is_default})}/>
             <span className="text-[13px] font-semibold font-poppins" style={{color:'var(--text)'}}>Set as default delivery address</span>
           </div>
           <button className="w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm disabled:opacity-60" style={btnPrimaryStyle} onClick={saveAddr} disabled={addrBusy}>{addrBusy?'⏳ Saving...':'💾 Save Address'}</button>
           <div className="h-2.5"/>
-          <button className="w-full font-bold font-poppins rounded-xl py-3 text-sm" style={btnSecondaryStyle} onClick={()=>{setForm(null);setAddrErrField('');}}>Cancel</button>
+          <button className="w-full font-bold font-poppins rounded-xl py-3 text-sm disabled:opacity-60" style={btnSecondaryStyle} disabled={addrBusy} onClick={()=>{setForm(null);setAddrErrField('');}}>Cancel</button>
         </Card>
       )}
     </>
@@ -681,6 +688,10 @@ function ProfileTab({ state, setState, showToast }) {
   const [preview, setPreview] = useState(null);
   const [file, setFile]    = useState(null);
   const [saving, setSaving]= useState(false);
+  // Save chalte samay naam/phone/photo badalna mumkin tha — dheema save
+  // pura hone par safalta ka toast naye sudhaar par bhi lag jaata tha
+  // (jo save hue hi nahi), aur beech mein chuni nayi photo setFile(null)
+  // se mit jaati thi. Busy rehne tak inputs band rehte hain.
   const [errField, setErrField] = useState(''); // 'name' | 'phone' (aria-invalid ke liye)
   const avatarPickRef = useRef(0);
 
@@ -764,7 +775,7 @@ function ProfileTab({ state, setState, showToast }) {
           user photo change kar hi nahi sakta tha (focus kabhi aata hi nahi).
           Ab sr-only hai (focusable, dikhai nahi deta) aur label se pehle hai
           taaki account.css ka :focus-visible + label ring kaam kare. */}
-      <input type="file" id="avatarInput" accept="image/*" className="sr-only" onChange={previewAvatar}/>
+      <input type="file" id="avatarInput" accept="image/*" className="sr-only" disabled={saving} onChange={previewAvatar}/>
       <label htmlFor="avatarInput" className="block rounded-2xl">
         <div className="flex items-center gap-3.5 rounded-2xl p-4 mb-4 cursor-pointer transition-colors" style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>
           <div className="w-16 h-16 rounded-full flex items-center justify-center text-3xl overflow-hidden flex-shrink-0" style={{background:'var(--primary-light)', border:'3px solid var(--primary)'}}>
@@ -779,7 +790,7 @@ function ProfileTab({ state, setState, showToast }) {
 
       <div className="mb-3">
         <label className={labelCls} htmlFor="acc-profile-name" style={{color:'var(--gray)'}}>Full Name *</label>
-        <input id="acc-profile-name" className={inputCls} style={inputStyle} name="name" autoComplete="name" autoCapitalize="words" value={name} aria-invalid={errField==='name'?true:undefined} aria-describedby={errField==='name'?'acc-profile-name-error':undefined} onChange={e=>{setName(e.target.value);if(errField==='name')setErrField('');}} placeholder="Aapka naam" required/>
+        <input id="acc-profile-name" className={inputCls} style={inputStyle} name="name" autoComplete="name" autoCapitalize="words" disabled={saving} value={name} aria-invalid={errField==='name'?true:undefined} aria-describedby={errField==='name'?'acc-profile-name-error':undefined} onChange={e=>{setName(e.target.value);if(errField==='name')setErrField('');}} placeholder="Aapka naam" required/>
         {errField==='name'&&<div id="acc-profile-name-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert">⚠️ Naam zaroori hai</div>}
       </div>
       <div className="mb-3">
@@ -788,7 +799,7 @@ function ProfileTab({ state, setState, showToast }) {
       </div>
       <div className="mb-3">
         <label className={labelCls} htmlFor="acc-profile-phone" style={{color:'var(--gray)'}}>Phone Number</label>
-        <input id="acc-profile-phone" className={inputCls} style={inputStyle} name="phone" autoComplete="tel-national" inputMode="numeric" value={phone} aria-invalid={errField==='phone'?true:undefined} aria-describedby={errField==='phone'?'acc-profile-phone-error':undefined} onChange={e=>{setPhone(phoneInputValue(e.target.value));if(errField==='phone')setErrField('');}} placeholder="10-digit mobile" type="tel" maxLength={15}/>
+        <input id="acc-profile-phone" className={inputCls} style={inputStyle} name="phone" autoComplete="tel-national" inputMode="numeric" disabled={saving} value={phone} aria-invalid={errField==='phone'?true:undefined} aria-describedby={errField==='phone'?'acc-profile-phone-error':undefined} onChange={e=>{setPhone(phoneInputValue(e.target.value));if(errField==='phone')setErrField('');}} placeholder="10-digit mobile" type="tel" maxLength={15}/>
         {errField==='phone'&&<div id="acc-profile-phone-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert">⚠️ Sahi 10-digit mobile number daalein (jaise 9876543210)</div>}
       </div>
       <div className="rounded-xl px-3.5 py-3 text-[12px] font-poppins leading-relaxed mb-3.5" style={{background:'var(--tint-neutral-bg)', border:'1.5px solid var(--tint-neutral-border)', color:'var(--tint-neutral-text)'}}>
@@ -814,6 +825,28 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
   // ki fresh data kis wishKey ke liye aaya hai; unavailable sirf usi
   // key ke load hone ke baad bolo.
   const [freshLoadedKey,setFreshLoadedKey]=useState('');
+  // Kharid badge sirf authorized role (super_admin/admin/manager) ko —
+  // App.jsx wala hi gate (app_metadata role ya admin_team), asal raksha
+  // product_unit_costs ki RLS hai. Customer ke liye costs hamesha null.
+  const [unitCosts,setUnitCosts]=useState(null);
+  useEffect(()=>{
+    let alive=true;
+    (async()=>{
+      try{
+        const authUser=state.user;
+        if(!authUser)return;
+        let allowed=['super_admin','admin','manager'].includes(authUser.app_metadata?.role);
+        if(!allowed){
+          const {data}=await supabase.from('admin_team').select('role,is_active').eq('user_id',authUser.id).maybeSingle();
+          allowed=!!(data&&data.is_active&&['super_admin','admin','manager'].includes(data.role));
+        }
+        if(!allowed||!alive)return;
+        const {data:costRows}=await supabase.from('product_unit_costs').select('product_id,unit_label,cost_price');
+        if(alive&&costRows)setUnitCosts(Object.fromEntries(costRows.map(c=>[`${c.product_id}::${c.unit_label}`,c.cost_price])));
+      }catch{/* customer hi rahega — badge nahi dikhega */}
+    })();
+    return()=>{alive=false;};
+  },[state.user?.id]);
   const addAllBusyRef=useRef(false);
   const [addingAll,setAddingAll]=useState(false);
   const wishKey=state.wishlist.map(w=>w.product_id).filter(Boolean).join(',');
@@ -829,7 +862,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     // kuch mit-ta nahi.
     const load=async(attempt=0)=>{
       try{
-        const {data,error}=await supabase.from('products').select('id,name,selling_price,unit_value,is_active,stock_quantity,units,product_images(image_url,is_default,sort_order)').in('id',wishKey.split(','));
+        const {data,error}=await supabase.from('products').select('id,name,selling_price,original_price,unit_value,is_active,stock_quantity,units,product_images(image_url,is_default,sort_order)').in('id',wishKey.split(','));
         if(error||!data)throw error||new Error('fresh wishlist load fail');
         if(!alive)return;
         const m={}; data.forEach(p=>{m[p.id]=p;});
@@ -843,13 +876,13 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     load();
     return()=>{alive=false;clearTimeout(retryTimer);};
   },[wishKey]);
-  async function addToCart(w) {
+  // packLabel: jis pack-card par Add dabaa wahi pack cart mein jaye.
+  async function addToCart(w,packLabel=null) {
     if (!window.RKCart) return;
     // Wishlist snapshot me image nahi hoti — fresh product se primary image le lo
     // (taaki cart drawer me bhi product ka image dikhe, not 🛒 fallback).
-    // Multi-unit: card wala hi pack (admin ka default pack) cart me jaye —
-    // pehle units[0] jaata tha, isliye card par dikhne wala pack/daam aur
-    // wishlist se add hua pack alag ho jaate the. Ek hi pack ho to variant
+    // Multi-pack: jis pack-card par Add dabaa wahi pack cart me jaye —
+    // pehle hamesha default pack jaata tha. Ek hi pack ho to variant
     // nahi (card bhi tab main product hi add karta hai) — warna ek hi
     // product ki do alag cart line ban jaati thi.
     let data;
@@ -864,9 +897,11 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
       showToast('Product add nahi hua — internet check karke dobara try karein'); return;
     }
     if(!data||!data.is_active){ showToast('Ye product ab available nahi hai'); return; }
-    const stock=cardDisplayStock(data);
-    if(stock<=0){ showToast('Ye product stock mein nahi hai'); return; }
-    const pack=cardDisplayUnit(data);
+    const pack=cardDisplayUnit({...data,_searchUnit:packLabel});
+    // Chuna pack product se hat chuka ho to chup-chaap dusra pack mat bhejo.
+    if(packLabel&&(!pack||pack.label!==packLabel)){ showToast('Ye pack ab available nahi hai'); return; }
+    const stock=cardDisplayStock({...data,_searchUnit:packLabel});
+    if(stock<=0){ showToast('Ye pack stock mein nahi hai'); return; }
     const variant=pack?pack.label:null;
     // Cart mein pehle se stock jitna pada ho to Add dobara na badhaye —
     // RKCart.addToCart bina cap ke qty badha deta tha, phir checkout par
@@ -877,10 +912,10 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     if(typeof stock==='number'&&inCartQty>=stock){ showToast(`Sirf ${stock} stock mein hai — cart mein pehle se utna hai`); return; }
     const unit=pack?pack.label:(data.unit_value||w.unit);
     const price=pack?(pack.price??data.selling_price):(data.selling_price??w.price);
-    const image=(pack&&pack.image_url)||w.image||primaryImgOf(data);
+    const image=packImageUrl({primary_image:primaryImgOf(data)},pack)||w.image;
     const name=(pack&&pack.title)||data.name||w.name;
     await window.RKCart.addToCart({id:w.product_id,k:variant?`${w.product_id}::${variant}`:w.product_id,name,unit,price,e:w.emoji,cat:w.category,image,variant});
-    showToast(`${w.name} cart mein add! 🛒`);
+    showToast(`${name} cart mein add! 🛒`);
   }
   async function addAll() {
     // Double-tap guard sabse pehle: dono tap fetch se pehle cart ki purani
@@ -898,8 +933,9 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     // Buy Again ki tarah FRESH data use karo — stale price/inactive/OOS items
     // cart me mat daalo (checkout ka create_order reject kar deta).
     const ids = state.wishlist.map(w=>w.product_id);
-    // product_images + units bhi le lo taaki cart me product image bhi jaye
-    // (drawer me dikhe) aur multi-unit products ka card wala (default) pack use ho.
+    // product_images + units bhi le lo taaki cart me pack ki bandhi/default
+    // image bhi jaye (drawer me dikhe). Add All har pack-card ko add karta
+    // hai — wishlist me jo pack-cards dikh rahe hain, wahi saare.
     const {data:prods,error}=await supabase.from('products').select('id,name,selling_price,unit_value,is_active,stock_quantity,units,product_images(image_url,is_default,sort_order)').in('id',ids);
     // Fetch fail (network) ko stock-khatm mat bolo — pehle error check hi
     // nahi hota tha, saare item skipped ginkar jhootha "stock mein nahi
@@ -909,15 +945,18 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     let skipped=0;
     for (const w of state.wishlist) {
       const f=fresh[w.product_id];
-      const pack=f?cardDisplayUnit(f):null;
-      const key=pack?`${f.id}::${pack.label}`:w.product_id;
-      if(inCart.includes(key)) continue; // pehle se cart mein hai
-      // Stock card par dikhne wale pack ka — sirf main stock dekhne se
-      // khatm pack cart me jaata tha aur kharidne layak pack chhoot jaata tha.
-      if(!f||!f.is_active||cardDisplayStock(f)<=0){ skipped++; continue; }
-      const variant=pack?pack.label:null;
-      await window.RKCart.addToCart({id:w.product_id,k:key,name:(pack&&pack.title)||f.name||w.name,unit:pack?pack.label:(f.unit_value||w.unit),price:pack?(pack.price??f.selling_price):(f.selling_price??w.price),e:w.emoji,cat:w.category,image:(pack&&pack.image_url)||primaryImgOf(f),variant});
-      added++;
+      if(!f||!f.is_active){ skipped++; continue; }
+      for (const card of expandPackCards([f])) {
+        const pack=cardDisplayUnit(card);
+        const key=pack?`${f.id}::${pack.label}`:w.product_id;
+        if(inCart.includes(key)) continue; // pehle se cart mein hai
+        // Stock usi pack ka — sirf main stock dekhne se khatm pack cart me
+        // jaata tha aur kharidne layak pack chhoot jaata tha.
+        if(cardDisplayStock(card)<=0){ skipped++; continue; }
+        const variant=pack?pack.label:null;
+        await window.RKCart.addToCart({id:w.product_id,k:key,name:(pack&&pack.title)||f.name||w.name,unit:pack?pack.label:(f.unit_value||w.unit),price:pack?(pack.price??f.selling_price):(f.selling_price??w.price),e:w.emoji,cat:w.category,image:packImageUrl({primary_image:primaryImgOf(f)},pack),variant});
+        added++;
+      }
     }
     showToast(added?`${added} items cart mein add! 🛒`:(skipped?`${skipped} items stock mein nahi hain`:'Sab items pehle se cart mein hain ✅'));
     } catch {
@@ -947,21 +986,30 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
       action={state.wishlist.length>0&&<CardActionBtn onClick={addAll} disabled={addingAll}>{addingAll?'⏳ Add ho raha hai…':'🛒 Add All to Cart'}</CardActionBtn>}
       noBody>
       {state.wishlist.length
-        ? state.wishlist.map(w=>{
-          const alerted=(priceAlerts||[]).includes(w.product_id);
-          // Fresh product mile to card wala (default) pack dikhao — wahi jo
-          // Add cart me daalega. Fresh load ke baad product na mile = hata
-          // diya gaya/band, snapshot daam par bharosa mat karo.
+        // Multi-pack: wishlist mein bhi har pack ka alag card — fresh product
+        // mile to uske saare pack rows bante hain (wishlist DB row product
+        // ki ek hi rehti hai; Remove/Alert product-level hi hain). Fresh
+        // load se pehle/fail par snapshot wala ek row hi dikhta hai, aur
+        // fresh load ke baad product na mile = hata diya gaya/band.
+        ? state.wishlist.flatMap(w=>{
           const f=fresh[w.product_id];
-          const pack=f?cardDisplayUnit(f):null;
+          if(f&&f.is_active)return expandPackCards([f]).map(card=>({w,f,card}));
+          return [{w,f,card:null}];
+        }).map(({w,f,card})=>{
+          const alerted=(priceAlerts||[]).includes(w.product_id);
+          const pack=card?cardDisplayUnit(card):null;
           const dName=(pack&&pack.title)||f?.name||w.name;
           const dUnit=pack?pack.label:(f?(f.unit_value||''):(w.unit||''));
           const dPrice=pack?(pack.price??f.selling_price):(f?f.selling_price:w.price);
-          const dImage=(pack&&pack.image_url)||(f?primaryImgOf(f):null)||w.image;
+          const dMrp=pack?pack.mrp:f?.original_price;
+          // Pack ki bandhi photo, warna product ki default/main photo —
+          // snapshot photo dusre pack ki ho sakti hai, fresh row par nahi.
+          const dImage=card?packImageUrl({primary_image:primaryImgOf(f)},pack):((f?primaryImgOf(f):null)||w.image);
           const unavailable=freshLoadedKey===wishKey&&wishKey!==''&&(!f||!f.is_active);
-          const oos=!unavailable&&f&&cardDisplayStock(f)<=0;
+          const oos=!unavailable&&card&&cardDisplayStock(card)<=0;
+          const costPrice=unitCosts?unitCosts[`${w.product_id}::${pack?pack.label:(f?.unit_value||w.unit||'1 pack')}`]:undefined;
           return (
-            <div key={w.id} className="flex gap-3 items-center px-4 md:px-5 py-3.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
+            <div key={`${w.product_id}::${pack?pack.label:''}`} className="flex gap-3 items-center px-4 md:px-5 py-3.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
               <div className="w-[52px] h-[52px] rounded-xl flex items-center justify-center text-2xl flex-shrink-0 overflow-hidden" style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>
                 {dImage
                   ?<img src={dImage} alt={dName} className="w-full h-full object-cover"/>
@@ -970,11 +1018,11 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
               <div className="flex-1 min-w-0">
                 <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{dName}</div>
                 <div className="text-[11px] font-poppins mt-0.5" style={{color:'var(--muted)'}}>{dUnit}</div>
-                <div className="text-sm font-extrabold font-poppins mt-0.5" style={{color:'var(--primary)'}}>₹{dPrice}</div>
+                <div className="text-sm font-extrabold font-poppins mt-0.5" style={{color:'var(--primary)'}}>₹{dPrice}{dMrp&&Number(dMrp)>Number(dPrice)&&<span className="text-[11px] font-semibold line-through ml-1.5" style={{color:'var(--muted)'}}>₹{dMrp}</span>}{costPrice!=null&&costPrice!==''&&<span className="text-[10px] font-bold ml-1.5 px-1.5 py-0.5 rounded-md whitespace-nowrap" style={{background:'rgba(255,243,205,0.95)',color:'#6d4c00'}}>🔐 Kharid ₹{costPrice}</span>}</div>
                 {(unavailable||oos)&&<div className="text-[11px] font-bold font-poppins mt-0.5" style={{color:'var(--red)'}}>{unavailable?'Ab available nahi hai':'Stock khatm hai'}</div>}
               </div>
               <div className="flex flex-col gap-1.5">
-                <button onClick={()=>addToCart(w)} className="text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8" style={{background:'var(--primary)'}}>🛒 Add</button>
+                <button onClick={()=>addToCart(w,pack?pack.label:null)} className="text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8" style={{background:'var(--primary)'}}>🛒 Add</button>
                 <button onClick={()=>toggleAlert(w.product_id)} aria-pressed={!!alerted}
                   title={alerted?'Price alert hatao':'Price drop / back-in-stock alert set karo'}
                   className="text-[11px] font-bold font-poppins rounded-md px-2.5 py-1"

@@ -1,18 +1,21 @@
 import { ProdImg } from './ProdImg';
-import { calcDiscount, cardDisplayUnit, cardDisplayStock } from '../lib/helpers';
+import { calcDiscount, cardDisplayUnit, cardDisplayStock, packImageUrl } from '../lib/helpers';
 
 // ── Product Card (Module 3: Tailwind restyle — same props/logic as before) ──
 // wishlistIds (Set of product ids already in wishlist) + onWishlist(p) toggle
 // are optional — cards outside the store (none today) simply skip the heart.
 export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist}){
-  // Multi-unit (2026-08): products.units = [{label,price,mrp,stock}]. Card par
-  // sabse sasta/pehla unit dikhta hai + "Multiple sizes" chip; ADD pehla unit
-  // add karta hai. Line key = `id::label` (alag units alag cart lines).
+  // Multi-pack: listing par har pack ka alag card aata hai (expandPackCards
+  // _searchUnit me us card ka pack bandhta hai) — card usi pack ka title/
+  // unit/daam/MRP/stock/photo/kharid dikhata hai, ADD/stepper usi pack ki
+  // cart line (id::label) par chalta hai aur click par detail mein wahi
+  // pack selected khulta hai. Bina _searchUnit ke (purana raasta) default
+  // pack dikhta hai.
   const units=(p.units&&Array.isArray(p.units)&&p.units.length>1)?p.units:null;
-  const first=cardDisplayUnit(p); // search wala pack, warna default pack home/card par
+  const first=cardDisplayUnit(p); // is card ka pack, warna default pack
   const lineKey=first?`${p.id}::${first.label}`:p.id;
   const inC=cart.find(i=>(i.k||i.id)===lineKey);
-  const displayPrice=first?first.price:p.selling_price;
+  const displayPrice=first?(first.price??p.selling_price):p.selling_price;
   const displayUnit=first?first.label:p.unit_value;
   const displayMrp=first?first.mrp:p.original_price;
   const displayStock=cardDisplayStock(p);
@@ -26,11 +29,11 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
   const atMax=inC&&typeof displayStock==='number'&&inC.qty>=displayStock;
   const wished=wishlistIds&&wishlistIds.has(p.id);
   // ADD payload — selected variant ke saath (App.jsx addToCart _variant padhta hai)
-  const boundImg=first&&first.image_url?first.image_url:p.primary_image;
+  const boundImg=packImageUrl(p,first); // pack ki bandhi photo, warna product ki default/main photo
   const displayName=(first&&first.title)||p.name;
   const costPrice=(typeof window!=='undefined'&&window.__rkUnitCosts)?window.__rkUnitCosts[`${p.id}::${first?first.label:(p.unit_value||'1 pack')}`]:undefined;
   const showCost=typeof window!=='undefined'&&window.__rkCanSeeCost&&costPrice!=null&&costPrice!=='';
-  const addPayload=first?{...p,_variant:first.label,selling_price:first.price,unit_value:first.label,original_price:first.mrp??p.original_price,stock_quantity:displayStock,primary_image:boundImg,name:displayName}:p;
+  const addPayload=first?{...p,_variant:first.label,selling_price:first.price??p.selling_price,unit_value:first.label,original_price:first.mrp??p.original_price,stock_quantity:displayStock,primary_image:boundImg,name:displayName}:p;
   const openDetail=()=>onDetail&&onDetail(p);
   return(
     // A11y: poora card role="button" nahi hai — uske andar wishlist/ADD/
@@ -60,7 +63,7 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
             card ka detail-open click na chale. */}
         {onWishlist&&(
           <button
-            aria-label={wished?`${p.name||'Product'} wishlist se hatao`:`${p.name||'Product'} wishlist mein jodo`} aria-pressed={!!wished}
+            aria-label={wished?`${displayName||'Product'} wishlist se hatao`:`${displayName||'Product'} wishlist mein jodo`} aria-pressed={!!wished}
             onClick={e=>{e.stopPropagation();onWishlist(p);}}
             className="absolute top-2 right-2 z-10 w-8 h-8 rounded-full flex items-center justify-center transition-transform active:scale-90 hover:scale-110"
             style={{
@@ -82,7 +85,7 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
           style={{background:'rgba(255,243,205,0.95)',color:'#6d4c00'}}>🔐 Kharid ₹{costPrice}</span>}
       </div>
       <div className="p-2.5 flex-1 flex flex-col">
-        <button type="button" aria-label={`${p.name||'Product'} details dekhein`}
+        <button type="button" aria-label={`${displayName||'Product'} details dekhein`}
           onClick={e=>{e.stopPropagation();openDetail();}}
           className="text-left w-full bg-transparent p-0 cursor-pointer">
           <span className="block text-xs font-semibold font-poppins line-clamp-2 leading-snug" style={{color:'var(--dark)'}}>{displayName}</span>
@@ -98,14 +101,14 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
           </div>
           {!oos&&(!inC
             ?<button onClick={e=>{e.stopPropagation();addToCart(addPayload);}}
-              aria-label={`${p.name} cart mein add karein`}
+              aria-label={`${displayName} cart mein add karein`}
               className="flex-shrink-0 text-[11px] font-bold font-poppins px-3 py-2 rounded-lg text-white transition-transform active:scale-95"
               style={{background:'var(--primary-dark)',minHeight:32}}>ADD</button>
             :<div className="flex-shrink-0 flex items-center gap-1 rounded-lg px-1 py-0.5" style={{background:'var(--primary-light)'}} onClick={e=>e.stopPropagation()}>
-              <button aria-label={`${p.name} ki quantity kam karein`} onClick={()=>updQty(p.id,-1,null,lineKey)}
+              <button aria-label={`${displayName} ki quantity kam karein`} onClick={()=>updQty(p.id,-1,null,lineKey)}
                 className="w-6 h-6 flex items-center justify-center font-bold text-sm bg-transparent" style={{color:'var(--primary-dark)'}}>−</button>
               <span className="text-xs font-bold font-poppins w-3 text-center" style={{color:'var(--primary-dark)'}}>{inC.qty}</span>
-              <button aria-label={`${p.name} ki quantity badhayein`} disabled={atMax} onClick={()=>!atMax&&updQty(p.id,1,displayStock,lineKey)}
+              <button aria-label={`${displayName} ki quantity badhayein`} disabled={atMax} onClick={()=>!atMax&&updQty(p.id,1,displayStock,lineKey)}
                 className="w-6 h-6 flex items-center justify-center font-bold text-sm bg-transparent disabled:opacity-40" style={{color:'var(--primary-dark)'}}>+</button>
             </div>
           )}

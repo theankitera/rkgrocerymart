@@ -7,9 +7,11 @@ export const TICKER=['🎉 Aaj ke fresh deals — roz naye offers!','⚡ Fast de
 // ── Utility ──────────────────────────────────────────────
 export const calcDiscount=(sp,op)=>op&&op>sp?Math.round((1-sp/op)*100):null;
 
-// Card par dikhne wala pack: search wala pack, warna admin ka default pack,
-// warna pehla pack. Sirf tab jab 2+ pack hon (ek pack = main product hi hai).
-// PCard, "In stock only" filter aur home sections sab yahi use karte hain,
+// Card par dikhne wala pack: card ke saath bandha pack (_searchUnit —
+// expandPackCards har pack-card par yahi lagata hai), warna admin ka
+// default pack, warna pehla pack. Sirf tab jab 2+ pack hon (ek pack =
+// main product hi hai). PCard, ProductDetail ki shuruaati pack-chunav,
+// "In stock only" filter aur home sections sab yahi use karte hain,
 // taaki filter/home-section main product ke stock se faisla na kare jabki
 // card kisi aur pack ka stock dikha raha ho (in-stock list mein Out of
 // Stock card aa jaata tha, aur kharidne layak pack wala card chhup jaata tha).
@@ -18,6 +20,34 @@ export const cardDisplayUnit=(p)=>{
   if(!units)return null;
   return units.find(u=>u&&p._searchUnit&&u.label===p._searchUnit)||units.find(u=>u&&u.default)||units[0]||null;
 };
+// Multi-pack listing niyam (user, 2026-12-09): jis product ke 2+ pack
+// hain, uska HAR pack har customer listing jagah (home sections, category/
+// shop, search, Flash Sale/deals, featured/bestseller/new arrivals,
+// related, wishlist) alag card dikhe — pehle sirf default pack ka ek card
+// banta tha (search mein hi saare pack aate the). Ye ek shared helper har
+// surface par product-list ko pack-cards mein badalta hai: har card par
+// _searchUnit=pack label (PCard/detail usi pack ka title/daam/MRP/stock/
+// photo/kharid dikhate hain, click par detail mein wahi pack selected
+// khulta hai) aur _cardKey pack-wise unique. discount bhi usi pack ka —
+// Flash/Deals ka faisla pack ke OFF se ho, main product ke nahi.
+// Single-pack/no-unit product bilkul waisa hi rehta hai. Pehle se expand
+// hua card (_searchUnit kisi pack se milta ho) dobara expand nahi hota —
+// isliye search results aur pehle se expanded home sections par ye helper
+// dobara lagana surakshit hai. Admin mein product ek hi rehta hai, ye
+// sirf dikhne wale card badhata hai, data duplicate nahi karta.
+export const expandPackCards=(list)=>{
+  if(!Array.isArray(list))return[];
+  return list.flatMap(p=>{
+    const units=(p&&Array.isArray(p.units))?p.units.filter(u=>u&&u.label):[];
+    if(units.length<2)return[p];
+    if(p._searchUnit&&units.some(u=>u.label===p._searchUnit))return[p];
+    return units.map(u=>({...p,_searchUnit:u.label,_cardKey:`${p.id}::${u.label}`,discount:calcDiscount(u.price,u.mrp)}));
+  });
+};
+// Pack ki photo: pack se bandhi image (units[].image_url) ho to wahi,
+// warna product ki default/main image. Card, detail aur cart teeno yahi
+// niyam rakhein — bina bandhi photo wala pack dusre pack ki photo na dikhaye.
+export const packImageUrl=(p,u)=>(u&&u.image_url)||p?.primary_image||null;
 export const cardDisplayStock=(p)=>{
   const u=cardDisplayUnit(p);
   return u?(typeof u.stock==='number'?u.stock:p.stock_quantity):p?.stock_quantity;
