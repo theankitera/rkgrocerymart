@@ -107,20 +107,26 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   const [rvMsg,setRvMsg]=useState(null); // {ok,text} — submit ka success/error feedback
   const [rvLoading,setRvLoading]=useState(true);
   const [rvLoadError,setRvLoadError]=useState(false);
+  const rvLoadSeqRef=useRef(0);
   const loadReviews=useCallback(async (pid)=>{
+    // Sirf sabse naye load ka result lage: Retry/submit-ke-baad wala reload
+    // dheeme purane load se pehle pura ho jaaye to purana result nayi list
+    // ko overwrite kar deta tha aur loading bhi pehle band ho jaati thi.
+    const seq=++rvLoadSeqRef.current;
     setRvLoading(true);
     try{
       const {data,error}=await supabase.from('reviews')
         .select('customer_name,rating,comment,admin_reply,created_at')
         .eq('product_id',pid).eq('status','approved')
         .order('created_at',{ascending:false}).limit(20);
+      if(seq!==rvLoadSeqRef.current)return;
       // Load fail par jhootha "Abhi koi review nahi (0)" mat dikhao aur
       // pehle se dikh rahe reviews bhi mat mitao — error alag se batao.
       if(error){ setRvLoadError(true); return; }
       setReviews(data||[]);
       setRvLoadError(false);
-    }catch(_){ setRvLoadError(true); }
-    finally{ setRvLoading(false); }
+    }catch(_){ if(seq===rvLoadSeqRef.current)setRvLoadError(true); }
+    finally{ if(seq===rvLoadSeqRef.current)setRvLoading(false); }
   },[]);
   useEffect(()=>{ loadReviews(product.id); },[product.id,loadReviews]);
 
@@ -370,16 +376,20 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
               <p className="text-xs font-bold font-poppins mb-2" style={{color:'var(--dark)'}}>Apna review likhein:</p>
               <div className="flex items-center gap-1 mb-2">
                 {[1,2,3,4,5].map(s=>(
-                  <button key={s} type="button" onClick={()=>setRvRating(s)} aria-label={`${s} star rating`} aria-pressed={s===rvRating}
-                    className="p-1 transition-transform hover:scale-125 active:scale-90">
+                  <button key={s} type="button" disabled={rvSending} onClick={()=>setRvRating(s)} aria-label={`${s} star rating`} aria-pressed={s===rvRating}
+                    className="p-1 transition-transform hover:scale-125 active:scale-90 disabled:opacity-60">
                     <Star size={20} style={{color:s<=rvRating?'#B45309':'var(--border)',fill:s<=rvRating?'#B45309':'transparent'}}/>
                   </button>
                 ))}
                 <span className="text-xs font-poppins ml-2" style={{color:'var(--gray)'}}>{rvRating}/5</span>
               </div>
-              <textarea value={rvComment} onChange={e=>{setRvComment(e.target.value);if(rvMsg)setRvMsg(null);}} rows={2} name="review" aria-label="Apna review likhein" aria-describedby="review-comment-hint"
+              {/* Review bhejte samay stars/textarea band: dheema insert pura
+                  hone par setRvComment('') beech ke sudhaar mita deta tha aur
+                  success message nayi rating/comment par lagta tha jo bheji
+                  hi nahi gayi thi. */}
+              <textarea value={rvComment} disabled={rvSending} onChange={e=>{setRvComment(e.target.value);if(rvMsg)setRvMsg(null);}} rows={2} name="review" aria-label="Apna review likhein" aria-describedby="review-comment-hint"
                 placeholder="Product ka experience share karein…"
-                className="w-full rounded-xl px-3 py-2.5 text-sm font-poppins outline-none resize-none"
+                className="w-full rounded-xl px-3 py-2.5 text-sm font-poppins outline-none resize-none disabled:opacity-60"
                 style={{border:'1.5px solid var(--border)',background:'var(--card-bg)',color:'var(--dark)'}}/>
               <button onClick={submitReview} disabled={rvSending||rvComment.trim().length<3}
                 className="mt-2.5 text-white text-xs font-bold font-poppins rounded-xl px-4 py-2.5 disabled:opacity-50 transition-transform hover:scale-[1.02] active:scale-95"

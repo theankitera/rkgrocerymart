@@ -849,6 +849,11 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
   },[state.user?.id]);
   const addAllBusyRef=useRef(false);
   const [addingAll,setAddingAll]=useState(false);
+  // Single Add ka double-tap guard (Add All/Buy Again jaisa) — bina iske
+  // do tez tap dono fetch karke stock-cap check purane cart par karte the
+  // aur quantity 2 badh jaati thi, stock se zyada bhi ja sakti thi.
+  const addBusyRef=useRef(new Set());
+  const [addingKeys,setAddingKeys]=useState(()=>new Set());
   const wishKey=state.wishlist.map(w=>w.product_id).filter(Boolean).join(',');
   useEffect(()=>{
     if(!wishKey){ setFresh({}); setFreshLoadedKey(''); return; }
@@ -878,6 +883,17 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
   },[wishKey]);
   // packLabel: jis pack-card par Add dabaa wahi pack cart mein jaye.
   async function addToCart(w,packLabel=null) {
+    const busyKey=`${w.id}::${packLabel||''}`;
+    if(addBusyRef.current.has(busyKey))return;
+    addBusyRef.current.add(busyKey);
+    setAddingKeys(prev=>new Set(prev).add(busyKey));
+    try{ await addToCartOnce(w,packLabel); }
+    finally{
+      addBusyRef.current.delete(busyKey);
+      setAddingKeys(prev=>{const n=new Set(prev);n.delete(busyKey);return n;});
+    }
+  }
+  async function addToCartOnce(w,packLabel=null) {
     if (!window.RKCart) return;
     // Wishlist snapshot me image nahi hoti — fresh product se primary image le lo
     // (taaki cart drawer me bhi product ka image dikhe, not 🛒 fallback).
@@ -1022,7 +1038,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
                 {(unavailable||oos)&&<div className="text-[11px] font-bold font-poppins mt-0.5" style={{color:'var(--red)'}}>{unavailable?'Ab available nahi hai':'Stock khatm hai'}</div>}
               </div>
               <div className="flex flex-col gap-1.5">
-                <button onClick={()=>addToCart(w,pack?pack.label:null)} className="text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8" style={{background:'var(--primary)'}}>🛒 Add</button>
+                <button onClick={()=>addToCart(w,pack?pack.label:null)} disabled={addingKeys.has(`${w.id}::${pack?pack.label:''}`)} className="text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 disabled:opacity-60" style={{background:'var(--primary)'}}>{addingKeys.has(`${w.id}::${pack?pack.label:''}`)?'⏳ Add…':'🛒 Add'}</button>
                 <button onClick={()=>toggleAlert(w.product_id)} aria-pressed={!!alerted}
                   title={alerted?'Price alert hatao':'Price drop / back-in-stock alert set karo'}
                   className="text-[11px] font-bold font-poppins rounded-md px-2.5 py-1"

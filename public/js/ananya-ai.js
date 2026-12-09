@@ -942,10 +942,14 @@
     // FEATURE: guests bina login ke chat nahi kar sakte — UI already gate
     // dikhata hai, ye sirf extra safety hai (direct AnanyaAI.send() calls ke liye).
     if (!state.userId) { applyAuthGate(); return; }
+    const rawText = text;
     if (text.length > 800) text = text.slice(0, 800);
 
+    // Input sirf tabhi saaf karo jab bheja gaya text wahi ho jo input mein
+    // tha. Retry button (ya AnanyaAI.send) purana failed message dobara
+    // bhejta hai — pehle woh input mein likha naya draft bhi mita deta tha.
     const input = document.getElementById('ananya-input');
-    if (input) { input.value = ''; input.style.height = 'auto'; }
+    if (input && input.value.trim() === rawText) { input.value = ''; input.style.height = 'auto'; }
 
     document.querySelector('.ananya-retry-row')?.remove();
 

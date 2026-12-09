@@ -889,8 +889,11 @@ function Newsletter({showToast}){
       <h2 className="font-extrabold font-poppins text-base md:text-xl" style={{color:'var(--primary-dark)'}}>Weekly Offers &amp; Deals 📬</h2>
       <p className="text-xs md:text-sm font-poppins mt-1" style={{color:'var(--gray)'}}>Register karein — har hafte naye coupons aur flash sale alerts seedha inbox mein.</p>
       <form onSubmit={submit} noValidate className="mt-4 flex flex-col sm:flex-row gap-2.5 max-w-md mx-auto">
-        <input id="newsletter-email" type="email" name="email" autoComplete="email" inputMode="email" enterKeyHint="send" value={email} onChange={e=>{setEmail(e.target.value);if(err)setErr('');}} placeholder="aapka@email.com" aria-label="Newsletter email" aria-invalid={err?true:undefined} aria-describedby={err?'newsletter-email-error':undefined}
-          className="flex-1 rounded-xl px-4 py-3 text-sm font-poppins outline-none"
+        {/* Subscribe chalte samay input band: dheema insert pura hone par
+            setEmail('') beech mein likha doosra email mita deta tha, aur
+            success toast us naye email par lagta tha jo subscribe hua hi nahi. */}
+        <input id="newsletter-email" type="email" name="email" autoComplete="email" inputMode="email" enterKeyHint="send" value={email} disabled={busy} onChange={e=>{setEmail(e.target.value);if(err)setErr('');}} placeholder="aapka@email.com" aria-label="Newsletter email" aria-invalid={err?true:undefined} aria-describedby={err?'newsletter-email-error':undefined}
+          className="flex-1 rounded-xl px-4 py-3 text-sm font-poppins outline-none disabled:opacity-60"
           style={{border:'1.5px solid var(--border)',background:'var(--card-bg)',color:'var(--dark)'}}/>
         <button type="submit" disabled={busy} className="text-white font-bold font-poppins text-sm rounded-xl px-5 py-3 flex items-center justify-center gap-2 disabled:opacity-60"
           style={{background:'linear-gradient(135deg,var(--primary),var(--primary-dark))'}}>
