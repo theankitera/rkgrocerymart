@@ -1567,6 +1567,16 @@ export default function App(){
     :shopFetchError&&shopProds.length===0;
   const retryShop=isSearchActive?refetchSearch:refetchShop;
   const visibleShopProds=sortFilterProds(rawShopProds);
+  // Customer aakhiri page par ho aur realtime refetch mein products kam
+  // ho jaayein (admin ne kuch band kiye / stock filter mein khatm hue) to
+  // woh page ab hai hi nahi — khaali list par jhootha "Koi product nahi
+  // mila" dikhta tha, aur total ek page ka reh jaaye to pagination bhi
+  // gayab hokar customer wahi atka rehta tha. Safal load ke baad page ko
+  // asal aakhiri page par le aao; loading/error par purane total se
+  // faisla mat karo.
+  useEffect(()=>{
+    if(!shopLoading&&!shopFetchError&&totalPages>=1&&shopPage>totalPages)setShopPage(totalPages);
+  },[shopLoading,shopFetchError,totalPages,shopPage]);
 
   // Featured products for home
   const {products:featuredProds,loading:featLoading}=useProducts({featured:true,pageSize:8});

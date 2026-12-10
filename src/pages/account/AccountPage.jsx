@@ -233,8 +233,16 @@ function OrdersTab({ state, showToast, setState }) {
   const [cancelling,setCancelling]=useState(false);
   const reorderingRef=useRef(false);
   const viewOrderSeqRef=useRef(0);
+  // Load More/Cancel ke guard sirf state mein the — state update render
+  // ke baad lagta hai, isliye tez doosra tap purana false dekh kar doosra
+  // fetch/cancel bhej deta tha (cancel par doosra confirm bhi khul sakta
+  // tha). Ref guard tap ke saath hi lagta hai; busy UI disabled waisa hi.
+  const loadingMoreRef=useRef(false);
+  const cancellingRef=useRef(false);
 
   async function loadMoreOrders(){
+    if(loadingMoreRef.current)return;
+    loadingMoreRef.current=true;
     setLoadingMore(true);
     try{
       const {data,error}=await supabase.from('orders').select('*').neq('status','pending_payment').eq('user_id',state.user?.id).order('created_at',{ascending:false}).limit(orderLimit+25);
@@ -245,7 +253,7 @@ function OrdersTab({ state, showToast, setState }) {
       setOrderLimit(orderLimit+25);
     }catch(_){
       showToast('Aur orders load nahi hue — internet check karke dobara try karein');
-    }finally{ setLoadingMore(false); }
+    }finally{ loadingMoreRef.current=false; setLoadingMore(false); }
   }
 
   async function viewOrder(o) {
@@ -296,6 +304,7 @@ function OrdersTab({ state, showToast, setState }) {
     // (stock cap tak) — guard click ke saath hi lagao.
     if (reorderingRef.current) return;
     reorderingRef.current=true;
+    let redirecting=false;
     try {
       // Asal added count dekho — saare item band/stock-khatm hon to pehle bhi
       // "add ho gaye" bolkar khaali cart ke saath home bhej deta tha.
@@ -305,22 +314,30 @@ function OrdersTab({ state, showToast, setState }) {
       const added = res?.added || 0, skipped = res?.skipped || 0;
       if (added > 0) {
         showToast(skipped ? `${added} items cart mein add ho gaye, ${skipped} item stock mein nahi mila 🛒` : 'Items cart mein add ho gaye! 🛒');
+        // Redirect 1.6s baad hota hai lekin guard finally mein turant
+        // chhoot jaata tha — us beech doosra Buy Again tap poore order ki
+        // quantity phir badha deta tha. Safalta par guard redirect tak
+        // laga rakho; page kisi wajah se na jaaye to 4s baad chhod do
+        // taaki button hamesha ke liye atka na rahe.
+        redirecting=true;
         setTimeout(()=>window.location.href='index.html',1600);
+        setTimeout(()=>{ reorderingRef.current=false; },4000);
       } else {
         showToast('Is order ke items ab stock mein nahi hain');
       }
     } catch (_) {
       showToast('Buy Again nahi chala — internet check karke dobara try karein');
     } finally {
-      reorderingRef.current=false;
+      if (!redirecting) reorderingRef.current=false;
     }
   }
 
   async function cancelOrder(o){
-    if(cancelling)return;
+    if(cancellingRef.current)return;
+    cancellingRef.current=true;
     // COD par paise diye hi nahi hote — refund ka vaada galat tha.
     const isCod=o.payment_method==='cod';
-    if(!window.confirm(isCod?'Kya aap ye order cancel karna chahte hain?':'Kya aap ye order cancel karna chahte hain? Paise wapas mil jayenge (refund 3-5 working days).'))return;
+    if(!window.confirm(isCod?'Kya aap ye order cancel karna chahte hain?':'Kya aap ye order cancel karna chahte hain? Paise wapas mil jayenge (refund 3-5 working days).')){cancellingRef.current=false;return;}
     setCancelling(true);
     // Exception (network throw/abort) par pehle try/catch hi nahi tha —
     // setCancelling(false) kabhi chalta hi nahi tha, isliye button hamesha
@@ -368,6 +385,7 @@ function OrdersTab({ state, showToast, setState }) {
     }catch(_){
       showToast('Order cancel nahi hua — dobara try karein.');
     }finally{
+      cancellingRef.current=false;
       setCancelling(false);
     }
   }
@@ -906,7 +924,12 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
   // packLabel: jis pack-card par Add dabaa wahi pack cart mein jaye.
   async function addToCart(w,packLabel=null) {
     const busyKey=`${w.id}::${packLabel||''}`;
-    if(addBusyRef.current.has(busyKey))return;
+    // Add All chalte samay single Add mat chalne do (aur ulta bhi, neeche):
+    // dono ke guard alag the, isliye dheeme fetch ke dauraan doosra raasta
+    // bhi wahi pack add kar deta tha — Add All apna inCart snapshot fetch
+    // se pehle leta hai aur single Add sirf stock cap dekhta hai, maujoodgi
+    // nahi — quantity 2 ho jaati thi.
+    if(addAllBusyRef.current||addBusyRef.current.has(busyKey))return;
     addBusyRef.current.add(busyKey);
     setAddingKeys(prev=>new Set(prev).add(busyKey));
     try{ await addToCartOnce(w,packLabel); }
@@ -959,7 +982,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     // Double-tap guard sabse pehle: dono tap fetch se pehle cart ki purani
     // list padh lete the, isliye har item do baar add hokar quantity 2 ho
     // jaati thi (addToCart maujooda line ki qty badhata hai).
-    if (addAllBusyRef.current||!window.RKCart||!state.wishlist.length) return;
+    if (addAllBusyRef.current||addBusyRef.current.size||!window.RKCart||!state.wishlist.length) return;
     addAllBusyRef.current=true; setAddingAll(true);
     // added catch mein bhi chahiye — beech mein exception aaye to message
     // sachcha rahe ki kitne item cart mein ja chuke hain.
@@ -1027,7 +1050,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
   }
   return (
     <Card title={state.loadErrors?.wishlist?'My Wishlist':`My Wishlist (${state.wishlist.length})`} icon="❤️"
-      action={state.wishlist.length>0&&<CardActionBtn onClick={addAll} disabled={addingAll}>{addingAll?'⏳ Add ho raha hai…':'🛒 Add All to Cart'}</CardActionBtn>}
+      action={state.wishlist.length>0&&<CardActionBtn onClick={addAll} disabled={addingAll||addingKeys.size>0}>{addingAll?'⏳ Add ho raha hai…':'🛒 Add All to Cart'}</CardActionBtn>}
       noBody>
       {state.wishlist.length
         // Multi-pack: wishlist mein bhi har pack ka alag card — fresh product
@@ -1064,7 +1087,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
                 {(unavailable||oos)&&<div className="text-[11px] font-bold font-poppins mt-0.5" style={{color:'var(--red)'}}>{unavailable?'Ab available nahi hai':'Stock khatm hai'}</div>}
               </div>
               <div className="flex flex-col gap-1.5">
-                <button onClick={()=>addToCart(w,pack?pack.label:null)} disabled={addingKeys.has(`${w.id}::${pack?pack.label:''}`)} className="text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 disabled:opacity-60" style={{background:'var(--primary)'}}>{addingKeys.has(`${w.id}::${pack?pack.label:''}`)?'⏳ Add…':'🛒 Add'}</button>
+                <button onClick={()=>addToCart(w,pack?pack.label:null)} disabled={addingAll||addingKeys.has(`${w.id}::${pack?pack.label:''}`)} className="text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 disabled:opacity-60" style={{background:'var(--primary)'}}>{addingKeys.has(`${w.id}::${pack?pack.label:''}`)?'⏳ Add…':'🛒 Add'}</button>
                 <button onClick={()=>toggleAlert(w.product_id)} aria-pressed={!!alerted}
                   title={alerted?'Price alert hatao':'Price drop / back-in-stock alert set karo'}
                   className="text-[11px] font-bold font-poppins rounded-md px-2.5 py-1"
@@ -1553,6 +1576,9 @@ export default function AccountPage() {
   // on ke turant baad off wala tap bhi insert bhej kar alert ON chhod deta tha.
   const alertBusyRef = useRef(new Set());
   const [loading, setLoading]     = useState(true);
+  // Session check hi exception de de (network/storage throw) to pehle
+  // loading spinner hamesha atka rehta tha — na message, na retry.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [toast, setToast]         = useState('');
   const [state, setState]         = useState({
     user:null, profile:null,
@@ -1580,7 +1606,14 @@ export default function AccountPage() {
 
   useEffect(()=>{
     (async()=>{
-      const {data:{session}}=await supabase.auth.getSession();
+      let session=null;
+      try{
+        ({data:{session}}=await supabase.auth.getSession());
+      }catch{
+        // Exception ka matlab logout nahi hai — login par mat bhejo,
+        // sachcha load-error + Dobara try dikhao (neeche).
+        setLoadFailed(true); setLoading(false); return;
+      }
       // Fix (re-audit 2026-08-13): login ke baad wapas account par aaye — pehle
       // plain 'login.html' redirect hota tha aur user index.html par land hota tha.
       if (!session?.user) { window.location.href='login.html?next=account.html'; return; }
@@ -1675,6 +1708,15 @@ export default function AccountPage() {
     <div className="flex flex-col items-center justify-center gap-3.5" style={{minHeight:'100vh', background:'var(--page-bg)'}}>
       <div className="w-12 h-12 rounded-full animate-spin" style={{border:'4px solid var(--primary-light)', borderTopColor:'var(--primary)'}}/>
       <div className="text-sm font-semibold font-poppins" style={{color:'var(--muted)'}}>Loading your account…</div>
+    </div>
+  );
+
+  if (loadFailed) return (
+    <div className="flex flex-col items-center justify-center gap-3.5 px-6 text-center" style={{minHeight:'100vh', background:'var(--page-bg)'}} role="alert">
+      <div className="text-4xl" aria-hidden="true">⚠️</div>
+      <div className="text-sm font-semibold font-poppins" style={{color:'var(--dark)'}}>Account load nahi hua — internet check karke dobara try karein.</div>
+      <button onClick={()=>window.location.reload()} className="text-white text-sm font-bold font-poppins rounded-full px-5 py-2.5 min-h-11" style={{background:'var(--primary)'}}>Dobara try karein</button>
+      <a href="index.html" className="text-sm font-semibold font-poppins" style={{color:'var(--primary-dark)'}}>Home par jayein</a>
     </div>
   );
 

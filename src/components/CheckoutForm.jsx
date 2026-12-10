@@ -32,6 +32,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   const [showNewForm,setShowNewForm]=useState(false);
   const [newAddr,setNewAddr]=useState({label:'Home',line1:'',line2:'',city:'',pincode:'',is_default:false});
   const [savingAddr,setSavingAddr]=useState(false);
+  const savingAddrRef=useRef(false); // double-tap guard — state update se pehle dusra tap bhi ruk jaye
   const [phoneTouched,setPhoneTouched]=useState(false);
   const [nameTouched,setNameTouched]=useState(false);
   const [addrErrField,setAddrErrField]=useState(''); // naye address mein kis field ki galti hai (aria-invalid ke liye)
@@ -65,6 +66,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   // It only auto-triggers (asks for permission) once an address is on screen.
   const [locState,setLocState]=useState('idle'); // idle | loading | success | denied | error
   const [deliveryInfo,setDeliveryInfo]=useState(null);
+  const locBusyRef=useRef(false); // double-tap guard — state update se pehle dusra tap bhi ruk jaye
   // BUG FIX (Critical #3): Coupon code input — pehle checkout mein ye field tha hi nahi,
   // isliye admin ke banaye coupons kabhi customer use nahi kar paata tha.
   const {validate:validateCoupon,checking:couponChecking}=useCouponValidator();
@@ -89,10 +91,23 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   // (validator wala hi formula + cap), min se neeche ho to discount 0
   // aur promoCode server ko nahi jaata.
   const couponBelowMin=!!(appliedCoupon&&appliedCoupon.min&&cartTotal<appliedCoupon.min);
-  const couponDiscount=!appliedCoupon||couponBelowMin?0:Math.min(
+  // Product/account-specific coupon apply ke baad bhi cart drawer se woh
+  // item hat sakta hai ya account badal sakta hai — pehle discount aur
+  // promo code phir bhi order ke saath jaate the, jabki validator ne
+  // coupon usi item/account ke liye diya tha (server reject kar sakta
+  // tha ya galat discount lag sakta tha). Min-order ki tarah ab aisi
+  // haalat mein discount 0 aur promo code server ko nahi jaata; wahi
+  // item/account wapas aaye to coupon apne aap phir chal jaata hai.
+  // (Category-specific targeting yahan nahi banta — cart line mein
+  // category id nahi hoti, sirf naam hota hai.)
+  const couponTargetLost=!!(appliedCoupon&&(
+    ((appliedCoupon.productIds||[]).length&&!cart.some(i=>(appliedCoupon.productIds||[]).includes(i.id)))||
+    ((appliedCoupon.customerIds||[]).length&&(!user||!(appliedCoupon.customerIds||[]).includes(user.uid)))
+  ));
+  const couponDiscount=!appliedCoupon||couponBelowMin||couponTargetLost?0:Math.min(
     appliedCoupon.type==='percent'?Math.round(cartTotal*(appliedCoupon.value/100)):appliedCoupon.value,
     appliedCoupon.max??Infinity,cartTotal);
-  const promoCode=appliedCoupon&&!couponBelowMin?appliedCoupon.code:null;
+  const promoCode=appliedCoupon&&!couponBelowMin&&!couponTargetLost?appliedCoupon.code:null;
   const rewardDiscount=Math.floor(rewardApplied/10);    // 100 pts = ₹10
   const discount=couponDiscount+rewardDiscount;
   // Is order par max kitne points use ho sakte hain (subtotal − coupon tak) —
@@ -134,7 +149,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     // Network fail par pehle se applied coupon mat hatao — code galat
     // sabit nahi hua, sirf check nahi ho paya. Asal invalid par hi hatao.
     if(!result.valid){setCouponError(result.reason);if(!result.networkError)setAppliedCoupon(null);return;}
-    setAppliedCoupon({code:result.code,type:result.coupon?.discount_type,value:Number(result.coupon?.discount_value)||0,max:result.coupon?.max_discount??null,min:result.coupon?.min_order??null});
+    setAppliedCoupon({code:result.code,type:result.coupon?.discount_type,value:Number(result.coupon?.discount_value)||0,max:result.coupon?.max_discount??null,min:result.coupon?.min_order??null,productIds:result.coupon?.product_ids||[],customerIds:result.coupon?.customer_ids||[]});
     showToast(`✅ Coupon applied — ₹${result.discount} OFF`);
   };
   const handleRemoveCoupon=()=>{setAppliedCoupon(null);setCouponCode('');setCouponError('');};
@@ -183,12 +198,19 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   // with their saved/manual address exactly as before.
   const handleUseLocation=async()=>{
     if(!window.RKLocation||!window.RKDelivery){return;}
+    // Guard ref mein: locState state update render ke baad lagta hai,
+    // isliye tez doosra tap purana state dekh kar doosra GPS fetch bhej
+    // deta tha — ek safal aur doosra fail ho to fail wala baad mein
+    // aakar safal location mita deta tha.
+    if(locBusyRef.current)return;
+    locBusyRef.current=true;
+    const prevInfo=deliveryInfo;
     setLocState('loading');
     try{
       // BUG FIX: admin ke Settings page se delivery radius/charge load hone ka wait
       // karte hain taaki hamesha latest values use ho, hardcoded values nahi.
       if(window.RKDelivery.ready)await window.RKDelivery.ready;
-      const pos=await window.RKLocation.getCurrentPosition(locState==='success');
+      const pos=await window.RKLocation.getCurrentPosition(!!prevInfo);
       const info=window.RKDelivery.calculate(pos.lat,pos.lng);
       setDeliveryInfo({...info,lat:pos.lat,lng:pos.lng});
       setLocState('success');
@@ -196,8 +218,22 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
       // triggers GPS itself — it only reacts to checkout's own optional fetch.
       if(onLocationResolved)onLocationResolved(info.distanceKm);
     }catch(err){
-      setLocState(err && err.code===1?'denied':'error');
-      setDeliveryInfo(null);
+      // Refresh fail par pehle se detected location mat mitao: GPS timeout
+      // se purani location galat sabit nahi hoti. Pehle deliveryInfo null
+      // ho jaata tha — free/distance wala charge fallback charge par
+      // chala jaata tha, out-of-range wala admin-verify note gayab ho
+      // jaata tha aur order ke saath location bhi nahi jaati thi. Ab
+      // purani location rehti hai aur toast sach batata hai. Pehli baar
+      // fail ho (koi purani location nahi) to purana denied/error raasta.
+      if(prevInfo){
+        setLocState('success');
+        showToast('Location refresh nahi hua — purani detected location hi use ho rahi hai');
+      }else{
+        setLocState(err && err.code===1?'denied':'error');
+        setDeliveryInfo(null);
+      }
+    }finally{
+      locBusyRef.current=false;
     }
   };
 
@@ -208,10 +244,16 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   const isPhoneValid=/^[6-9]\d{9}$/.test(phone10);
   const selectedAddr=addresses.find(a=>a.id===selectedAddrId)||null;
   const saveNewAddress=async()=>{
+    // Guard ref mein: savingAddr state update render ke baad lagta hai,
+    // isliye tez doosra tap purana false dekh kar doosra save bhej deta
+    // tha aur naya address duplicate insert ho jaata tha (saveAddress
+    // bina id ke hamesha insert karta hai, dedupe nahi hai).
+    if(savingAddrRef.current)return;
     const badField=!newAddr.line1.trim()?'line1':!newAddr.line2.trim()?'line2':!newAddr.city.trim()?'city':!/^\d{6}$/.test(newAddr.pincode.trim())?'pincode':'';
     if(badField){setAddrErrField(badField);showToast('Address, landmark, city aur 6-digit pincode zaroori hai!');document.getElementById({line1:'addr-line1',line2:'addr-line2',city:'addr-city',pincode:'addr-pin'}[badField])?.focus();return;}
     setAddrErrField('');
     if(!window.RKProfile||!user){showToast('Login zaroori hai!');return;}
+    savingAddrRef.current=true;
     setSavingAddr(true);
     const uid=user.uid;
     const snapshot=newAddr;
@@ -231,7 +273,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
       }
       else showToast('Address save nahi hua.');
     }catch(err){if(userUidRef.current===uid)showToast('Error! Dobara try karo.');}
-    finally{setSavingAddr(false);}
+    finally{savingAddrRef.current=false;setSavingAddr(false);}
   };
   // Razorpay checkout script ko ek baar load karo (cache karke)
   const loadRazorpayScript=()=>new Promise((resolve,reject)=>{
@@ -478,7 +520,9 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
             </div>
           ):(
             <div className="flex justify-between items-center rounded-xl px-3 py-2 text-xs font-poppins" style={{background:'var(--light)'}}>
-              <span>{couponBelowMin
+              <span>{couponTargetLost
+                ?<>🎟️ <b>{appliedCoupon.code}</b> — ye coupon ab is cart/account par nahi chalta, abhi discount nahi laga</>
+                :couponBelowMin
                 ?<>🎟️ <b>{appliedCoupon.code}</b> — ye coupon ₹{appliedCoupon.min} ya zyada ke order par chalega, abhi discount nahi laga</>
                 :<>🎟️ <b>{appliedCoupon.code}</b> applied — ₹{couponDiscount} OFF</>}</span>
               <button type="button" aria-label="Coupon hatayein" onClick={handleRemoveCoupon} style={{background:'none',border:'none',color:'var(--gray)',cursor:'pointer',padding:'6px 10px',minHeight:32,minWidth:32}}>✕</button>
@@ -631,7 +675,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
             </div>
             {addrErrField&&<div id="addr-form-error" className="text-[11px] font-poppins font-semibold mb-2" style={{color:'var(--red)'}} role="alert">⚠️ {addrErrField==='line1'?'Pura pata zaroori hai':addrErrField==='line2'?'Landmark zaroori hai':addrErrField==='city'?'City zaroori hai':'Sahi 6-digit pincode daalein'}</div>}
             <button className="addr-add-btn w-full rounded-xl py-2.5 text-xs font-bold font-poppins text-white" disabled={savingAddr} onClick={saveNewAddress} style={{background:'var(--primary-dark)'}}>{savingAddr?'Saving…':'💾 Address Save Karke Use Karo'}</button>
-            {addresses.length>0&&<button className="addr-add-btn w-full rounded-xl py-2.5 text-xs font-bold font-poppins mt-1.5" style={{color:'var(--gray)'}} onClick={()=>setShowNewForm(false)}>Cancel</button>}
+            {addresses.length>0&&<button className="addr-add-btn w-full rounded-xl py-2.5 text-xs font-bold font-poppins mt-1.5" style={{color:'var(--gray)'}} disabled={savingAddr} onClick={()=>setShowNewForm(false)}>Cancel</button>}
           </div>
         )}
         {/* Polish fix: removed target="_blank" — opening a new tab for a simple address-manage
