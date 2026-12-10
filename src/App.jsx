@@ -6,6 +6,7 @@ import { openAppDownload } from './lib/appDownload';
 import { useCategories, useBanners, useProducts, useSearch, useHomeSections, useHomepageConfig, useReviews, useAdStrips, useShopSettings, DEFAULT_HOMEPAGE_SECTIONS } from './hooks/dataHooks';
 import { SkelCard, SkelBanner } from './components/Skeletons';
 import { PCard } from './components/PCard';
+import { SafeImg } from './components/ProdImg';
 import { ProductDetail } from './components/ProductDetail';
 import { CheckoutForm } from './components/CheckoutForm';
 import AuthModal from './components/AuthModal';
@@ -94,12 +95,10 @@ function CategoryRail({cats,catsLoading,catEmoji,onClick,activeCatId=null,headin
                   {/* Blinkit-style image-first rounded card */}
                   <div className="relative w-full aspect-square rounded-2xl overflow-hidden transition-all duration-200 group-active:scale-95 group-hover:-translate-y-1 group-hover:shadow-lg"
                     style={{background:'var(--light)',border:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))',boxShadow:active?'0 0 0 2.5px var(--primary), 0 4px 14px rgba(211,47,47,0.25)':'0 2px 10px rgba(0,0,0,0.06)',transition:'box-shadow 0.2s ease, transform 0.2s ease'}}>
-                    {(c.display_image||c.image_url)
-                      ?<img src={c.display_image||c.image_url} alt={c.name} width={400} height={400} loading="lazy"
-                           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"/>
-                      :<div className="w-full h-full flex items-center justify-center text-3xl md:text-4xl group-hover:scale-110 transition-transform duration-300"
-                             style={{background:'var(--primary-light)'}}>{catEmoji(c)}</div>
-                    }
+                    <SafeImg src={c.display_image||c.image_url} alt={c.name} width={400} height={400} loading="lazy" decoding="async"
+                           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
+                           fallback={<div className="w-full h-full flex items-center justify-center text-3xl md:text-4xl group-hover:scale-110 transition-transform duration-300"
+                             style={{background:'var(--primary-light)'}}>{catEmoji(c)}</div>}/>
                     {/* active ring overlay */}
                     {active&&<div className="absolute inset-0 pointer-events-none" style={{boxShadow:'inset 0 0 0 3px var(--primary)',borderRadius:16}}/>}
                   </div>
@@ -148,7 +147,7 @@ function HeroBanner({banners,bannersLoading,bannerIdx,setBannerIdx,wrapRef,handl
                   andar asli button pehle se hai — nested interactive screen reader
                   aur keyboard dono ko uljha deta tha (ek hi kaam ke do tab stop).
                   Keyboard/SR ke liye neeche wala button hi ekmatra control hai. */}
-              {b.image_url&&<img src={b.image_url} alt="" width={1200} height={360} loading={bi===0?'eager':'lazy'} decoding="async" className="absolute inset-0 w-full h-full object-cover opacity-70"/>}
+              {b.image_url&&<SafeImg src={b.image_url} alt="" width={1200} height={360} loading={bi===0?'eager':'lazy'} decoding="async" className="absolute inset-0 w-full h-full object-cover opacity-70"/>}
               {/* Fix #5 (preserved): decorative emoji only when there's no real banner image */}
               {!b.image_url&&<div className="absolute right-2 bottom-2 text-6xl opacity-20">🛒</div>}
               {/* NOTE: gradient overlay div par max-w-md NAHI lagana — woh inset-0 ke
@@ -342,8 +341,9 @@ function AdStripSection({strip,onAdClick}){
                 tabIndex={clone?-1:0}
                 className="w-full h-full rounded-2xl overflow-hidden group text-left"
                 style={{border:'1.5px solid var(--border)',boxShadow:'0 2px 10px rgba(0,0,0,0.06)'}}>
-                <img src={img.image_url} alt={strip.title} loading="lazy"
-                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"/>
+                <SafeImg src={img.image_url} alt={strip.title} loading="lazy" decoding="async"
+                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                  fallback={<div className="w-full h-full flex items-center justify-center text-2xl" style={{background:'var(--light)'}} aria-hidden="true">🖼️</div>}/>
               </button>
             </div>
           ))}
@@ -433,10 +433,8 @@ function DesktopSidebar({allCats,activeCatId,catEmoji,onPick,counts}){
             onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onPick(c.id);}}}
             className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl cursor-pointer text-[13px] font-semibold font-poppins active:scale-[0.97] hover:bg-black/[0.03] transition-colors"
             style={{color:active?'var(--primary)':'var(--dark)',background:active?'var(--primary-light)':'transparent'}}>
-            {(c.display_image||c.image_url)
-              ?<img src={c.display_image||c.image_url} alt={c.name} width={28} height={28} loading="lazy" decoding="async" className="w-7 h-7 rounded-lg object-cover flex-shrink-0"/>
-              :<div className="w-7 h-7 rounded-lg flex items-center justify-center text-base flex-shrink-0" style={{background:'var(--primary-light)'}}>{catEmoji(c)}</div>
-            }
+            <SafeImg src={c.display_image||c.image_url} alt={c.name} width={28} height={28} loading="lazy" decoding="async" className="w-7 h-7 rounded-lg object-cover flex-shrink-0"
+              fallback={<div className="w-7 h-7 rounded-lg flex items-center justify-center text-base flex-shrink-0" style={{background:'var(--primary-light)'}}>{catEmoji(c)}</div>}/>
             <span className="truncate flex-1">{c.name}</span>
             {counts&&typeof counts[c.id]==='number'&&(
               <span className="text-[10px] font-bold font-poppins rounded-full px-1.5 py-0.5 flex-shrink-0" style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>{counts[c.id]}</span>
@@ -480,7 +478,7 @@ function Footer({shopSettings,onNav}){
     <div className="text-center font-poppins px-5 py-6 md:px-6 md:py-8 rounded-none md:rounded-2xl mb-0 md:mb-4"
       style={{background:`linear-gradient(135deg, var(--primary), var(--primary-dark))`,color:'rgba(255,255,255,0.85)',fontSize:'0.78rem',lineHeight:2}}>
       <div className="flex items-center justify-center gap-2.5" style={{marginBottom:8}}>
-        <img src={s.logo_url||'/icons/rk-logo.svg'} alt={s.shop_name||'RK Grocery Mart'} width={38} height={38} style={{width:38,height:38,borderRadius:12}}/>
+        <SafeImg src={s.logo_url||'/icons/rk-logo.svg'} fallbackSrc="/icons/rk-logo.svg" alt={s.shop_name||'RK Grocery Mart'} width={38} height={38} style={{width:38,height:38,borderRadius:12}}/>
         <div className="text-left">
           <div className="text-white font-extrabold font-poppins" style={{fontSize:'1.15rem',lineHeight:1.1}}>{s.shop_name||'RK Grocery Mart'}</div>
           <div className="text-white/75 font-poppins font-bold" style={{fontSize:'0.7rem'}}>{s.footer_text||'Delivery in 5 minutes'}</div>
@@ -864,16 +862,22 @@ function DownloadApp({onInstall}){
 function Newsletter({showToast}){
   const [email,setEmail]=useState('');
   const [busy,setBusy]=useState(false);
+  const busyRef=useRef(false); // double-submit guard — state update render ke baad lagta hai
   const [err,setErr]=useState('');
   const submit=async e=>{
     e.preventDefault();
+    if(busyRef.current)return;
     // Email hamesha chhote aksharon mein save karo: unique check bade/
     // chhote akshar alag maan sakta hai, isliye "A@x.com" ke baad
     // "a@x.com" dobara subscribe hokar duplicate row bana sakta tha
     // aur offers do baar jaate the. Ek hi roop se duplicate pakda jaata hai.
     const em=email.trim().toLowerCase();
     if(!em||!/\S+@\S+\.\S+/.test(em)){setErr('Sahi email daalein 🙏');document.getElementById('newsletter-email')?.focus();return;}
-    if(busy)return;
+    // Guard click ke saath hi lagao: sirf busy state par bharosa karne se
+    // tez doosra submit (Enter + click) render se pehle purana false dekh
+    // kar doosra insert bhej deta tha — ek safal, doosra unique-error par
+    // 'pehle se subscribed' toast dekar safalta wala message daba deta tha.
+    busyRef.current=true;
     setErr('');
     setBusy(true);
     try{
@@ -882,6 +886,7 @@ function Newsletter({showToast}){
       else if(error){showToast('Subscribe nahi hua — dobara try karein 🙏');}
       else{showToast('Subscribe ho gaye! Offers aapke inbox mein 🎉');setEmail('');}
     }catch(_){showToast('Subscribe nahi hua — dobara try karein 🙏');}
+    busyRef.current=false;
     setBusy(false);
   };
   return(
@@ -1892,7 +1897,19 @@ export default function App(){
   // state update hoti hai, taaki Account → Wishlist aur cards hamesha sync
   // rahein.
   const [wishlist,setWishlist]=useState([]);
-  const [wishlistBusy,setWishlistBusy]=useState(false);
+  // Double-tap guard ref Set mein (state nahi): state update render ke baad
+  // lagta hai, isliye tez doosra tap purana false dekh kar doosra insert/
+  // delete bhej deta tha — duplicate wishlist row ya galat toast. Per-
+  // product guard hai, dusre product ka heart is dauraan bhi chalega.
+  const wishlistBusyRef=useRef(new Set());
+  // Guest→DB merge ek samay par ek hi baar per user: getSession,
+  // onAuthStateChange aur cost-access wala setUser({..u}) teeno naya user
+  // object banate hain, isliye wishlist effect login par kai baar chalta
+  // hai. cancelled flag sirf setWishlist rokta tha, insert nahi — do
+  // saath chalte merge ek hi guest item ki duplicate wishlist rows bana
+  // dete the. Guard lage merge ke dauraan doosra run insert chhod deta
+  // hai; guest items pending rows mein dikhte rehte hain.
+  const wishlistMergeBusyRef=useRef(new Set());
   // State mein abhi kiski rows hain ('guest' ya user uid) — load fail par
   // usi user/guest ki maujooda rows rakhein, dusre account ki na dikhayein.
   const wishlistOwnerRef=useRef('guest');
@@ -1937,7 +1954,9 @@ export default function App(){
       if(guest.length){
         const have=new Set(rows.map(r=>r.product_id));
         const fresh=guest.filter(id=>!have.has(id));
-        if(fresh.length){
+        if(fresh.length&&!wishlistMergeBusyRef.current.has(user.uid)){
+          wishlistMergeBusyRef.current.add(user.uid);
+          try{
           // BUG FIX: products table me primary_image column hai hi nahi (wo
           // product_images se client par banta hai) — purana select har baar
           // 400 deta tha, isliye guest wishlist login par DB me merge hi nahi
@@ -1964,7 +1983,8 @@ export default function App(){
             try{({data:ins,error}=await supabase.from('wishlist').insert(toInsert).select());}catch{error={};}
             if(!error&&ins&&ins.length){ rows=[...ins,...rows]; try{ localStorage.removeItem('rk_guest_wishlist'); }catch{} }
           }
-        }else{ try{ localStorage.removeItem('rk_guest_wishlist'); }catch{} }
+          }finally{ wishlistMergeBusyRef.current.delete(user.uid); }
+        }else if(!fresh.length){ try{ localStorage.removeItem('rk_guest_wishlist'); }catch{} }
         // Merge save nahi ho paya to guest items state mein dikhte rahein (id-less rows)
         const mergedIds=new Set(rows.map(r=>r.product_id));
         const pending=guest.filter(id=>!mergedIds.has(id)).map(id=>({product_id:id}));
@@ -1994,9 +2014,9 @@ export default function App(){
       }
       return;
     }
-    if(wishlistBusy)return;
+    if(wishlistBusyRef.current.has(p.id))return;
     const uid=user.uid;
-    setWishlistBusy(true);
+    wishlistBusyRef.current.add(p.id);
     try{
       const existing=wishlist.find(w=>w.product_id===p.id);
       if(existing&&!existing.id){
@@ -2039,13 +2059,17 @@ export default function App(){
     }catch{
       // Network exception par pehle chup-chaap kuch nahi hota tha.
       if(currentUidRef.current===uid)showToast('Wishlist update nahi hua — internet check karke dobara try karein');
-    }finally{setWishlistBusy(false);}
+    }finally{wishlistBusyRef.current.delete(p.id);}
   };
 
   // ── Price-drop / back-in-stock alerts (🔔) ──────────────────────────────
   // price_alerts table (user_id, product_id) + DB trigger notify_price_alerts:
   // admin price kam kare ya stock 0->>0 ho to notifications table me insert.
   const [priceAlerts,setPriceAlerts]=useState([]);
+  // Wishlist jaisa per-product double-tap guard: bina iske tez doosra tap
+  // purani has value par doosra insert/delete bhejta tha (on karne ke
+  // turant baad off wala tap bhi insert hi bhej kar alert ON chhod deta tha).
+  const alertBusyRef=useRef(new Set());
   const priceAlertsOwnerRef=useRef(null);
   const priceAlertsLoadErrorUidRef=useRef(null);
   useEffect(()=>{
@@ -2076,6 +2100,8 @@ export default function App(){
   const toggleAlert=async p=>{
     if(!user){openLogin();showToast('Price alerts ke liye login karein 🔐');return;}
     const id=p.id||p;
+    if(alertBusyRef.current.has(id))return;
+    alertBusyRef.current.add(id);
     const uid=user.uid;
     const has=priceAlerts.includes(id);
     try{
@@ -2093,10 +2119,21 @@ export default function App(){
       else showToast('Alert update nahi hua — dobara try karein');
     }
     }catch{if(currentUidRef.current===uid)showToast('Alert update nahi hua — internet check karke dobara try karein');}
+    finally{alertBusyRef.current.delete(id);}
   };
 
   // ── Save for Later (cart drawer): item cart se nikal kar wishlist me ──
   const saveForLater=async item=>{
+    // Double-tap guard hi nahi tha — logged-in insert chalte samay item
+    // cart mein hi rehta hai aur button chalu rehta hai, isliye doosra
+    // tap doosra wishlist insert bhej kar duplicate row bana deta tha
+    // (heart toggle wala hi masla). Wahi per-product ref guard yahan bhi
+    // hai, taaki heart aur Save for Later ek saath bhi duplicate na
+    // banayein; dusre product ka save is dauraan bhi chalega. Ek hi
+    // product ke dusre pack ka tap is dauraan rukega — woh pack cart
+    // mein rahega, customer phir tap kar sakta hai.
+    if(wishlistBusyRef.current.has(item.id))return;
+    wishlistBusyRef.current.add(item.id);
     // BUG FIX: try/catch nahi tha — wishlist insert ya cart remove par
     // network exception aaye to chup-chaap kuch nahi hota tha, customer ko
     // pata hi nahi chalta tha ki save fail hua. Guest localStorage fail
@@ -2149,7 +2186,7 @@ export default function App(){
       showToast(saved
         ?'Wishlist mein save ho gaya, lekin cart se nikalna confirm nahi hua — page refresh karke check karein'
         :'Wishlist mein save nahi hua — internet check karke dobara try karein');
-    }
+    }finally{wishlistBusyRef.current.delete(item.id);}
   };
 
   // Frontend-only stock guard: prevents qty from exceeding available stock when known.
@@ -2280,7 +2317,7 @@ export default function App(){
             {/* Logo + location */}
             <div className="min-w-0">
               <button onClick={()=>setPage('home')} className="flex items-center gap-2 text-left" style={{background:'none'}}>
-                <img src={shopSettings.logo_url||'/icons/rk-logo.svg'} alt={shopSettings.shop_name||'RK Grocery Mart'} width={36} height={36} className="w-9 h-9 md:w-10 md:h-10 rounded-xl flex-shrink-0"/>
+                <SafeImg src={shopSettings.logo_url||'/icons/rk-logo.svg'} fallbackSrc="/icons/rk-logo.svg" alt={shopSettings.shop_name||'RK Grocery Mart'} width={36} height={36} className="w-9 h-9 md:w-10 md:h-10 rounded-xl flex-shrink-0"/>
                 <span className="flex flex-col min-w-0">
                   <span className="text-[13px] sm:text-base md:text-lg font-extrabold font-poppins leading-none truncate" style={{color:'var(--dark)'}}><MultiColorName name={shopSettings.shop_name||'RK Grocery Mart'}/></span>
                   <span className="text-[8px] sm:text-[9px] md:text-[10px] font-poppins font-extrabold mt-0.5 truncate" style={{color:'var(--dark)'}}>{shopSettings.footer_text||(<><span>Delivery in </span><span style={{color:'var(--primary)',fontWeight:900}}>5 minutes</span></>)}</span>
@@ -2608,9 +2645,8 @@ export default function App(){
                   const atMax=typeof knownStock==='number'&&i.qty>=knownStock;
                   return(
                     <div key={i.k||i.id} className="flex items-center gap-3 py-2.5" style={{borderBottom:'1px solid var(--border)'}}>
-                      {i.image
-                        ?<img src={i.image} alt={i.name} width={44} height={44} loading="lazy" decoding="async" className="w-11 h-11 rounded-xl object-cover flex-shrink-0" style={{background:'var(--light)'}}/>
-                        :<div className="w-11 h-11 rounded-xl flex items-center justify-center text-2xl flex-shrink-0" style={{background:'var(--light)'}}>🛒</div>}
+                      <SafeImg src={i.image} alt={i.name} width={44} height={44} loading="lazy" decoding="async" className="w-11 h-11 rounded-xl object-cover flex-shrink-0" style={{background:'var(--light)'}}
+                        fallback={<div className="w-11 h-11 rounded-xl flex items-center justify-center text-2xl flex-shrink-0" style={{background:'var(--light)'}}>🛒</div>}/>
                       <div className="min-w-0 flex-1">
                         <div className="text-[13px] font-bold font-poppins truncate" style={{color:'var(--dark)'}}>{i.name} <span className="font-normal" style={{color:'var(--gray)',fontSize:'0.7rem'}}>({i.unit})</span></div>
                         <div className="text-xs font-poppins font-semibold mt-0.5" style={{color:'var(--primary)'}}>₹{i.price} × {i.qty} = <b>₹{(i.price*i.qty).toFixed(0)}</b></div>

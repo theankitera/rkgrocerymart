@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabaseClient';
 import { useShopSettings } from '../../hooks/dataHooks';
 import { uploadToCloudinary } from '../../lib/cloudinary';
 import { cardDisplayUnit, cardDisplayStock, expandPackCards, packImageUrl, normalizePhone, phoneInputValue } from '../../lib/helpers';
+import { SafeImg } from '../../components/ProdImg';
 
 // Web push VAPID public key (browser-safe) — push.js ise read karta hai.
 // Public key hi yahan aata hai; private key sirf server-side (Vercel env) hoti hai.
@@ -478,7 +479,12 @@ function OrdersTab({ state, showToast, setState }) {
 function AddressesTab({ state, setState, showToast }) {
   const [form, setForm] = useState(null); // null = hidden, {} = new, {id,...} = edit
   const [addrErrField, setAddrErrField] = useState(''); // kis field ki galti hai (aria-invalid ke liye)
-  const [addrBusy, setAddrBusy] = useState(false); // save/delete/default double-click guard
+  const [addrBusy, setAddrBusy] = useState(false); // save/delete/default double-click guard (UI disabled ke liye)
+  // Asli guard ref mein: state update render ke baad lagta hai, isliye tez
+  // doosra tap purana false dekh kar doosra save/delete/default bhej deta
+  // tha — naya address do baar insert hokar duplicate ban sakta tha.
+  // Ref click ke saath hi lagta hai; teeno kaam ek hi guard share karte hain.
+  const addrBusyRef = useRef(false);
   // Save chalte samay form editable tha — dheema save pura hone par
   // setForm(null) beech mein kiye sudhaar mita deta tha, aur customer
   // doosra address Edit/Add khol le to woh naya form band ho jaata tha.
@@ -502,13 +508,14 @@ function AddressesTab({ state, setState, showToast }) {
   }
 
   async function saveAddr() {
-    if (addrBusy) return;
+    if (addrBusyRef.current) return;
+    addrBusyRef.current = true;
     const line1 = form.line1?.trim();
     const line2 = form.line2?.trim();
     const city  = form.city?.trim();
     const pin   = form.pincode?.trim();
     const badField = !line1?'line1':!line2?'line2':!city?'city':!/^\d{6}$/.test(pin)?'pincode':'';
-    if (badField) { setAddrErrField(badField); showToast('Address, landmark, city aur 6-digit pincode zaroori hai!'); document.getElementById({line1:'acc-addr-line1',line2:'acc-addr-line2',city:'acc-addr-city',pincode:'acc-addr-pin'}[badField])?.focus(); return; }
+    if (badField) { addrBusyRef.current = false; setAddrErrField(badField); showToast('Address, landmark, city aur 6-digit pincode zaroori hai!'); document.getElementById({line1:'acc-addr-line1',line2:'acc-addr-line2',city:'acc-addr-city',pincode:'acc-addr-pin'}[badField])?.focus(); return; }
     setAddrErrField('');
     const payload = { label:form.label||'Home', line1, line2, city, pincode:pin, is_default:!!form.is_default, id:form.id||undefined };
     setAddrBusy(true);
@@ -557,12 +564,13 @@ function AddressesTab({ state, setState, showToast }) {
       showToast(reloaded
         ? 'Address save nahi hua — list check karke dobara try karein'
         : 'Address save confirm nahi hua aur list bhi refresh nahi hui — page dobara load karke check karein, phir hi dobara save karein');
-    } finally { setAddrBusy(false); }
+    } finally { addrBusyRef.current = false; setAddrBusy(false); }
   }
 
   async function deleteAddr(id) {
-    if (addrBusy) return;
-    if (!confirm('Yeh address delete karein?')) return;
+    if (addrBusyRef.current) return;
+    addrBusyRef.current = true;
+    if (!confirm('Yeh address delete karein?')) { addrBusyRef.current = false; return; }
     setAddrBusy(true);
     try {
       // Pehle result dekhe bina hi local list se hata kar success toast
@@ -586,11 +594,12 @@ function AddressesTab({ state, setState, showToast }) {
       showToast(reloaded
         ? 'Address delete nahi hua — list check karke dobara try karein'
         : 'Address delete confirm nahi hua aur list bhi refresh nahi hui — page dobara load karke check karein');
-    } finally { setAddrBusy(false); }
+    } finally { addrBusyRef.current = false; setAddrBusy(false); }
   }
 
   async function setDefault(id) {
-    if (addrBusy) return;
+    if (addrBusyRef.current) return;
+    addrBusyRef.current = true;
     setAddrBusy(true);
     try {
       let ok;
@@ -611,7 +620,7 @@ function AddressesTab({ state, setState, showToast }) {
       showToast(reloaded
         ? 'Default set nahi hua — list check karke dobara try karein'
         : 'Default set confirm nahi hua aur list bhi refresh nahi hui — page dobara load karke check karein');
-    } finally { setAddrBusy(false); }
+    } finally { addrBusyRef.current = false; setAddrBusy(false); }
   }
 
   const f = form||{};
@@ -694,6 +703,11 @@ function ProfileTab({ state, setState, showToast }) {
   // se mit jaati thi. Busy rehne tak inputs band rehte hain.
   const [errField, setErrField] = useState(''); // 'name' | 'phone' (aria-invalid ke liye)
   const avatarPickRef = useRef(0);
+  // Save guard sirf state (saving) mein tha — state update render ke baad
+  // lagta hai, isliye tez doosra tap purana false dekh kar photo upload +
+  // profile upsert do baar bhej deta tha. Ref guard click ke saath hi
+  // lagta hai; state sirf disabled dikhane ke liye hai.
+  const savingRef = useRef(false);
 
   const p = state.profile||{};
 
@@ -729,10 +743,11 @@ function ProfileTab({ state, setState, showToast }) {
   }
 
   async function saveProfile() {
-    if (saving) return; // double-click par photo/profile do baar save na ho
-    if (!name.trim()) { setErrField('name'); showToast('Naam zaroori hai!'); document.getElementById('acc-profile-name')?.focus(); return; }
+    if (savingRef.current) return; // double-tap par photo/profile do baar save na ho
+    savingRef.current = true;
+    if (!name.trim()) { savingRef.current=false; setErrField('name'); showToast('Naam zaroori hai!'); document.getElementById('acc-profile-name')?.focus(); return; }
     const phone10 = normalizePhone(phone);
-    if (phone.trim() && !/^[6-9]\d{9}$/.test(phone10)) { setErrField('phone'); showToast('Sahi 10-digit mobile number daalein!'); document.getElementById('acc-profile-phone')?.focus(); return; }
+    if (phone.trim() && !/^[6-9]\d{9}$/.test(phone10)) { savingRef.current=false; setErrField('phone'); showToast('Sahi 10-digit mobile number daalein!'); document.getElementById('acc-profile-phone')?.focus(); return; }
     setErrField('');
     setSaving(true);
     let avatar_url = p.avatar_url||null;
@@ -756,6 +771,7 @@ function ProfileTab({ state, setState, showToast }) {
         if (error) showToast('⚠️ Save error: '+error.message); else updated=data;
       }
     } catch(err) { showToast('⚠️ Error: '+(err.message||err)); }
+    savingRef.current=false;
     setSaving(false);
     if (updated) {
       setState(s=>({...s,profile:updated}));
@@ -779,7 +795,7 @@ function ProfileTab({ state, setState, showToast }) {
       <label htmlFor="avatarInput" className="block rounded-2xl">
         <div className="flex items-center gap-3.5 rounded-2xl p-4 mb-4 cursor-pointer transition-colors" style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>
           <div className="w-16 h-16 rounded-full flex items-center justify-center text-3xl overflow-hidden flex-shrink-0" style={{background:'var(--primary-light)', border:'3px solid var(--primary)'}}>
-            {preview ? <img src={preview} alt="" className="w-full h-full object-cover rounded-full"/> : p.avatar_url ? <img src={p.avatar_url} alt="" className="w-full h-full object-cover rounded-full"/> : (p.name?p.name[0].toUpperCase():'👤')}
+            {preview ? <img src={preview} alt="" className="w-full h-full object-cover rounded-full"/> : <SafeImg src={p.avatar_url} alt="" className="w-full h-full object-cover rounded-full" fallback={(p.name?p.name[0].toUpperCase():'👤')}/>}
           </div>
           <div>
             <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>📷 Photo Change Karo</div>
@@ -854,6 +870,12 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
   // aur quantity 2 badh jaati thi, stock se zyada bhi ja sakti thi.
   const addBusyRef=useRef(new Set());
   const [addingKeys,setAddingKeys]=useState(()=>new Set());
+  // Remove ka per-row guard — multi-pack product ke har pack row par
+  // Remove button hai lekin DB row ek hi hai; guard bina dheeme delete
+  // ke dauraan dusre pack row (ya wahi button dobara) tap karne par
+  // dusra delete bhi jaata tha aur "hata diya" toast do baar aata tha.
+  const removeBusyRef=useRef(new Set());
+  const [removingIds,setRemovingIds]=useState(()=>new Set());
   const wishKey=state.wishlist.map(w=>w.product_id).filter(Boolean).join(',');
   useEffect(()=>{
     if(!wishKey){ setFresh({}); setFreshLoadedKey(''); return; }
@@ -986,6 +1008,9 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     }
   }
   async function remove(w) {
+    if(removeBusyRef.current.has(w.id))return;
+    removeBusyRef.current.add(w.id);
+    setRemovingIds(prev=>new Set(prev).add(w.id));
     // Exception (network throw/abort) par pehle koi message hi nahi aata
     // tha — item screen par rehta tha aur customer ko pata hi nahi chalta
     // tha ki Remove fail hua. Error aur exception dono par sachcha toast.
@@ -995,6 +1020,9 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
       else showToast('Wishlist se nahi hata — dobara try karein');
     } catch {
       showToast('Wishlist se nahi hata — dobara try karein');
+    } finally {
+      removeBusyRef.current.delete(w.id);
+      setRemovingIds(prev=>{const n=new Set(prev);n.delete(w.id);return n;});
     }
   }
   return (
@@ -1027,9 +1055,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
           return (
             <div key={`${w.product_id}::${pack?pack.label:''}`} className="flex gap-3 items-center px-4 md:px-5 py-3.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
               <div className="w-[52px] h-[52px] rounded-xl flex items-center justify-center text-2xl flex-shrink-0 overflow-hidden" style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>
-                {dImage
-                  ?<img src={dImage} alt={dName} className="w-full h-full object-cover"/>
-                  :<span>{w.emoji||'🛒'}</span>}
+                {<SafeImg src={dImage} alt={dName} loading="lazy" decoding="async" className="w-full h-full object-cover" fallback={<span>{w.emoji||'🛒'}</span>}/>}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{dName}</div>
@@ -1045,7 +1071,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
                   style={alerted?{background:'var(--tint-yellow-bg)', color:'var(--tint-yellow-text)', border:'1px solid var(--tint-yellow-border)'}:{background:'var(--light)', color:'var(--gray)', border:'1px solid var(--border)'}}>
                   {alerted?'🔔 On':'🔔 Alert'}
                 </button>
-                <button onClick={()=>remove(w)} className="text-[11px] font-bold font-poppins rounded-md px-2.5 py-1" style={{background:'var(--tint-red-bg)', color:'var(--red)'}}>🗑️ Remove</button>
+                <button onClick={()=>remove(w)} disabled={removingIds.has(w.id)} className="text-[11px] font-bold font-poppins rounded-md px-2.5 py-1 disabled:opacity-60" style={{background:'var(--tint-red-bg)', color:'var(--red)'}}>{removingIds.has(w.id)?'⏳ Hata rahe hain…':'🗑️ Remove'}</button>
               </div>
             </div>
           );
@@ -1059,8 +1085,20 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
 
 /* ─── Notifications Tab ───────────────────── */
 function NotificationsTab({ state, setState, showToast }) {
+  // Double-tap guard hi nahi tha: Mark All do baar tap karne par do update
+  // aur do success toast jaate the, aur ek notification dheeme mark hote
+  // samay Mark All dab jaaye to mark-all safal hone ke baad bhi purane
+  // single mark ka fail toast aa sakta tha ("read mark nahi hua" jabki sab
+  // read dikh rahe hain). Ab ref guard se ek samay par ya to single mark
+  // chalega ya mark-all; dusri notification ka mark is dauraan bhi chalega.
+  const markBusyRef=useRef(new Set());
+  const [markingIds,setMarkingIds]=useState(()=>new Set());
+  const markAllBusyRef=useRef(false);
+  const [markingAll,setMarkingAll]=useState(false);
   async function markRead(n) {
-    if (n.is_read) return;
+    if (n.is_read||markAllBusyRef.current||markBusyRef.current.has(n.id)) return;
+    markBusyRef.current.add(n.id);
+    setMarkingIds(prev=>new Set(prev).add(n.id));
     // Update fail ho to screen par read mat dikhao — pehle error check hi
     // nahi tha, isliye fail hone par bhi notification read dikhta tha aur
     // reload par unread wapas aa jaata tha.
@@ -1071,15 +1109,24 @@ function NotificationsTab({ state, setState, showToast }) {
       if (error) { showToast('Notification read mark nahi hua — dobara try karein'); return; }
     } catch {
       showToast('Notification read mark nahi hua — dobara try karein'); return;
+    } finally {
+      markBusyRef.current.delete(n.id);
+      setMarkingIds(prev=>{const s=new Set(prev);s.delete(n.id);return s;});
     }
     setState(s=>({...s,notifications:s.notifications.map(x=>x.id===n.id?{...x,is_read:true}:x)}));
   }
   async function markAll() {
+    if (markAllBusyRef.current||markBusyRef.current.size) return;
+    markAllBusyRef.current=true;
+    setMarkingAll(true);
     try {
       const {error}=await supabase.from('notifications').update({is_read:true}).eq('user_id',state.user.id).eq('is_read',false);
       if (error) { showToast('Notifications read mark nahi hue — dobara try karein'); return; }
     } catch {
       showToast('Notifications read mark nahi hue — dobara try karein'); return;
+    } finally {
+      markAllBusyRef.current=false;
+      setMarkingAll(false);
     }
     setState(s=>({...s,notifications:s.notifications.map(n=>({...n,is_read:true}))}));
     showToast('Sab notifications read mark ho gaye ✅');
@@ -1089,12 +1136,12 @@ function NotificationsTab({ state, setState, showToast }) {
     <Card
       title={<span className="flex items-center gap-2">Notifications {unread.length>0&&<span className="w-5 h-5 rounded-full text-white text-[10px] font-extrabold flex items-center justify-center" style={{background:'var(--red)'}}>{unread.length}</span>}</span>}
       icon="🔔"
-      action={unread.length>0&&<CardActionBtn onClick={markAll}>Mark All Read</CardActionBtn>}
+      action={unread.length>0&&<CardActionBtn onClick={markAll} disabled={markingAll||markingIds.size>0}>{markingAll?'⏳ Mark ho raha hai…':'Mark All Read'}</CardActionBtn>}
       noBody
     >
       {state.notifications.length
         ? state.notifications.map(n=>(
-          <button type="button" key={n.id} onClick={()=>markRead(n)} aria-label={`${n.title||'Notification'}${n.is_read?'':' (unread — read mark karein)'}`} className="flex gap-3 items-start px-4 md:px-5 py-3.5 cursor-pointer last:border-b-0 w-full text-left border-0" style={{borderBottom:'1px solid var(--border)', background:!n.is_read?'var(--primary-light)':'transparent'}}>
+          <button type="button" key={n.id} onClick={()=>markRead(n)} disabled={markingAll||markingIds.has(n.id)} aria-label={`${n.title||'Notification'}${n.is_read?'':' (unread — read mark karein)'}`} className="flex gap-3 items-start px-4 md:px-5 py-3.5 cursor-pointer last:border-b-0 w-full text-left border-0" style={{borderBottom:'1px solid var(--border)', background:!n.is_read?'var(--primary-light)':'transparent'}}>
             <div className="w-10 h-10 rounded-xl flex items-center justify-center text-base flex-shrink-0" style={{background:notifColor(n.type)}}>{notifIcon(n.type)}</div>
             <div className="flex-1 min-w-0">
               <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{n.title||'Notification'}</div>
@@ -1367,6 +1414,13 @@ function SettingsTab({ switchTab, user, showToast }) {
   // ── Web push notifications toggle (real, fix 2026-08-13) ──
   const [notifOn, setNotifOn] = useState(false);
   const [notifBusy, setNotifBusy] = useState(false);
+  // Busy guard sirf state mein tha aur Toggle ko disabled bhi nahi milta
+  // tha — tez double-tap render se pehle purana false dekh kar do
+  // save/unsave ek saath bhej deta tha. ON par ek save DB fail hokar nayi
+  // browser subscription wapas le le aur dusra safal ho jaaye to toggle
+  // ON dikhta tha lekin push aata hi nahi tha. Ref guard click ke saath
+  // hi lagta hai; state sirf disabled dikhane ke liye hai.
+  const notifBusyRef = useRef(false);
   useEffect(()=>{
     if(!window.RKPush) return;
     (async()=>{
@@ -1379,8 +1433,10 @@ function SettingsTab({ switchTab, user, showToast }) {
     })();
   },[]);
   async function toggleNotif(){
+    if(notifBusyRef.current)return;
     if(!window.RKPush){showToast('Notifications setup nahi hua — page refresh karein');return;}
     if(!user){showToast('Login zaroori hai 🔐');return;}
+    notifBusyRef.current=true;
     setNotifBusy(true);
     try{
       if(!notifOn){
@@ -1396,6 +1452,7 @@ function SettingsTab({ switchTab, user, showToast }) {
     }catch(err){
       showToast('Notification update nahi hua — '+(err?.message||'error'));
     }finally{
+      notifBusyRef.current=false;
       setNotifBusy(false);
     }
   }
@@ -1468,7 +1525,7 @@ function SettingsTab({ switchTab, user, showToast }) {
             <div className="text-[13px] font-semibold font-poppins" style={{color:'var(--text)'}}>Web Push Notifications</div>
             <div className="text-[11px] font-poppins mt-0.5" style={{color:'var(--muted)'}}>Offers, price-drop aur order updates — browser mein</div>
           </div>
-          <Toggle on={notifOn} label="Notifications" onClick={()=>!notifBusy&&toggleNotif()}/>
+          <Toggle on={notifOn} label="Notifications" disabled={notifBusy} onClick={toggleNotif}/>
         </div>
       </Card>
 
@@ -1491,6 +1548,10 @@ export default function AccountPage() {
   const urlTab = new URLSearchParams(window.location.search).get('tab');
   const VALID  = TABS.map(t=>t.id);
   const [activeTab, setActiveTab] = useState(VALID.includes(urlTab)?urlTab:'overview');
+  // Price-alert double-tap guard (per-product ref Set): bina iske tez
+  // doosra tap purani has value par doosra insert/delete bhejta tha —
+  // on ke turant baad off wala tap bhi insert bhej kar alert ON chhod deta tha.
+  const alertBusyRef = useRef(new Set());
   const [loading, setLoading]     = useState(true);
   const [toast, setToast]         = useState('');
   const [state, setState]         = useState({
@@ -1500,9 +1561,16 @@ export default function AccountPage() {
     cartCount:0, cartTotal:0,
   });
 
+  // Purana timer clear kiye bina har toast apna timer lagata tha — doosra
+  // toast pehle ke 2.6s pure hote hi gayab ho jaata tha, chahe wo abhi
+  // aaya ho (jaise "list refresh nahi hui, dobara save mat karein" jaisa
+  // zaroori message padhne se pehle hi mit jaata tha). App.jsx jaisa hi
+  // timer ref rakho, naya toast purana timer radd kar de.
+  const toastTimerRef = useRef(null);
   function showToast(msg) {
     setToast(msg);
-    setTimeout(()=>setToast(''),2600);
+    clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(()=>setToast(''),2600);
   }
 
   function switchTab(tab) {
@@ -1612,6 +1680,8 @@ export default function AccountPage() {
 
   async function toggleAlert(productId) {
     if (!state.user) return;
+    if (alertBusyRef.current.has(productId)) return;
+    alertBusyRef.current.add(productId);
     const has = state.priceAlerts.includes(productId);
     // Exception (network throw/abort) par pehle koi message hi nahi aata
     // tha — alert on/off hua ya nahi, customer ko pata hi nahi chalta tha.
@@ -1633,6 +1703,8 @@ export default function AccountPage() {
       }
     } catch {
       showToast('Alert update nahi hua — dobara try karein');
+    } finally {
+      alertBusyRef.current.delete(productId);
     }
   }
 
@@ -1662,7 +1734,7 @@ export default function AccountPage() {
         </button>
         <span className="text-sm font-extrabold font-poppins flex-1" style={{color:'var(--dark)'}}>My Account</span>
         <a href="index.html" className="flex items-center gap-2 text-lg font-black font-poppins" style={{color:'var(--primary)'}}>
-          <img src="/icons/rk-logo.svg" alt="RK Grocery Mart" style={{width:30,height:30,borderRadius:9}}/> RK Grocery Mart
+          <SafeImg src="/icons/rk-logo.svg" alt="RK Grocery Mart" style={{width:30,height:30,borderRadius:9}}/> RK Grocery Mart
         </a>
       </div>
 
@@ -1674,7 +1746,7 @@ export default function AccountPage() {
           <div className="flex items-center gap-3.5 md:gap-4 relative z-[1]">
             <div className="relative flex-shrink-0">
               <div className="w-16 h-16 md:w-20 md:h-20 rounded-full flex items-center justify-center text-2xl md:text-3xl font-bold font-poppins overflow-hidden" style={{background:'rgba(255,255,255,0.2)', border:'3px solid rgba(255,255,255,0.5)', boxShadow:'0 4px 16px rgba(0,0,0,0.2)'}}>
-                {p?.avatar_url ? <img src={p.avatar_url} alt="" className="w-full h-full object-cover"/> : (p?.name?p.name[0].toUpperCase():'👤')}
+                {<SafeImg src={p?.avatar_url} alt="" className="w-full h-full object-cover" fallback={(p?.name?p.name[0].toUpperCase():'👤')}/>}
               </div>
               <button onClick={()=>switchTab('profile')} aria-label="Change photo" className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full flex items-center justify-center" style={{background:'var(--orange)', border:'2px solid rgba(255,255,255,0.9)', boxShadow:'0 2px 6px rgba(0,0,0,0.15)'}}>
                 <Camera size={14} className="text-white"/>

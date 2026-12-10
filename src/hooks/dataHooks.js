@@ -8,7 +8,13 @@ export function useCategories(){
   const [loading,setLoading]=useState(true);
   const instanceId=useRef(Math.random().toString(36).slice(2)).current;
   const retryTimer=useRef(null);
+  // Realtime refetch aur dheema pehla/retry fetch race kar sakte hain —
+  // purana result baad mein aakar nayi categories ko overwrite kar deta
+  // tha (admin ki band ki category wapas dikhti thi) aur loading bhi
+  // pehle band ho jaati thi. Sirf sabse naye fetch ka result lagega.
+  const fetchSeq=useRef(0);
   const fetch=useCallback(async(attempt=0)=>{
+    const seq=++fetchSeq.current;
     // Pehla fetch fail ho jaye to pehle koi retry nahi tha — realtime sirf
     // DB change par chalta hai, isliye categories poore session khaali
     // rehti thi (aur unpar nirbhar category rails bhi kabhi nahi banti
@@ -19,11 +25,13 @@ export function useCategories(){
     const tryNo=typeof attempt==='number'?attempt:0;
     try{
       const {data,error}=await supabase.from('categories').select('*,category_images(id,image_url,is_default,sort_order)').eq('is_active',true).order('sort_order');
+      if(seq!==fetchSeq.current)return;
       if(error)throw error;
       clearTimeout(retryTimer.current);
       const enrichedCats=(data||[]).map(c=>{const imgs=(c.category_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);const defImg=imgs.find(i=>i.is_default)||imgs[0];return{...c,display_image:defImg?.image_url||c.image_url||null};});
       setCats(enrichedCats);setLoading(false);
     }catch{
+      if(seq!==fetchSeq.current)return;
       const delays=[2000,5000,15000];
       if(tryNo<delays.length){
         clearTimeout(retryTimer.current);
@@ -45,17 +53,21 @@ export function useBanners(){
   const [loading,setLoading]=useState(true);
   const instanceId=useRef(Math.random().toString(36).slice(2)).current;
   const retryTimer=useRef(null);
+  const fetchSeq=useRef(0); // categories jaisa stale-fetch guard (upar dekho)
   const fetch=useCallback(async(attempt=0)=>{
+    const seq=++fetchSeq.current;
     // Categories jaisa hi: pehla fetch fail ho to seemit retry (2s/5s/15s),
     // warna banners poore session gayab rehte the aur exception par
     // loading atka rehta tha. Maujooda banners kabhi mit-te nahi.
     const tryNo=typeof attempt==='number'?attempt:0;
     try{
       const {data,error}=await supabase.from('banners').select('*').eq('is_active',true).order('sort_order');
+      if(seq!==fetchSeq.current)return;
       if(error)throw error;
       clearTimeout(retryTimer.current);
       setBanners(data||[]);setLoading(false);
     }catch{
+      if(seq!==fetchSeq.current)return;
       const delays=[2000,5000,15000];
       if(tryNo<delays.length){
         clearTimeout(retryTimer.current);
@@ -221,6 +233,11 @@ const SHOP_SETTINGS_DEFAULTS = {
 };
 export function useShopSettings(){
   const [settings,setSettings]=useState(SHOP_SETTINGS_DEFAULTS);
+  // Realtime refetch aur dheema pehla/retry fetch race kar sakte hain —
+  // purana result baad mein aakar admin ki nayi settings (min_order,
+  // timing, delivery charge) ko purani value se overwrite kar deta tha.
+  // Sirf sabse naye fetch ka result/retry/loading lagega.
+  const fetchSeq=useRef(0);
   const [loading,setLoading]=useState(true);
   // BUG FIX: channel name per-mount unique hona zaroori hai — ye hook App.jsx aur
   // CheckoutForm.jsx DONO mein ek saath mount hota hai. Supabase same-topic channel
@@ -229,6 +246,7 @@ export function useShopSettings(){
   const instanceId=useRef(Math.random().toString(36).slice(2)).current;
   const retryTimer=useRef(null);
   const fetch=useCallback(async(attempt=0)=>{
+    const seq=++fetchSeq.current;
     // Pehla fetch fail ho jaye to pehle koi retry nahi tha — realtime sirf
     // DB change par chalta hai, isliye min_order null, timing/contact khaali
     // aur delivery defaults poore session atke rehte the, chahe internet
@@ -238,6 +256,7 @@ export function useShopSettings(){
     const tryNo=typeof attempt==='number'?attempt:0;
     try{
     const {data,error}=await supabase.from('shop_settings').select('*').eq('id',1).maybeSingle();
+    if(seq!==fetchSeq.current)return;
     if(error) throw error;
     clearTimeout(retryTimer.current);
     if(data){
@@ -269,13 +288,14 @@ export function useShopSettings(){
       });
     }
     }catch{
+      if(seq!==fetchSeq.current)return;
       const delays=[2000,5000,15000];
       if(tryNo<delays.length){
         clearTimeout(retryTimer.current);
         retryTimer.current=setTimeout(()=>fetch(tryNo+1),delays[tryNo]);
       }
     }
-    setLoading(false);
+    if(seq===fetchSeq.current)setLoading(false);
   },[]);
   useEffect(()=>{
     fetch();
@@ -442,7 +462,9 @@ export function useHomepageConfig(){
   // Default fallback sirf pehle load ke liye hai (table missing/empty).
   const loadedRef=useRef(false);
   const retryTimer=useRef(null);
+  const fetchSeq=useRef(0); // shop-settings jaisa stale-fetch guard (upar dekho)
   const fetch=useCallback(async(attempt=0)=>{
+    const seq=++fetchSeq.current;
     // Pehla fetch fail ho jaye to pehle koi retry nahi tha — realtime sirf
     // DB change par chalta hai, isliye DEFAULT order poore session rehta
     // tha aur admin ke band kiye sections bhi dikhte the, chahe internet
@@ -465,6 +487,7 @@ export function useHomepageConfig(){
       const {data,error}=await supabase.from('homepage_sections')
         .select('section_key,enabled,sort_order,ad_strip_id,category_id')
         .order('sort_order');
+      if(seq!==fetchSeq.current)return;
       if(!error&&data&&data.length){
         clearTimeout(retryTimer.current);
         // Har section ab object hai (key + ad_strip_id + category_id + enabled) —
@@ -490,13 +513,14 @@ export function useHomepageConfig(){
         setConfigured(false);
       }
     }catch(_){
+      if(seq!==fetchSeq.current)return;
       if(!loadedRef.current){
         setSections(DEFAULT_HOMEPAGE_SECTIONS);
         setConfigured(false);
       }
       if(scheduleRetry())return;
     }
-    setLoading(false);
+    if(seq===fetchSeq.current)setLoading(false);
   },[]);
   useEffect(()=>{
     fetch();

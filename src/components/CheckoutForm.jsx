@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useCouponValidator, useShopSettings } from '../hooks/dataHooks';
 import { supabase } from '../lib/supabaseClient';
 import { normalizePhone, phoneInputValue } from '../lib/helpers';
+import { SafeImg } from './ProdImg';
 
 /* ══════════════════════════════════════════════════════════
    CheckoutForm (Module 8: Tailwind restyle)
@@ -460,9 +461,8 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
           // summary mein alag pehchane jaayein.
           <div key={i.k||i.id} className="osi flex justify-between items-center gap-2 text-xs font-poppins py-1" style={{color:'var(--dark)'}}>
             <span className="flex items-center gap-2 min-w-0">
-              {i.image
-                ?<img src={i.image} alt={i.name} width={32} height={32} loading="lazy" decoding="async" className="w-8 h-8 rounded-lg object-cover flex-shrink-0" style={{background:'var(--light)'}}/>
-                :<div className="w-8 h-8 rounded-lg flex items-center justify-center text-base flex-shrink-0" style={{background:'var(--light)'}}>🛒</div>}
+              <SafeImg src={i.image} alt={i.name} width={32} height={32} loading="lazy" decoding="async" className="w-8 h-8 rounded-lg object-cover flex-shrink-0" style={{background:'var(--light)'}}
+                fallback={<div className="w-8 h-8 rounded-lg flex items-center justify-center text-base flex-shrink-0" style={{background:'var(--light)'}}>🛒</div>}/>
               <span className="truncate">{i.name}{i.unit?<span style={{color:'var(--gray)'}}> ({i.unit})</span>:null} ×{i.qty}</span>
             </span>
             <span className="flex-shrink-0"><b>₹{(i.price*i.qty).toFixed(0)}</b></span>

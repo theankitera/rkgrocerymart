@@ -13,3 +13,26 @@ export const ProdImg=({src,alt,style,className='',eager=false})=>{
   // Cards/thumbnails lazy hi rehte hain taaki list tez khule.
   return <img src={src} alt={alt||''} width={600} height={600} loading={eager?'eager':'lazy'} fetchPriority={eager?'high':undefined} decoding="async" style={style} className={`w-full h-full object-cover ${className}`} onError={()=>setErrSrc(src)}/>;
 };
+
+// Product photo ke alawa wali images (category/banner/ad/logo/cart thumb)
+// ke liye: Admin ki di image URL toot jaaye (file delete/rename, host down)
+// to browser ka toota-image icon + alt text dikhta tha, jabki bina image
+// ke liye har jagah saaf fallback (emoji/gradient/placeholder) pehle se
+// bana hai. Ab load fail par wahi fallback dikhta hai; logo jaisi jagah
+// fallbackSrc (default RK logo) ek baar try hota hai, woh bhi fail ho to
+// fallback (null = kuch nahi) — kabhi toota icon nahi. Error usi src ke
+// liye yaad rehta hai, src badle (nayi settings/category) to nayi image
+// phir try hoti hai.
+export const SafeImg=({src,fallbackSrc,fallback=null,...props})=>{
+  // stage usi src ke liye hai: 0=asal image, 1=fallbackSrc, 2=fallback node.
+  // src badle to stage apne aap 0 (nayi image phir try hogi); dono fail hon
+  // to stage 2 par rukta hai — asal/fallback ke beech loop nahi banta.
+  const [err,setErr]=useState({src:null,stage:0});
+  const stage=err.src===src?err.stage:0;
+  if(!src||stage>=2)return fallback;
+  if(stage===1){
+    if(!fallbackSrc||fallbackSrc===src)return fallback;
+    return <img src={fallbackSrc} {...props} onError={()=>setErr({src,stage:2})}/>;
+  }
+  return <img src={src} {...props} onError={()=>setErr({src,stage:fallbackSrc&&fallbackSrc!==src?1:2})}/>;
+};

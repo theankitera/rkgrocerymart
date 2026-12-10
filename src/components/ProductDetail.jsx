@@ -174,8 +174,10 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
     const dx=e.changedTouches[0].clientX-touchStartX.current;
     const dy=e.changedTouches[0].clientY-touchStartY.current;
     if(Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>40){
-      if(dx<0&&selImg<images.length-1)setSelImg(s=>s+1);
-      else if(dx>0&&selImg>0)setSelImg(s=>s-1);
+      // selImg -1 ho sakta hai (selected pack ki photo nahi, sirf dusre
+      // packs ki bandhi photos hain) — clamp bina prev -2 le jaata tha.
+      if(dx<0&&selImg<images.length-1)setSelImg(s=>Math.min(images.length-1,s+1));
+      else if(dx>0&&selImg>0)setSelImg(s=>Math.max(0,s-1));
     }
     touchStartX.current=null;touchStartY.current=null;
   }
@@ -192,8 +194,10 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
     const dx=e.clientX-touchStartX.current;
     const dy=e.clientY-touchStartY.current;
     if(Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>40){
-      if(dx<0&&selImg<images.length-1)setSelImg(s=>s+1);
-      else if(dx>0&&selImg>0)setSelImg(s=>s-1);
+      // selImg -1 ho sakta hai (selected pack ki photo nahi, sirf dusre
+      // packs ki bandhi photos hain) — clamp bina prev -2 le jaata tha.
+      if(dx<0&&selImg<images.length-1)setSelImg(s=>Math.min(images.length-1,s+1));
+      else if(dx>0&&selImg>0)setSelImg(s=>Math.max(0,s-1));
     }
     touchStartX.current=null;touchStartY.current=null;
   }
@@ -252,10 +256,10 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
               </div>
             )}
             {images.length>1&&(<>
-              <button aria-label="Pichli image" disabled={selImg===0} onClick={()=>setSelImg(s=>s-1)}
+              <button aria-label="Pichli image" disabled={selImg<=0} onClick={()=>setSelImg(s=>Math.max(0,s-1))}
                 className="absolute top-1/2 left-2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-white disabled:opacity-25"
                 style={{background:'rgba(0,0,0,0.45)'}}><ChevronLeft size={18}/></button>
-              <button aria-label="Agli image" disabled={selImg===images.length-1} onClick={()=>setSelImg(s=>s+1)}
+              <button aria-label="Agli image" disabled={selImg>=images.length-1} onClick={()=>setSelImg(s=>Math.min(images.length-1,s+1))}
                 className="absolute top-1/2 right-2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-white disabled:opacity-25"
                 style={{background:'rgba(0,0,0,0.45)'}}><ChevronRight size={18}/></button>
             </>)}
