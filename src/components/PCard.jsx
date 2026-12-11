@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { ProdImg } from './ProdImg';
-import { calcDiscount, cardDisplayUnit, cardDisplayStock, packImageUrl } from '../lib/helpers';
+import { calcDiscount, cardDisplayUnit, cardDisplayStock, packImageUrl, isSplitCards } from '../lib/helpers';
 
 // ── Product Card (Module 3: Tailwind restyle — same props/logic as before) ──
 // wishlistIds (Set of product ids already in wishlist) + onWishlist(p) toggle
@@ -126,7 +126,10 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
         </button>
         <div className="text-[10px] font-poppins mt-0.5" style={{color:'var(--gray)'}}>
           {displayUnit}
-          {units&&<span className="ml-1.5 font-bold px-1.5 py-0.5 rounded-md" style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>• {units.length} sizes</span>}
+          {/* Split tick wale product ke alag cards par "2 sizes" badge nahi
+              (user 2026-12-11) — har card khud ek size hai. Badge sirf
+              untick wale ek card par, andar options hain ye batane ke liye. */}
+          {units&&!isSplitCards(p)&&<span className="ml-1.5 font-bold px-1.5 py-0.5 rounded-md" style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>• {units.length} sizes</span>}
         </div>
         <div className="flex items-end justify-between mt-auto pt-2 gap-1">
           <div className="min-w-0">

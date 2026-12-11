@@ -909,11 +909,17 @@ function Newsletter({showToast}){
       <form onSubmit={submit} noValidate className="mt-4 flex flex-col sm:flex-row gap-2.5 max-w-md mx-auto">
         {/* Subscribe chalte samay input band: dheema insert pura hone par
             setEmail('') beech mein likha doosra email mita deta tha, aur
-            success toast us naye email par lagta tha jo subscribe hua hi nahi. */}
-        <input id="newsletter-email" type="email" name="email" autoComplete="email" inputMode="email" enterKeyHint="send" value={email} disabled={busy} onChange={e=>{setEmail(e.target.value);if(err)setErr('');}} placeholder="aapka@email.com" aria-label="Newsletter email" aria-invalid={err?true:undefined} aria-describedby={err?'newsletter-email-error':undefined}
-          className="flex-1 rounded-xl px-4 py-3 text-sm font-poppins outline-none disabled:opacity-60"
+            success toast us naye email par lagta tha jo subscribe hua hi nahi.
+            readOnly/aria-disabled (disabled nahi): Enter ya keyboard se
+            Subscribe dabate hi input/button disabled hokar focus body par
+            gir jaata tha aur kaam pura hone par bhi wapas nahi aata tha —
+            keyboard customer ko page ke upar se Tab phir shuru karna padta
+            tha. readOnly likhna rokta hai lekin focus bana rehta hai;
+            double-submit guard busyRef mein pehle se hai. */}
+        <input id="newsletter-email" type="email" name="email" autoComplete="email" inputMode="email" enterKeyHint="send" value={email} readOnly={busy} aria-busy={busy||undefined} onChange={e=>{setEmail(e.target.value);if(err)setErr('');}} placeholder="aapka@email.com" aria-label="Newsletter email" aria-invalid={err?true:undefined} aria-describedby={err?'newsletter-email-error':undefined}
+          className={`flex-1 rounded-xl px-4 py-3 text-sm font-poppins outline-none ${busy?'opacity-60':''}`}
           style={{border:'1.5px solid var(--border)',background:'var(--card-bg)',color:'var(--dark)'}}/>
-        <button type="submit" disabled={busy} className="text-white font-bold font-poppins text-sm rounded-xl px-5 py-3 flex items-center justify-center gap-2 disabled:opacity-60"
+        <button type="submit" aria-disabled={busy} className={`text-white font-bold font-poppins text-sm rounded-xl px-5 py-3 flex items-center justify-center gap-2 ${busy?'opacity-60 cursor-not-allowed':''}`}
           style={{background:'linear-gradient(135deg,var(--primary),var(--primary-dark))'}}>
           <Send size={15}/> {busy?'Subscribe ho raha hai…':'Subscribe'}
         </button>

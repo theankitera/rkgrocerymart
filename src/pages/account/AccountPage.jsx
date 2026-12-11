@@ -199,7 +199,7 @@ function OrderRow({ o, onClick, onReorder, ariaLabel }) {
     onKeyDown:e=>{ if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); onClick(); } },
   } : {};
   return (
-    <div onClick={onClick} {...keyProps} className={`flex gap-3 items-start px-4 md:px-5 py-3.5 transition-colors last:border-b-0 ${onClick?'cursor-pointer':''}`} style={{borderBottom:'1px solid var(--border)'}}>
+    <div onClick={onClick} {...keyProps} data-order-row className={`flex gap-3 items-start px-4 md:px-5 py-3.5 transition-colors last:border-b-0 ${onClick?'cursor-pointer':''}`} style={{borderBottom:'1px solid var(--border)'}}>
       <div className="w-11 h-11 rounded-xl flex items-center justify-center text-xl flex-shrink-0" style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>🛒</div>
       <div className="flex-1 min-w-0">
         <div className="text-[13px] font-extrabold font-poppins" style={{color:'var(--dark)'}}>{o.order_number}</div>
@@ -239,9 +239,26 @@ function OrdersTab({ state, showToast, setState }) {
   // tha). Ref guard tap ke saath hi lagta hai; busy UI disabled waisa hi.
   const loadingMoreRef=useRef(false);
   const cancellingRef=useRef(false);
+  // "Aur orders dikhayein" keyboard se dabane par load ke dauraan button
+  // disabled hote hi focus body par gir jaata tha, aur aakhiri page par
+  // button DOM se hatne par bhi wahi hota tha. Ab button aria-disabled
+  // hai (double-load guard loadingMoreRef pehle se hai), aur aakhiri
+  // page par sirf keyboard click par focus pehli nayi order row par
+  // (koi nayi row na aayi ho to aakhiri row par) jaata hai.
+  const ordersListRef=useRef(null);
+  const pendingRowFocusRef=useRef(null);
+  useEffect(()=>{
+    if(pendingRowFocusRef.current==null)return;
+    const rows=ordersListRef.current?.querySelectorAll('[data-order-row]');
+    const idx=pendingRowFocusRef.current;
+    pendingRowFocusRef.current=null;
+    if(rows?.length)rows[Math.min(idx,rows.length-1)]?.focus();
+  },[state.orders.length]);
 
-  async function loadMoreOrders(){
+  async function loadMoreOrders(e){
     if(loadingMoreRef.current)return;
+    const keyboardClick=e?.detail===0;
+    const prevLen=state.orders.length;
     loadingMoreRef.current=true;
     setLoadingMore(true);
     try{
@@ -251,6 +268,19 @@ function OrdersTab({ state, showToast, setState }) {
       if(error||!data){ showToast('Aur orders load nahi hue — internet check karke dobara try karein'); return; }
       if(setState)setState(prev=>({...prev,orders:data}));
       setOrderLimit(orderLimit+25);
+      const total=state.orderStats?.total;
+      if(keyboardClick&&(data.length<orderLimit+25||(total!=null&&data.length>=total))){
+        pendingRowFocusRef.current=prevLen;
+        // Nayi row aayi hi na ho to length badlegi nahi aur effect chalega
+        // nahi — pending atka na rahe, warna baad ka orders change focus
+        // chheen lega.
+        setTimeout(()=>{
+          if(pendingRowFocusRef.current==null)return;
+          pendingRowFocusRef.current=null;
+          const rows=ordersListRef.current?.querySelectorAll('[data-order-row]');
+          if(rows?.length)rows[rows.length-1]?.focus();
+        },150);
+      }
     }catch(_){
       showToast('Aur orders load nahi hue — internet check karke dobara try karein');
     }finally{ loadingMoreRef.current=false; setLoadingMore(false); }
@@ -394,14 +424,14 @@ function OrdersTab({ state, showToast, setState }) {
     <>
       <Card title={state.loadErrors?.orders&&state.orderStats?.total==null?'My Orders':`My Orders (${state.orderStats?.total ?? state.orders.length})`} icon="📦" noBody>
         {state.orders.length
-          ? state.orders.map(o=><OrderRow key={o.id} o={o} onClick={()=>viewOrder(o)} onReorder={reorder}/>)
+          ? <div ref={ordersListRef}>{state.orders.map(o=><OrderRow key={o.id} o={o} onClick={()=>viewOrder(o)} onReorder={reorder}/>)}</div>
           : state.loadErrors?.orders
             ? <LoadErrorState title="Orders load nahi hue"/>
             : <EmptyState icon="📦" title="Koi order nahi mila" sub="Pehla order place karo!" cta="Shop Now →" onCta={()=>window.location.href='index.html'}/>}
       </Card>
       {state.orders.length>=orderLimit&&(state.orderStats?.total==null||state.orders.length<state.orderStats.total)&&(
         <div className="text-center mt-3">
-          <button onClick={loadMoreOrders} disabled={loadingMore}
+          <button onClick={loadMoreOrders} aria-disabled={loadingMore} aria-busy={loadingMore}
             className="text-[13px] font-bold font-poppins px-5 py-2.5 rounded-xl min-h-10"
             style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>
             {loadingMore?'⏳ Load ho raha hai...':'⬇️ Aur orders dikhayein'}
@@ -1164,7 +1194,14 @@ function NotificationsTab({ state, setState, showToast }) {
     >
       {state.notifications.length
         ? state.notifications.map(n=>(
-          <button type="button" key={n.id} onClick={()=>markRead(n)} disabled={markingAll||markingIds.has(n.id)} aria-label={`${n.title||'Notification'}${n.is_read?'':' (unread — read mark karein)'}`} className="flex gap-3 items-start px-4 md:px-5 py-3.5 cursor-pointer last:border-b-0 w-full text-left border-0" style={{borderBottom:'1px solid var(--border)', background:!n.is_read?'var(--primary-light)':'transparent'}}>
+          // Keyboard se notification dabate hi markingIds se ye button
+          // disabled ho jaata tha aur focus body par gir jaata tha; mark
+          // pura hone par bhi wapas nahi aata tha, agli notification ke
+          // liye Tab page ke upar se phir shuru karna padta tha. Ab
+          // aria-disabled hai — double-mark guard markRead mein pehle se
+          // hai (markBusyRef/markAllBusyRef), isliye beech mein dobara
+          // dabane par bhi doosra update nahi jaata. Dikhna waisa hi.
+          <button type="button" key={n.id} onClick={()=>markRead(n)} aria-disabled={markingAll||markingIds.has(n.id)} aria-busy={markingIds.has(n.id)} aria-label={`${n.title||'Notification'}${n.is_read?'':' (unread — read mark karein)'}`} className="flex gap-3 items-start px-4 md:px-5 py-3.5 cursor-pointer last:border-b-0 w-full text-left border-0" style={{borderBottom:'1px solid var(--border)', background:!n.is_read?'var(--primary-light)':'transparent'}}>
             <div className="w-10 h-10 rounded-xl flex items-center justify-center text-base flex-shrink-0" style={{background:notifColor(n.type)}}>{notifIcon(n.type)}</div>
             <div className="flex-1 min-w-0">
               <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{n.title||'Notification'}</div>

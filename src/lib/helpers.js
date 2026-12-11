@@ -35,11 +35,26 @@ export const cardDisplayUnit=(p)=>{
 // isliye search results aur pehle se expanded home sections par ye helper
 // dobara lagana surakshit hai. Admin mein product ek hi rehta hai, ye
 // sirf dikhne wale card badhata hai, data duplicate nahi karta.
+// Split niyam (user, 2026-12-11): Admin ke Multi-Unit mein "Split"
+// checkbox hai. Tick = har pack ka alag card listing par; untick = ek hi
+// card (default pack), baaki pack detail ke andar choose hon. Flag
+// units[].split mein save hota hai; saved na ho to default: kisi pack
+// label mein kg ho (sabzi jaise Gajar 1kg/1/2kg/250g) to untick (ek
+// card), warna tick (alag card) — data change kiye bina kg wale item
+// turant ek card mein aa jaate hain.
+export const isSplitCards=(p)=>{
+  const units=(p&&Array.isArray(p.units))?p.units.filter(u=>u&&u.label):[];
+  if(units.length<2)return false;
+  const saved=units.find(u=>typeof u.split==='boolean');
+  if(saved)return saved.split;
+  return !units.some(u=>/kg/i.test(String(u.label)));
+};
 export const expandPackCards=(list)=>{
   if(!Array.isArray(list))return[];
   return list.flatMap(p=>{
     const units=(p&&Array.isArray(p.units))?p.units.filter(u=>u&&u.label):[];
     if(units.length<2)return[p];
+    if(!isSplitCards(p))return[p];
     if(p._searchUnit&&units.some(u=>u.label===p._searchUnit))return[p];
     return units.map(u=>({...p,_searchUnit:u.label,_cardKey:`${p.id}::${u.label}`,discount:calcDiscount(u.price,u.mrp)}));
   });
