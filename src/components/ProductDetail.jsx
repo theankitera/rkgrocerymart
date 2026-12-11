@@ -5,7 +5,7 @@ import { PCard } from './PCard';
 import { SkelCard } from './Skeletons';
 import { useProducts } from '../hooks/dataHooks';
 import { supabase } from '../lib/supabaseClient';
-import { calcDiscount, cardDisplayUnit, expandPackCards, packImageUrl } from '../lib/helpers';
+import { calcDiscount, cardDisplayUnit, expandPackCards, packImageUrl, sortPacks } from '../lib/helpers';
 
 // ── Product Detail Page (Module 5: Tailwind restyle — same product-fetch,
 //    add-to-cart, and stock-guard logic as before. Only new *data* usage is
@@ -39,7 +39,9 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   // yahi niyam hai): ek hi pack ho to woh main product hi hai, variant line
   // (id::label) banane se card se add ki gayi line (sirf id) se alag dusri
   // cart line ban jaati thi aur card par quantity bhi nahi dikhti thi.
-  const units=(product.units&&Array.isArray(product.units)&&product.units.length>1)?product.units:null;
+  // Pack chips series mein (chhota→bada, user 2026-12-11); selected pack
+  // clicked/default hi rehta hai, sirf chips ka order badalta hai.
+  const units=(product.units&&Array.isArray(product.units)&&product.units.length>1)?sortPacks(product.units):null;
   // Clicked pack-card ka pack (_searchUnit) hi shuruaat mein selected —
   // cardDisplayUnit wahi pack deta hai jo card dikha raha tha; bina uske
   // (ad strip jaisa raasta) admin ka default pack. Baaki pack chips se

@@ -96,10 +96,15 @@ function Card({ title, icon, action, children, noBody }) {
   );
 }
 
-function CardActionBtn({ onClick, children, disabled }) {
+// disabled ki jagah aria-disabled: keyboard se dabate hi button disabled
+// hone par focus body par gir jaata tha aur kaam pura hone par bhi wapas
+// nahi aata tha. Har caller ke paas apna guard hai jo beech mein dobara
+// click rokta hai — Mark All (markAllBusyRef/markBusyRef), Add All
+// (addAllBusyRef/addBusyRef), Add New (addrBusyRef, onClick mein check).
+function CardActionBtn({ onClick, children, disabled, busy }) {
   return (
-    <button onClick={onClick} disabled={disabled}
-      className="text-[11px] font-bold font-poppins px-3 py-1.5 min-h-8 rounded-full transition-colors disabled:opacity-60"
+    <button type="button" onClick={onClick} aria-disabled={!!disabled} aria-busy={!!busy}
+      className={`text-[11px] font-bold font-poppins px-3 py-1.5 min-h-8 rounded-full transition-colors ${disabled?'opacity-60':''}`}
       style={{background:'var(--primary-light)', color:'var(--primary)'}}>
       {children}
     </button>
@@ -676,7 +681,7 @@ function AddressesTab({ state, setState, showToast }) {
 
   return (
     <>
-      <Card title={state.loadErrors?.addresses?'Saved Addresses':`Saved Addresses (${state.addresses.length})`} icon="📍" action={<CardActionBtn onClick={()=>setForm({})} disabled={addrBusy}>+ Add New</CardActionBtn>} noBody>
+      <Card title={state.loadErrors?.addresses?'Saved Addresses':`Saved Addresses (${state.addresses.length})`} icon="📍" action={<CardActionBtn onClick={()=>{ if(!addrBusyRef.current) setForm({}); }} disabled={addrBusy}>+ Add New</CardActionBtn>} noBody>
         {state.addresses.length
           ? state.addresses.map(a=>(
             <div key={a.id} className="flex gap-3 items-start px-4 md:px-5 py-3.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
@@ -1080,7 +1085,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
   }
   return (
     <Card title={state.loadErrors?.wishlist?'My Wishlist':`My Wishlist (${state.wishlist.length})`} icon="❤️"
-      action={state.wishlist.length>0&&<CardActionBtn onClick={addAll} disabled={addingAll||addingKeys.size>0}>{addingAll?'⏳ Add ho raha hai…':'🛒 Add All to Cart'}</CardActionBtn>}
+      action={state.wishlist.length>0&&<CardActionBtn onClick={addAll} disabled={addingAll||addingKeys.size>0} busy={addingAll}>{addingAll?'⏳ Add ho raha hai…':'🛒 Add All to Cart'}</CardActionBtn>}
       noBody>
       {state.wishlist.length
         // Multi-pack: wishlist mein bhi har pack ka alag card — fresh product
@@ -1168,8 +1173,14 @@ function NotificationsTab({ state, setState, showToast }) {
     }
     setState(s=>({...s,notifications:s.notifications.map(x=>x.id===n.id?{...x,is_read:true}:x)}));
   }
-  async function markAll() {
+  async function markAll(e) {
     if (markAllBusyRef.current||markBusyRef.current.size) return;
+    // Keyboard click par safalta ke baad ye button DOM se hat jaata hai
+    // (unread 0) aur focus body par gir jaata tha. Sirf tabhi pehli
+    // notification par focus le jao jab focus ab bhi isi button par ho —
+    // beech mein customer kahin aur Tab kar gaya ho to focus mat chheeno.
+    const keyboardClick=e?.detail===0;
+    const btn=e?.currentTarget;
     markAllBusyRef.current=true;
     setMarkingAll(true);
     try {
@@ -1181,15 +1192,20 @@ function NotificationsTab({ state, setState, showToast }) {
       markAllBusyRef.current=false;
       setMarkingAll(false);
     }
+    const refocus=keyboardClick&&btn&&document.activeElement===btn;
     setState(s=>({...s,notifications:s.notifications.map(n=>({...n,is_read:true}))}));
     showToast('Sab notifications read mark ho gaye ✅');
+    if(refocus) setTimeout(()=>{
+      if(document.activeElement&&document.activeElement!==document.body) return;
+      document.querySelector('[data-notif-row]')?.focus();
+    },50);
   }
   const unread = state.notifications.filter(n=>!n.is_read);
   return (
     <Card
       title={<span className="flex items-center gap-2">Notifications {unread.length>0&&<span className="w-5 h-5 rounded-full text-white text-[10px] font-extrabold flex items-center justify-center" style={{background:'var(--red)'}}>{unread.length}</span>}</span>}
       icon="🔔"
-      action={unread.length>0&&<CardActionBtn onClick={markAll} disabled={markingAll||markingIds.size>0}>{markingAll?'⏳ Mark ho raha hai…':'Mark All Read'}</CardActionBtn>}
+      action={unread.length>0&&<CardActionBtn onClick={markAll} disabled={markingAll||markingIds.size>0} busy={markingAll}>{markingAll?'⏳ Mark ho raha hai…':'Mark All Read'}</CardActionBtn>}
       noBody
     >
       {state.notifications.length
@@ -1201,7 +1217,7 @@ function NotificationsTab({ state, setState, showToast }) {
           // aria-disabled hai — double-mark guard markRead mein pehle se
           // hai (markBusyRef/markAllBusyRef), isliye beech mein dobara
           // dabane par bhi doosra update nahi jaata. Dikhna waisa hi.
-          <button type="button" key={n.id} onClick={()=>markRead(n)} aria-disabled={markingAll||markingIds.has(n.id)} aria-busy={markingIds.has(n.id)} aria-label={`${n.title||'Notification'}${n.is_read?'':' (unread — read mark karein)'}`} className="flex gap-3 items-start px-4 md:px-5 py-3.5 cursor-pointer last:border-b-0 w-full text-left border-0" style={{borderBottom:'1px solid var(--border)', background:!n.is_read?'var(--primary-light)':'transparent'}}>
+          <button type="button" key={n.id} data-notif-row onClick={()=>markRead(n)} aria-disabled={markingAll||markingIds.has(n.id)} aria-busy={markingIds.has(n.id)} aria-label={`${n.title||'Notification'}${n.is_read?'':' (unread — read mark karein)'}`} className="flex gap-3 items-start px-4 md:px-5 py-3.5 cursor-pointer last:border-b-0 w-full text-left border-0" style={{borderBottom:'1px solid var(--border)', background:!n.is_read?'var(--primary-light)':'transparent'}}>
             <div className="w-10 h-10 rounded-xl flex items-center justify-center text-base flex-shrink-0" style={{background:notifColor(n.type)}}>{notifIcon(n.type)}</div>
             <div className="flex-1 min-w-0">
               <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{n.title||'Notification'}</div>

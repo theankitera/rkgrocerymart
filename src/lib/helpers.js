@@ -49,6 +49,40 @@ export const isSplitCards=(p)=>{
   if(saved)return saved.split;
   return !units.some(u=>/kg/i.test(String(u.label)));
 };
+// Pack series order (user, 2026-12-11): pack hamesha chhote se bade
+// series mein dikhein — 12g (₹5) → 20g (₹10) → 50g → 100g → 200g →
+// 500g. Pehle main/default pack (100g) pehle aata tha, series bigdi thi.
+// Label se size parse karo: g/kg (1/2kg=500g, 1/4kg=250g), ml/L
+// (1/2 L=500ml), pcs. Parse na ho ya alag-alag naap hon to daam ke
+// hisab se chhota→bada. Sirf dikhne ka order badalta hai — default pack
+// selection (cardDisplayUnit) aur clicked/search pack waisa hi rehta hai.
+export const packSizeValue=(label)=>{
+  const s=String(label||'').toLowerCase().replace(/½/g,'1/2').replace(/¼/g,'1/4').replace(/¾/g,'3/4').trim();
+  const m=s.match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*(kg|kilogram|g|gm|gram|grams|mg|ml|l|litre|liter|litres|liters|cl|pcs|pc|piece|pieces)?/)
+    ||s.match(/(\d+(?:\.\d+)?)\s*(kg|kilogram|g|gm|gram|grams|mg|ml|l|litre|liter|litres|liters|cl|pcs|pc|piece|pieces)\b/);
+  if(!m)return null;
+  let qty,unit;
+  if(m.length===4&&m[2]&&/^\d/.test(m[2])){qty=Number(m[1])/Number(m[2]);unit=m[3];}
+  else{qty=Number(m[1]);unit=m[2];}
+  if(!Number.isFinite(qty)||qty<=0||!unit)return null;
+  if(unit==='kg'||unit==='kilogram')return{dim:'g',val:qty*1000};
+  if(unit==='g'||unit==='gm'||unit==='gram'||unit==='grams')return{dim:'g',val:qty};
+  if(unit==='mg')return{dim:'g',val:qty/1000};
+  if(unit==='l'||unit.startsWith('lit'))return{dim:'ml',val:qty*1000};
+  if(unit==='ml')return{dim:'ml',val:qty};
+  if(unit==='cl')return{dim:'ml',val:qty*10};
+  return{dim:'pcs',val:qty};
+};
+export const sortPacks=(units)=>{
+  if(!Array.isArray(units))return units;
+  return units.map((u,i)=>({u,i})).sort((a,b)=>{
+    const sa=packSizeValue(a.u&&a.u.label),sb=packSizeValue(b.u&&b.u.label);
+    if(sa&&sb&&sa.dim===sb.dim&&sa.val!==sb.val)return sa.val-sb.val;
+    const pa=Number(a.u&&a.u.price),pb=Number(b.u&&b.u.price);
+    if(Number.isFinite(pa)&&Number.isFinite(pb)&&pa!==pb)return pa-pb;
+    return a.i-b.i;
+  }).map(x=>x.u);
+};
 export const expandPackCards=(list)=>{
   if(!Array.isArray(list))return[];
   return list.flatMap(p=>{
@@ -56,7 +90,7 @@ export const expandPackCards=(list)=>{
     if(units.length<2)return[p];
     if(!isSplitCards(p))return[p];
     if(p._searchUnit&&units.some(u=>u.label===p._searchUnit))return[p];
-    return units.map(u=>({...p,_searchUnit:u.label,_cardKey:`${p.id}::${u.label}`,discount:calcDiscount(u.price,u.mrp)}));
+    return sortPacks(units).map(u=>({...p,_searchUnit:u.label,_cardKey:`${p.id}::${u.label}`,discount:calcDiscount(u.price,u.mrp)}));
   });
 };
 // Pack ki photo: pack se bandhi image (units[].image_url) ho to wahi,
