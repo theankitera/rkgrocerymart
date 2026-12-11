@@ -2736,7 +2736,7 @@ export default function App(){
                   const atMax=typeof knownStock==='number'&&i.qty>=knownStock;
                   return(
                     <div key={i.k||i.id} className="flex items-center gap-3 py-2.5" style={{borderBottom:'1px solid var(--border)'}}>
-                      <SafeImg src={i.image} alt={i.name} width={44} height={44} loading="lazy" decoding="async" className="w-11 h-11 rounded-xl object-contain flex-shrink-0" style={{background:'var(--photo-bg,#F4F6F8)',boxSizing:'border-box',padding:2}}
+                      <SafeImg src={i.image} alt={i.name} width={44} height={44} loading="lazy" decoding="async" className="w-11 h-11 rounded-xl object-contain flex-shrink-0" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:2}}
                         fallback={<div className="w-11 h-11 rounded-xl flex items-center justify-center text-2xl flex-shrink-0" style={{background:'var(--light)'}}>🛒</div>}/>
                       <div className="min-w-0 flex-1">
                         <div className="text-[13px] font-bold font-poppins truncate" style={{color:'var(--dark)'}}>{i.name} <span className="font-normal" style={{color:'var(--gray)',fontSize:'0.7rem'}}>({i.unit})</span></div>

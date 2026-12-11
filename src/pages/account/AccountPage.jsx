@@ -1113,7 +1113,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
           return (
             <div key={`${w.product_id}::${pack?pack.label:''}`} className="flex gap-3 items-center px-4 md:px-5 py-3.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
               <div className="w-[52px] h-[52px] rounded-xl flex items-center justify-center text-2xl flex-shrink-0 overflow-hidden" style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>
-                {<SafeImg src={dImage} alt={dName} loading="lazy" decoding="async" className="w-full h-full object-contain" style={{background:'var(--photo-bg,#F4F6F8)',boxSizing:'border-box',padding:'3%'}} fallback={<span>{w.emoji||'🛒'}</span>}/>}
+                {<SafeImg src={dImage} alt={dName} loading="lazy" decoding="async" className="w-full h-full object-contain" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:'3%'}} fallback={<span>{w.emoji||'🛒'}</span>}/>}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{dName}</div>

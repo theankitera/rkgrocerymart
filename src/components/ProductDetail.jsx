@@ -286,7 +286,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
             overflow hota tha aur poori page shrink ho jaati thi. */}
         <div className="min-w-0">
           <div className="relative aspect-square rounded-2xl overflow-hidden select-none"
-            style={{background:'var(--photo-bg,#F4F6F8)',border:'1.5px solid var(--border)'}}
+            style={{background:'var(--photo-bg,#FFFFFF)',border:'1.5px solid var(--border)'}}
             onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}
             onMouseDown={handleMouseDown} onMouseUp={handleMouseUp} onMouseLeave={handleMouseLeave}>
             <ProdImg src={mainSrc} alt={product.name} eager className={oos?'grayscale':''}/>

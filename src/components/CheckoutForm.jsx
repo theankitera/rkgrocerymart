@@ -513,7 +513,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
           // summary mein alag pehchane jaayein.
           <div key={i.k||i.id} className="osi flex justify-between items-center gap-2 text-xs font-poppins py-1" style={{color:'var(--dark)'}}>
             <span className="flex items-center gap-2 min-w-0">
-              <SafeImg src={i.image} alt={i.name} width={32} height={32} loading="lazy" decoding="async" className="w-8 h-8 rounded-lg object-contain flex-shrink-0" style={{background:'var(--photo-bg,#F4F6F8)',boxSizing:'border-box',padding:2}}
+              <SafeImg src={i.image} alt={i.name} width={32} height={32} loading="lazy" decoding="async" className="w-8 h-8 rounded-lg object-contain flex-shrink-0" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:2}}
                 fallback={<div className="w-8 h-8 rounded-lg flex items-center justify-center text-base flex-shrink-0" style={{background:'var(--light)'}}>🛒</div>}/>
               <span className="truncate">{i.name}{i.unit?<span style={{color:'var(--gray)'}}> ({i.unit})</span>:null} ×{i.qty}</span>
             </span>

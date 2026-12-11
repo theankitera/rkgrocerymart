@@ -82,7 +82,7 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
           kheench kar non-square (144x151/144x199) na bana de. Iske bina 3:4
           portrait images se cards alag-size dikhte the + detail page par
           horizontal overflow hota tha. */}
-      <div className="relative aspect-square overflow-hidden" style={{background:'var(--photo-bg,#F4F6F8)'}}>
+      <div className="relative aspect-square overflow-hidden" style={{background:'var(--photo-bg,#FFFFFF)'}}>
         {/* Fix #7 (preserved): no discount tag on a card already covered by the out-of-stock overlay */}
         {disc&&!oos&&(
           <span className="absolute top-2 left-2 z-10 text-white text-[10px] font-bold font-poppins px-1.5 py-0.5 rounded-md"
