@@ -206,20 +206,61 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
     touchStartX.current=null;touchStartY.current=null;
   }
 
-  const AddToCartControl=({full})=>(
+  // Component nahi, seedha JSX dene wala function: component render ke
+  // andar define hone se har render par naya component type banta tha,
+  // isliye quantity +/- dabate hi (ya review load jaise kisi re-render
+  // par) stepper button DOM se hatkar dobara banta tha aur keyboard
+  // focus kho jaata tha — keyboard se quantity do baar badhana ho to
+  // har baar Tab karke wapas aana padta tha. Function call se element
+  // type (div/button) wahi rehta hai, DOM node aur focus bane rehte hain.
+  // Keyboard focus ADD <-> stepper badalne par na khoye (PCard/cart jaisa):
+  // ADD dabate hi woh button DOM se hatkar stepper aa jaata tha, quantity
+  // 1 se kam karne par ulta, aur stock-max par plus disabled hote hi focus
+  // body par gir jaata tha. Sirf keyboard click (detail===0) par usi
+  // variant (desktop/mobile — dono DOM mein hain, ek CSS se chhupa hai) ke
+  // naye control ko focus do; mouse/touch par koi badlav nahi. Add/remove
+  // na ho to pending 800ms mein saaf, bahari cart change focus nahi chheenega.
+  const addBtnRefs=useRef({});
+  const minusBtnRefs=useRef({});
+  const plusBtnRefs=useRef({});
+  const pendingFocusRef=useRef(null);
+  const pendingTimerRef=useRef(null);
+  const queueFocus=(target,variant,e)=>{
+    if(e.detail!==0)return;
+    pendingFocusRef.current={target,variant};
+    clearTimeout(pendingTimerRef.current);
+    pendingTimerRef.current=setTimeout(()=>{pendingFocusRef.current=null;},800);
+  };
+  useEffect(()=>{
+    const pending=pendingFocusRef.current;
+    if(!pending)return;
+    if(pending.target==='stepper'&&inC){
+      pendingFocusRef.current=null;
+      clearTimeout(pendingTimerRef.current);
+      (atMax?minusBtnRefs.current[pending.variant]:plusBtnRefs.current[pending.variant])?.focus();
+    }else if(pending.target==='add'&&!inC){
+      pendingFocusRef.current=null;
+      clearTimeout(pendingTimerRef.current);
+      addBtnRefs.current[pending.variant]?.focus();
+    }
+  },[inC,atMax]);
+  useEffect(()=>()=>clearTimeout(pendingTimerRef.current),[]);
+  const renderAddToCartControl=(full,variant)=>(
     inC
       ?<div className={`flex items-center rounded-xl overflow-hidden flex-shrink-0 ${full?'flex-1':''}`} style={{border:'2px solid var(--primary)'}}>
-        <button aria-label={`${product.name} ki quantity kam karein`} onClick={()=>updQty(product.id,-1,null,lineKey)}
+        <button ref={el=>{minusBtnRefs.current[variant]=el;}} aria-label={`${product.name} ki quantity kam karein`} onClick={e=>{if(inC.qty<=1)queueFocus('add',variant,e);updQty(product.id,-1,null,lineKey);}}
           className="w-11 h-11 flex items-center justify-center text-white flex-shrink-0" style={{background:'var(--primary-dark)'}}>
           <Minus size={17}/>
         </button>
         <span className="flex-1 text-center font-extrabold font-poppins text-base" style={{color:'var(--dark)'}}>{inC.qty}</span>
-        <button aria-label={`${product.name} ki quantity badhayein`} disabled={atMax} onClick={()=>!atMax&&updQty(product.id,1,stockQty,lineKey)}
-          className="w-11 h-11 flex items-center justify-center text-white flex-shrink-0 disabled:opacity-40" style={{background:'var(--primary-dark)'}}>
+        {/* disabled ki jagah aria-disabled: stock-max par disabled hote hi
+            keyboard focus body par gir jaata tha. Click guard waisa hi. */}
+        <button ref={el=>{plusBtnRefs.current[variant]=el;}} aria-label={`${product.name} ki quantity badhayein`} aria-disabled={!!atMax} onClick={()=>!atMax&&updQty(product.id,1,stockQty,lineKey)}
+          className={`w-11 h-11 flex items-center justify-center text-white flex-shrink-0 ${atMax?'opacity-40':''}`} style={{background:'var(--primary-dark)'}}>
           <Plus size={17}/>
         </button>
       </div>
-      :<button onClick={()=>addToCart(addPayload)}
+      :<button ref={el=>{addBtnRefs.current[variant]=el;}} onClick={e=>{queueFocus('stepper',variant,e);addToCart(addPayload);}}
         className={`font-bold font-poppins text-white rounded-xl px-6 py-3.5 flex items-center justify-center gap-2 ${full?'flex-1':''}`}
         style={{background:'linear-gradient(135deg, var(--primary), var(--primary-dark))',color:'var(--on-primary)'}}>
         🛒 Cart Mein Add Karo
@@ -256,11 +297,14 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
               </div>
             )}
             {images.length>1&&(<>
-              <button aria-label="Pichli image" disabled={selImg<=0} onClick={()=>setSelImg(s=>Math.max(0,s-1))}
-                className="absolute top-1/2 left-2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-white disabled:opacity-25"
+              {/* disabled ki jagah aria-disabled: kinare wali image par pahunchte
+                  hi arrow disabled hokar keyboard focus body par gira deta tha.
+                  Click guard waisa hi, dikhna bhi waisa hi (opacity-25). */}
+              <button aria-label="Pichli image" aria-disabled={selImg<=0} onClick={()=>{if(selImg>0)setSelImg(s=>Math.max(0,s-1));}}
+                className={`absolute top-1/2 left-2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-white ${selImg<=0?'opacity-25':''}`}
                 style={{background:'rgba(0,0,0,0.45)'}}><ChevronLeft size={18}/></button>
-              <button aria-label="Agli image" disabled={selImg>=images.length-1} onClick={()=>setSelImg(s=>Math.min(images.length-1,s+1))}
-                className="absolute top-1/2 right-2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-white disabled:opacity-25"
+              <button aria-label="Agli image" aria-disabled={selImg>=images.length-1} onClick={()=>{if(selImg<images.length-1)setSelImg(s=>Math.min(images.length-1,s+1));}}
+                className={`absolute top-1/2 right-2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-white ${selImg>=images.length-1?'opacity-25':''}`}
                 style={{background:'rgba(0,0,0,0.45)'}}><ChevronRight size={18}/></button>
             </>)}
           </div>
@@ -358,7 +402,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
           {/* Add to cart — desktop inline */}
           {!oos&&(
             <div className="hidden md:flex items-center gap-3 mt-6">
-              <AddToCartControl full/>
+              {renderAddToCartControl(true,'desktop')}
             </div>
           )}
 
@@ -395,8 +439,13 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                 placeholder="Product ka experience share karein…"
                 className="w-full rounded-xl px-3 py-2.5 text-sm font-poppins outline-none resize-none disabled:opacity-60"
                 style={{border:'1.5px solid var(--border)',background:'var(--card-bg)',color:'var(--dark)'}}/>
-              <button onClick={submitReview} disabled={rvSending||rvComment.trim().length<3}
-                className="mt-2.5 text-white text-xs font-bold font-poppins rounded-xl px-4 py-2.5 disabled:opacity-50 transition-transform hover:scale-[1.02] active:scale-95"
+              {/* aria-disabled (disabled nahi): keyboard se Review Bhejein dabate hi
+                  rvSending se button disabled ho jaata tha aur focus body par gir
+                  jaata tha; success par comment clear hone se button disabled hi
+                  rehta tha, focus kabhi wapas aata hi nahi tha. Guard submitReview
+                  mein pehle se hai (busy ref + 3-akshar check message ke saath). */}
+              <button onClick={submitReview} aria-disabled={rvSending||rvComment.trim().length<3}
+                className={`mt-2.5 text-white text-xs font-bold font-poppins rounded-xl px-4 py-2.5 transition-transform ${rvSending||rvComment.trim().length<3?'opacity-50':'hover:scale-[1.02] active:scale-95'}`}
                 style={{background:'linear-gradient(135deg,var(--primary),var(--primary-dark))',color:'var(--on-primary)'}}>
                 {rvSending?'Bhej rahe hain…':'📨 Review Bhejein'}
               </button>
@@ -470,7 +519,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
       {!oos&&(
         <div className="md:hidden fixed left-0 right-0 z-[900] flex items-center gap-3 px-4 py-3"
           style={{background:'var(--card-bg)',borderTop:'1px solid var(--border)',bottom:'max(70px, calc(70px + env(safe-area-inset-bottom, 0px)))',boxShadow:'0 -4px 16px rgba(0,0,0,0.08)'}}>
-          <AddToCartControl full/>
+          {renderAddToCartControl(true,'mobile')}
           <div className="text-right flex-shrink-0">
             <div className="font-extrabold font-poppins text-base" style={{color:'var(--primary)'}}>₹{price}</div>
             {mrp&&mrp>price&&

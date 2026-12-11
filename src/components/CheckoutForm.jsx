@@ -74,6 +74,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   const couponCodeRef=useRef(couponCode);couponCodeRef.current=couponCode;
   const [appliedCoupon,setAppliedCoupon]=useState(null); // {code,type,value,max,min}
   const [couponError,setCouponError]=useState('');
+  const couponBusyRef=useRef(false); // double-tap guard — checking state update se pehle dusra tap bhi ruk jaye
   // ── Reward points redeem: 100 pts = ₹10 (server-side create_order RPC validate karta hai) ──
   // Balance usi user ke saath bandha hai jiska load hua tha — account badalne
   // par purane user ke points naye ko na dikhein. error alag yaad rehta hai
@@ -135,6 +136,14 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     return()=>{active=false;};
   },[user,rewardReload]);
   const handleApplyCoupon=async()=>{
+    // Guard ref mein: couponChecking state update render ke baad lagta
+    // hai, isliye tez doosra tap (ya Enter+click) purana false dekh kar
+    // doosra validate bhej deta tha — pehla pura hote hi checking false
+    // ho jaata tha jabki doosra abhi chal raha hota tha, aur dono ke
+    // toast/error ek-doosre ko daba sakte the.
+    if(couponBusyRef.current||!couponCode.trim())return;
+    couponBusyRef.current=true;
+    try{
     setCouponError('');
     const codeAtStart=couponCode.trim().toUpperCase();
     const uidAtStart=user?.uid||null;
@@ -151,6 +160,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     if(!result.valid){setCouponError(result.reason);if(!result.networkError)setAppliedCoupon(null);return;}
     setAppliedCoupon({code:result.code,type:result.coupon?.discount_type,value:Number(result.coupon?.discount_value)||0,max:result.coupon?.max_discount??null,min:result.coupon?.min_order??null,productIds:result.coupon?.product_ids||[],customerIds:result.coupon?.customer_ids||[]});
     showToast(`✅ Coupon applied — ₹${result.discount} OFF`);
+    }finally{couponBusyRef.current=false;}
   };
   const handleRemoveCoupon=()=>{setAppliedCoupon(null);setCouponCode('');setCouponError('');};
   const deliveryCharge=(deliveryInfo&&deliveryInfo.available)?deliveryInfo.charge:(shopSettings.delivery_charge ?? 30);
@@ -515,7 +525,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
         <div className="mt-2.5 pt-2 " style={{borderTop:'1px dashed var(--border)'}}>
           {!appliedCoupon?(
             <div className="flex gap-2">
-              <input className="flex-1 min-w-0 px-3 py-2 rounded-xl text-xs font-poppins outline-none" style={inputStyle} placeholder="Coupon code" name="coupon" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="done" aria-label="Coupon code" aria-invalid={couponError?true:undefined} aria-describedby={couponError?'co-coupon-error':undefined} value={couponCode} onChange={e=>{setCouponCode(e.target.value.toUpperCase());setCouponError('');}}/>
+              <input className="flex-1 min-w-0 px-3 py-2 rounded-xl text-xs font-poppins outline-none" style={inputStyle} placeholder="Coupon code" name="coupon" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="go" aria-label="Coupon code" aria-invalid={couponError?true:undefined} aria-describedby={couponError?'co-coupon-error':undefined} value={couponCode} onChange={e=>{setCouponCode(e.target.value.toUpperCase());setCouponError('');}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();handleApplyCoupon();}}}/>
               <button type="button" className="addr-add-btn px-3.5 rounded-xl text-xs font-bold font-poppins flex-shrink-0" style={{background:'var(--primary-light)',color:'var(--primary-dark)',width:'auto',flexShrink:0}} disabled={couponChecking||!couponCode.trim()} onClick={handleApplyCoupon}>{couponChecking?'...':'Apply'}</button>
             </div>
           ):(
@@ -538,13 +548,13 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
               <span className="text-[11px] font-poppins font-bold" style={{color:'var(--tint-yellow-text)'}}>{maxRewardPts} pts = ₹{Math.floor(maxRewardPts/10)}</span>
             </div>
             <div className="flex items-center gap-2">
-              <button type="button" disabled={rewardApplied<=0} onClick={()=>setRewardApplied(a=>Math.max(0,a-100))} aria-label="Points kam karo"
-                className="w-9 h-9 rounded-lg font-black text-base disabled:opacity-30" style={{background:'var(--light)',color:'var(--primary-dark)',border:'1.5px solid var(--border)'}}>−</button>
+              <button type="button" aria-disabled={rewardApplied<=0} onClick={()=>{if(rewardApplied>0)setRewardApplied(a=>Math.max(0,a-100));}} aria-label="Points kam karo"
+                className={`w-9 h-9 rounded-lg font-black text-base ${rewardApplied<=0?'opacity-30':''}`} style={{background:'var(--light)',color:'var(--primary-dark)',border:'1.5px solid var(--border)'}}>−</button>
               <div className="flex-1 text-center text-xs font-extrabold font-poppins rounded-lg py-2" style={{background:'var(--light)',color:'var(--dark)'}}>
                 {rewardApplied>0?`${rewardApplied} pts (−₹${rewardDiscount})`:'Apply points karo'}
               </div>
-              <button type="button" disabled={rewardApplied+100>maxRewardPts} onClick={()=>setRewardApplied(a=>Math.min(maxRewardPts,a+100))} aria-label="Points badhao"
-                className="w-9 h-9 rounded-lg font-black text-base disabled:opacity-30" style={{background:'var(--light)',color:'var(--primary-dark)',border:'1.5px solid var(--border)'}}>+</button>
+              <button type="button" aria-disabled={rewardApplied+100>maxRewardPts} onClick={()=>{if(rewardApplied+100<=maxRewardPts)setRewardApplied(a=>Math.min(maxRewardPts,a+100));}} aria-label="Points badhao"
+                className={`w-9 h-9 rounded-lg font-black text-base ${rewardApplied+100>maxRewardPts?'opacity-30':''}`} style={{background:'var(--light)',color:'var(--primary-dark)',border:'1.5px solid var(--border)'}}>+</button>
               <button type="button" onClick={()=>setRewardApplied(rewardApplied>0?0:Math.floor(maxRewardPts/100)*100)}
                 className="px-3 py-2 rounded-lg text-[11px] font-bold font-poppins" style={{background:'var(--tint-yellow-bg)',color:'var(--tint-yellow-text)',border:'1px solid var(--tint-yellow-border)'}}>
                 {rewardApplied>0?'Clear':'Apply All'}

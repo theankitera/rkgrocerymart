@@ -625,21 +625,27 @@ export const normalizeSearchText=t=>String(t||'').toLowerCase()
 // Hindi naam → English product naam. Catalogue mein "Amul Taaza Milk" hai,
 // customer "doodh" likhta hai — bina synonym ke 0 results aata tha (live
 // bug 2026-12-02; empty-state hint khud 'doodh' suggest karta tha).
-// Keys normalizeSearchText ke baad wali form mein hain (doodh→dudh,
-// cheeni→chini, aata→ata). Assistant (api/chat.js) mein bhi yahi map hai.
+// Keys AUR values dono normalizeSearchText ke baad wali form mein hain
+// (doodh→dudh, cheeni→chini, aata→ata, jeera→jira; egg→eg, butter→buter,
+// apple→aple) — haystack bhi normalized hai, isliye bina-normalize value
+// kabhi match hi nahi karti thi ("anda" par Egg, "makhan" par Butter
+// nahi milta tha). Assistant (api/chat.js) mein bhi yahi map hai.
 const SEARCH_SYNONYMS={
   dudh:['milk'],namak:['salt'],chini:['sugar'],chawal:['rice'],
   tel:['oil'],ata:['flour'],maida:['flour'],dal:['lentil','pulses'],
-  sabzi:['vegetable'],phal:['fruit'],fal:['fruit'],anda:['egg'],
+  sabzi:['vegetable'],phal:['fruit'],fal:['fruit'],anda:['eg'],
   murgi:['chicken'],machli:['fish'],dahi:['curd','yogurt'],
-  makhan:['butter'],adrak:['ginger'],lahsun:['garlic'],lehsun:['garlic'],
-  mirchi:['chilli','chili'],mirch:['chilli','chili'],haldi:['turmeric'],
+  makhan:['buter'],adrak:['ginger'],lahsun:['garlic'],lehsun:['garlic'],
+  mirchi:['chili'],mirch:['chili'],haldi:['turmeric'],
   chai:['tea'],sabun:['soap'],pyaz:['onion'],alu:['potato'],
-  tamatar:['tomato'],kela:['banana'],seb:['apple'],angur:['grapes'],
-  nimbu:['lemon'],dhaniya:['coriander'],jeera:['cumin'],
+  tamatar:['tomato'],kela:['banana'],seb:['aple'],angur:['grapes'],
+  nimbu:['lemon'],dhaniya:['coriander'],jira:['cumin'],
 };
-// Number shabd Hindi/English/Hinglish: "das wala doodh", "ten rupees milk"
-const NUMBER_WORDS={ek:'1',do:'2',tin:'3',teen:'3',char:'4',panch:'5',paanch:'5',chhe:'6',chhah:'6',sat:'7',saat:'7',ath:'8',aath:'8',nau:'9',das:'10',dus:'10',gyarah:'11',barah:'12',terah:'13',chaudah:'14',pandrah:'15',solah:'16',satrah:'17',atharah:'18',unnis:'19',bis:'20',bees:'20',pachis:'25',pachchis:'25',tis:'30',tees:'30',chalis:'40',pachas:'50',pachaas:'50',sath:'60',sattar:'70',assi:'80',nabbey:'90',nabbay:'90',sau:'100',one:'1',two:'2',three:'3',four:'4',five:'5',six:'6',seven:'7',eight:'8',nine:'9',ten:'10',twenty:'20',thirty:'30',forty:'40',fifty:'50',hundred:'100'};
+// Number shabd Hindi/English/Hinglish: "das wala doodh", "ten rupees milk".
+// Keys normalized form mein hain (teen→tin, chhe→che, unnis→unis,
+// sattar→satar, assi→asi, three→thri) — query pehle normalize hoti hai,
+// isliye asal spelling wali key kabhi milti hi nahi thi.
+const NUMBER_WORDS={ek:'1',do:'2',tin:'3',char:'4',panch:'5',che:'6',chah:'6',sat:'7',ath:'8',nau:'9',das:'10',dus:'10',gyarah:'11',barah:'12',terah:'13',chaudah:'14',pandrah:'15',solah:'16',satrah:'17',atharah:'18',unis:'19',bis:'20',pachis:'25',tis:'30',chalis:'40',pachas:'50',sath:'60',satar:'70',asi:'80',nabey:'90',nabay:'90',sau:'100',one:'1',two:'2',thri:'3',four:'4',five:'5',six:'6',seven:'7',eight:'8',nine:'9',ten:'10',twenty:'20',thirty:'30',forty:'40',fifty:'50',hundred:'100'};
 // Filler shabd jo matlab nahi badalte: "10 wala doodh", "doodh ka packet"
 const SEARCH_STOPWORDS=new Set(['wala','wali','wale','ka','ki','ke','me','mein','hai','chahiye','packet','pack','rs','rupees','rupaye','rupay','rupya','rupee','price','daam','dam','kitne','kitna']);
 const expandSearchWords=words=>words.map(w=>[w,...(SEARCH_SYNONYMS[w]||[]),...(NUMBER_WORDS[w]?[NUMBER_WORDS[w]]:[])]);

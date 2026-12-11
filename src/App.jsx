@@ -131,10 +131,10 @@ const SORT_OPTIONS=[
   {v:'price-high',l:'Price: High to Low'},
 ];
 
-function HeroBanner({banners,bannersLoading,bannerIdx,setBannerIdx,wrapRef,handleBannerClick}){
+function HeroBanner({banners,bannersLoading,bannerIdx,setBannerIdx,wrapRef,heroRef,handleBannerClick}){
   if(!bannersLoading&&banners.length===0)return null;
   return(
-    <div className="relative rounded-2xl overflow-hidden h-40 md:h-64">
+    <div ref={heroRef} className="relative rounded-2xl overflow-hidden h-40 md:h-64">
       <div ref={wrapRef} className="flex h-full overflow-x-auto snap-x snap-mandatory scrollbar-hide">
         {bannersLoading
           ?<SkelBanner/>
@@ -175,7 +175,7 @@ function HeroBanner({banners,bannersLoading,bannerIdx,setBannerIdx,wrapRef,handl
         <div className="absolute bottom-3 right-4 flex gap-1">
           {banners.map((_,i)=>(
             <button key={i} aria-label={`Banner ${i+1} dikhayein`} aria-current={i===bannerIdx?'true':undefined} onClick={()=>setBannerIdx(i)}
-              className="p-1 flex items-center justify-center bg-transparent">
+              className="p-1 flex items-center justify-center bg-transparent rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80">
               <span className={`block h-1.5 rounded-full transition-all ${i===bannerIdx?'w-5 bg-white':'w-1.5 bg-white/50'}`}/>
             </button>
           ))}
@@ -234,6 +234,12 @@ function AdStripSection({strip,onAdClick}){
   const PEEK=18;  // mobile: dono taraf itni si jhalak dikhe
   const wrapRef=useRef(null);
   const pausedRef=useRef(false);
+  // Keyboard focus alag ref mein: hover/touch wala pausedRef mouse-leave ya
+  // touch-end par false ho jaata hai, lekin Tab se ad/arrow par focus ho to
+  // strip chalte rehne se focused ad clip se bahar khisak jaati thi aur
+  // keyboard customer ko pata hi nahi chalta tha focus kahan hai. Focus
+  // strip ke andar rahe tab tak auto-scroll ruka rahe (banner jaisa).
+  const focusPausedRef=useRef(false);
   const posRef=useRef(0);
   // md (768px) = large-device cut. Breakpoint switch par visible window
   // 3 ↔ 1 ho jati hai aur position initial par reset.
@@ -294,7 +300,7 @@ function AdStripSection({strip,onAdClick}){
     let iv=null;
     const boot=setTimeout(()=>{
       iv=setInterval(()=>{
-        if(pausedRef.current)return;
+        if(pausedRef.current||focusPausedRef.current)return;
         // Last ad par ho to step nahi — ek hi animation me pos 0 par wapas
         // (poori list left→right ek sath), warna ek-ek step aage.
         const sweep=posRef.current>=maxPos;
@@ -324,11 +330,18 @@ function AdStripSection({strip,onAdClick}){
   for(let i=n-clones;i<n;i++)track.push({img:imgs[i],i,clone:true});
   for(let i=0;i<n;i++)track.push({img:imgs[i],i,clone:false});
   for(let i=0;i<clones;i++)track.push({img:imgs[i],i,clone:true});
+  // onTouchCancel zaroori hai: scroll/call se touch radd ho to onTouchEnd
+  // aata hi nahi — pausedRef true reh jaata tha aur strip ka auto-scroll
+  // hamesha ke liye ruk jaata tha. Arrows sirf md+ par (upar wala design):
+  // mobile par woh peek wali jhalak ke upar aa jaate the.
   return(
     <div className="relative" onMouseEnter={()=>{pausedRef.current=true;}}
       onMouseLeave={()=>{pausedRef.current=false;}}
       onTouchStart={()=>{pausedRef.current=true;}}
-      onTouchEnd={()=>{pausedRef.current=false;}}>
+      onTouchEnd={()=>{pausedRef.current=false;}}
+      onTouchCancel={()=>{pausedRef.current=false;}}
+      onFocus={()=>{focusPausedRef.current=true;}}
+      onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))focusPausedRef.current=false;}}>
       <div ref={wrapRef} className="overflow-hidden">
         <div className="flex" style={{transform:`translateX(${shift}px)`,
           transition:ready?`transform ${tdur}ms var(--ease-standard)`:'none',
@@ -356,12 +369,12 @@ function AdStripSection({strip,onAdClick}){
       {canScroll&&(
         <>
           <button type="button" aria-label="Pichli ad" onClick={()=>stepBy(-1)}
-            className="flex absolute left-1 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full items-center justify-center shadow-md transition-transform hover:scale-110 active:scale-90"
+            className="hidden md:flex absolute left-1 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full items-center justify-center shadow-md transition-transform hover:scale-110 active:scale-90"
             style={{background:'var(--card-bg)',color:'var(--text)',border:'1px solid var(--border)'}}>
             <ChevronLeft size={18}/>
           </button>
           <button type="button" aria-label="Agli ad" onClick={()=>stepBy(1)}
-            className="flex absolute right-1 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full items-center justify-center shadow-md transition-transform hover:scale-110 active:scale-90"
+            className="hidden md:flex absolute right-1 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full items-center justify-center shadow-md transition-transform hover:scale-110 active:scale-90"
             style={{background:'var(--card-bg)',color:'var(--text)',border:'1px solid var(--border)'}}>
             <ChevronRight size={18}/>
           </button>
@@ -512,7 +525,7 @@ function Footer({shopSettings,onNav}){
   );
 }
 
-function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBannerIdx,bannerWrapRef,handleBannerClick,homeSections,homeLoading,cart,addToCart,updQty,onDetail,cats,catsLoading,catEmoji,sectionProds,sectionProdsReady,sectionProdsError,onRetrySectionProds,featLoading,featuredProds,dbReviews,shopSettings,showToast,setPage,onSeeAllShop,onPickCategory,wishlistIds,onWishlist,adStrips,onAdClick}){
+function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBannerIdx,bannerWrapRef,bannerHeroRef,handleBannerClick,homeSections,homeLoading,cart,addToCart,updQty,onDetail,cats,catsLoading,catEmoji,sectionProds,sectionProdsReady,sectionProdsError,onRetrySectionProds,featLoading,featuredProds,dbReviews,shopSettings,showToast,setPage,onSeeAllShop,onPickCategory,wishlistIds,onWishlist,adStrips,onAdClick}){
   return(
     <div className="max-w-site mx-auto px-2 md:px-8 pt-4 pb-6 md:pb-8">
       {/* Admin Homepage Builder: sections configured order mein + sirf enabled walay */}
@@ -552,7 +565,7 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
           );
         };
         const sectionsMap = {
-          hero: <HeroBanner banners={banners} bannersLoading={bannersLoading} bannerIdx={bannerIdx} setBannerIdx={setBannerIdx} wrapRef={bannerWrapRef} handleBannerClick={handleBannerClick}/>,
+          hero: <HeroBanner banners={banners} bannersLoading={bannersLoading} bannerIdx={bannerIdx} setBannerIdx={setBannerIdx} wrapRef={bannerWrapRef} heroRef={bannerHeroRef} handleBannerClick={handleBannerClick}/>,
           flash_sale: <FlashSale prods={homeSections.flash} loading={homeLoading} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
           today_deals: <ProductRail title="🔥 Today's Deals" loading={homeLoading} products={homeSections.deals} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
           categories: <CategoryRail heading="Shop by Category" cats={cats} catsLoading={catsLoading} catEmoji={catEmoji} onClick={onPickCategory} onSeeAll={onSeeAllShop} tileClass="w-20 md:w-24"/>,
@@ -1338,6 +1351,7 @@ export default function App(){
   const [toast,setToast]=useState('');
   const [bannerIdx,setBannerIdx]=useState(0);
   const bannerWrapRef=useRef(null);
+  const bannerHeroRef=useRef(null);
   const [success,setSuccess]=useState(null);
   const [user,setUser]=useState(null);
   // Abhi screen par kis account hai — dheeme wishlist/price-alert toggle
@@ -1382,6 +1396,24 @@ export default function App(){
   const cartCloseRef=useRef(null);
   const filterCloseRef=useRef(null);
   const drawerPrevFocusRef=useRef(null);
+  // Cart drawer mein keyboard se minus@1 ya Save for Later dabane par woh
+  // line (aur uspar rakha focus wala button) DOM se hat jaata tha — focus
+  // body par gir jaata tha aur Tab modal ke peeche wali page par ghumta
+  // tha. Sirf keyboard click (detail===0) par hatne wali line ka index
+  // yaad rakho; line hat jaaye aur focus sach mein khoya ho (body par ho)
+  // to usi jagah wali agli line ke minus par, warna pichli line par,
+  // cart khaali ho to band button par focus bhejo. Save for Later ka
+  // network insert dheema ho sakta hai isliye pending 15s tak rehta hai;
+  // beech mein customer kahin aur focus le jaaye to focus nahi chheente.
+  const cartPendingFocusRef=useRef(null);
+  const cartPendingTimerRef=useRef(null);
+  const queueCartFocus=(key,index,e)=>{
+    if(e.detail!==0)return;
+    cartPendingFocusRef.current={key,index};
+    clearTimeout(cartPendingTimerRef.current);
+    cartPendingTimerRef.current=setTimeout(()=>{cartPendingFocusRef.current=null;},15000);
+  };
+  useEffect(()=>()=>clearTimeout(cartPendingTimerRef.current),[]);
   // Search clear (✕) button search khaali hote hi unmount ho jaata hai, isliye
   // keyboard focus body par gir jaata tha. Clear ke baad focus wapas usi
   // search input par bhejo (desktop/mobile alag input hain).
@@ -1539,6 +1571,21 @@ export default function App(){
       if(prev&&typeof prev.focus==='function')prev.focus();
     }
   },[cartOpen,filterDrawerOpen]);
+
+  // Upar wale queueCartFocus ka doosra hissa: hatayi gayi line cart se
+  // ja chuki ho aur focus body par gira ho tabhi focus drawer ke andar
+  // wapas lao (mouse/touch ya beech mein khud focus badalne par nahi).
+  useEffect(()=>{
+    const pending=cartPendingFocusRef.current;
+    if(!pending||!cartOpen)return;
+    if(cart.some(i=>(i.k||i.id)===pending.key))return;
+    cartPendingFocusRef.current=null;
+    clearTimeout(cartPendingTimerRef.current);
+    if(document.activeElement&&document.activeElement!==document.body)return;
+    const minusBtns=document.querySelectorAll('[data-cart-minus]');
+    const target=minusBtns[Math.min(pending.index,minusBtns.length-1)]||cartCloseRef.current;
+    if(target)target.focus();
+  },[cart,cartOpen]);
 
   // Shop products (filtered)
   const shopOpts={
@@ -1742,6 +1789,16 @@ export default function App(){
     for(const c of cats){catCounts[c.id]=(sectionProds[c.id]||[]).length;}
   }
 
+  // Admin realtime mein banner band kar de aur customer aakhiri slide par
+  // ho to bannerIdx nayi list se bahar reh jaata tha — koi dot active
+  // nahi dikhta tha, scroll-sync wala child milta hi nahi tha, aur
+  // reduced-motion wale customer ke liye auto-advance bhi nahi chalta
+  // isliye index kabhi theek hi nahi hota tha. List chhoti ho to index
+  // asal aakhiri slide par aa jaaye.
+  useEffect(()=>{
+    if(bannerIdx>=banners.length)setBannerIdx(Math.max(0,banners.length-1));
+  },[banners.length,bannerIdx]);
+
   // Auto-advance: har 4s next slide. Lekin jab user touch/swipe kar raha ho to interval
   // PAUSE ho jaata hai (warna JS smooth-scroll user ke haath se ladta hai aur carousel
   // bhaag ke aakhri slide tak chala jaata hai). touchend par fresh interval shuru.
@@ -1751,19 +1808,37 @@ export default function App(){
     if(!banners.length)return;
     if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     let t=setInterval(()=>setBannerIdx(i=>(i+1)%banners.length),4000);
-    const el=bannerWrapRef.current;
-    const pause=()=>clearInterval(t);
-    const resume=()=>{clearInterval(t);t=setInterval(()=>setBannerIdx(i=>(i+1)%banners.length),4000);};
+    // Pause region poora hero hai, sirf scroll container nahi: dots uske
+    // bahar overlay hain, isliye dot par hover/focus/touch par pause nahi
+    // lagta tha (balki banner button se dot par focus jaate hi resume ho
+    // jaata tha) aur slide dot-focus ke neeche se khisak jaati thi.
+    // Scroll-sync ab bhi bannerWrapRef par hi hai, woh nahi badla.
+    const el=bannerHeroRef.current||bannerWrapRef.current;
+    // Pause ki wajahen alag-alag ginno: pehle koi bhi ek resume (mouse bahar,
+    // touch khatm, focus bahar) auto-rotate phir chala deta tha chahe dusri
+    // wajah abhi bhi maujood ho — jaise keyboard focus banner button par ho
+    // aur mouse bahar chala jaaye to slide focus ke neeche se khisak jaati thi.
+    // Ab interval tabhi phir chalta hai jab saari wajahen hat jaayein.
+    const pauseReasons=new Set();
+    const pause=(reason)=>{pauseReasons.add(reason);clearInterval(t);};
+    const resume=(reason)=>{pauseReasons.delete(reason);if(pauseReasons.size)return;clearInterval(t);t=setInterval(()=>setBannerIdx(i=>(i+1)%banners.length),4000);};
+    const onTouchStart=()=>pause('touch');
+    const onTouchEnd=()=>resume('touch');
+    const onMouseEnter=()=>pause('hover');
+    const onMouseLeave=()=>resume('hover');
+    const onFocusIn=()=>pause('focus');
+    // Focus carousel ke andar hi dusre button par jaaye to pause bana rahe.
+    const onFocusOut=(e)=>{if(el&&e.relatedTarget&&el.contains(e.relatedTarget))return;resume('focus');};
     if(el){
-      el.addEventListener('touchstart',pause,{passive:true});
-      el.addEventListener('touchend',resume,{passive:true});
-      el.addEventListener('touchcancel',resume,{passive:true});
-      el.addEventListener('mouseenter',pause);
-      el.addEventListener('mouseleave',resume);
-      el.addEventListener('focusin',pause);
-      el.addEventListener('focusout',resume);
+      el.addEventListener('touchstart',onTouchStart,{passive:true});
+      el.addEventListener('touchend',onTouchEnd,{passive:true});
+      el.addEventListener('touchcancel',onTouchEnd,{passive:true});
+      el.addEventListener('mouseenter',onMouseEnter);
+      el.addEventListener('mouseleave',onMouseLeave);
+      el.addEventListener('focusin',onFocusIn);
+      el.addEventListener('focusout',onFocusOut);
     }
-    return()=>{clearInterval(t);if(el){el.removeEventListener('touchstart',pause);el.removeEventListener('touchend',resume);el.removeEventListener('touchcancel',resume);el.removeEventListener('mouseenter',pause);el.removeEventListener('mouseleave',resume);el.removeEventListener('focusin',pause);el.removeEventListener('focusout',resume);}};
+    return()=>{clearInterval(t);if(el){el.removeEventListener('touchstart',onTouchStart);el.removeEventListener('touchend',onTouchEnd);el.removeEventListener('touchcancel',onTouchEnd);el.removeEventListener('mouseenter',onMouseEnter);el.removeEventListener('mouseleave',onMouseLeave);el.removeEventListener('focusin',onFocusIn);el.removeEventListener('focusout',onFocusOut);}};
   },[banners.length]);
 
   // Keep carousel scroll position in sync with bannerIdx (fixes auto-rotate not scrolling).
@@ -2442,7 +2517,7 @@ export default function App(){
           homepageSections={homepageSections}
           banners={banners} bannersLoading={bannersLoading}
           bannerIdx={bannerIdx} setBannerIdx={setBannerIdx}
-          bannerWrapRef={bannerWrapRef} handleBannerClick={handleBannerClick}
+          bannerWrapRef={bannerWrapRef} bannerHeroRef={bannerHeroRef} handleBannerClick={handleBannerClick}
           homeSections={homeSections} homeLoading={homeLoading}
           cart={cart} addToCart={addToCart} updQty={updQty} onDetail={openDetail}
           cats={cats} catsLoading={catsLoading} catEmoji={catEmoji}
@@ -2640,7 +2715,7 @@ export default function App(){
                   <div className="text-5xl animate-bounce">🛒</div>
                   <p className="mt-3 text-sm font-bold font-poppins" style={{color:'var(--gray)'}}>Cart khali hai!</p>
                 </div>
-                :cart.map(i=>{
+                :cart.map((i,idx)=>{
                   // Bug fix #1 (preserved): resolve a known stock_quantity for this cart
                   // line so the '+' button here respects the same stock ceiling as the
                   // product card / PDP.
@@ -2661,14 +2736,17 @@ export default function App(){
                         <div className="text-[13px] font-bold font-poppins truncate" style={{color:'var(--dark)'}}>{i.name} <span className="font-normal" style={{color:'var(--gray)',fontSize:'0.7rem'}}>({i.unit})</span></div>
                         <div className="text-xs font-poppins font-semibold mt-0.5" style={{color:'var(--primary)'}}>₹{i.price} × {i.qty} = <b>₹{(i.price*i.qty).toFixed(0)}</b></div>
                         {atMax&&<div className="text-[10px] font-poppins font-semibold mt-0.5" style={{color:'var(--red)'}}>Sirf {knownStock} stock mein hai</div>}
-                        <button onClick={()=>saveForLater(i)} aria-label={`${i.name} baad ke liye save karein`} className="text-[10px] font-semibold font-poppins mt-1 flex items-center gap-0.5 rounded-md px-2 py-1 transition-colors" style={{color:'var(--gray)',background:'var(--light)',border:'1px solid var(--border)'}}>🔖 Save for Later</button>
+                        <button onClick={e=>{queueCartFocus(i.k||i.id,idx,e);saveForLater(i);}} aria-label={`${i.name} baad ke liye save karein`} className="text-[10px] font-semibold font-poppins mt-1 flex items-center gap-0.5 rounded-md px-2 py-1 transition-colors" style={{color:'var(--gray)',background:'var(--light)',border:'1px solid var(--border)'}}>🔖 Save for Later</button>
                       </div>
                       <div className="flex items-center rounded-lg overflow-hidden flex-shrink-0" style={{border:'1.5px solid var(--primary)'}}>
-                        <button aria-label={`${i.name} ki quantity kam karein`} onClick={()=>updQty(i.id,-1,null,i.k||i.id)}
+                        <button data-cart-minus aria-label={`${i.name} ki quantity kam karein`} onClick={e=>{if(i.qty<=1)queueCartFocus(i.k||i.id,idx,e);updQty(i.id,-1,null,i.k||i.id);}}
                           className="w-9 h-9 flex items-center justify-center text-white font-bold" style={{background:'var(--primary-dark)'}}>−</button>
                         <span className="w-6 text-center text-xs font-bold font-poppins" style={{color:'var(--dark)'}}>{i.qty}</span>
-                        <button aria-label={`${i.name} ki quantity badhayein`} disabled={atMax} onClick={()=>!atMax&&updQty(i.id,1,knownStock,i.k||i.id)}
-                          className="w-9 h-9 flex items-center justify-center text-white font-bold disabled:opacity-40" style={{background:'var(--primary-dark)'}}>+</button>
+                        {/* disabled ki jagah aria-disabled: stock-max par button
+                            disabled hote hi uspar rakha keyboard focus body
+                            par gir jaata tha. Click guard (!atMax) waisa hi. */}
+                        <button aria-label={`${i.name} ki quantity badhayein`} aria-disabled={!!atMax} onClick={()=>!atMax&&updQty(i.id,1,knownStock,i.k||i.id)}
+                          className={`w-9 h-9 flex items-center justify-center text-white font-bold ${atMax?'opacity-40':''}`} style={{background:'var(--primary-dark)'}}>+</button>
                       </div>
                     </div>
                   );

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { ProdImg } from './ProdImg';
 import { calcDiscount, cardDisplayUnit, cardDisplayStock, packImageUrl } from '../lib/helpers';
 
@@ -35,6 +36,39 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
   const showCost=typeof window!=='undefined'&&window.__rkCanSeeCost&&costPrice!=null&&costPrice!=='';
   const addPayload=first?{...p,_variant:first.label,selling_price:first.price??p.selling_price,unit_value:first.label,original_price:first.mrp??p.original_price,stock_quantity:displayStock,primary_image:boundImg,name:displayName}:p;
   const openDetail=()=>onDetail&&onDetail(p);
+  // Keyboard focus ADD ↔ stepper badalne par na khoye: ADD dabate hi woh
+  // button DOM se hatkar stepper aa jaata tha (aur quantity 1 se kam karne
+  // par ulta), isliye focus body par gir jaata tha aur keyboard customer ko
+  // page ke shuru se Tab karke wapas aana padta tha. Sirf keyboard click
+  // (detail===0) par naye control ko focus do — mouse/touch par focus
+  // zabardasti nahi lagana. Add/remove kisi wajah se na ho to pending
+  // 800ms mein saaf ho jaata hai, baad ka bahari cart change focus nahi
+  // chheenega.
+  const addBtnRef=useRef(null);
+  const minusBtnRef=useRef(null);
+  const plusBtnRef=useRef(null);
+  const pendingFocusRef=useRef(null);
+  const pendingTimerRef=useRef(null);
+  const queueFocus=(target,e)=>{
+    if(e.detail!==0)return;
+    pendingFocusRef.current=target;
+    clearTimeout(pendingTimerRef.current);
+    pendingTimerRef.current=setTimeout(()=>{pendingFocusRef.current=null;},800);
+  };
+  useEffect(()=>{
+    const target=pendingFocusRef.current;
+    if(!target)return;
+    if(target==='stepper'&&inC){
+      pendingFocusRef.current=null;
+      clearTimeout(pendingTimerRef.current);
+      (atMax?minusBtnRef.current:plusBtnRef.current)?.focus();
+    }else if(target==='add'&&!inC){
+      pendingFocusRef.current=null;
+      clearTimeout(pendingTimerRef.current);
+      addBtnRef.current?.focus();
+    }
+  },[inC,atMax]);
+  useEffect(()=>()=>clearTimeout(pendingTimerRef.current),[]);
   return(
     // A11y: poora card role="button" nahi hai — uske andar wishlist/ADD/
     // stepper ke asli button hain, nested interactive se screen reader
@@ -100,16 +134,19 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
             <div className="text-sm font-extrabold font-poppins" style={{color:'var(--dark)'}}>₹{displayPrice}</div>
           </div>
           {!oos&&(!inC
-            ?<button onClick={e=>{e.stopPropagation();addToCart(addPayload);}}
+            ?<button ref={addBtnRef} onClick={e=>{e.stopPropagation();queueFocus('stepper',e);addToCart(addPayload);}}
               aria-label={`${displayName} cart mein add karein`}
               className="flex-shrink-0 text-[11px] font-bold font-poppins px-3 py-2 rounded-lg text-white transition-transform active:scale-95"
               style={{background:'var(--primary-dark)',minHeight:32}}>ADD</button>
             :<div className="flex-shrink-0 flex items-center gap-1 rounded-lg px-1 py-0.5" style={{background:'var(--primary-light)'}} onClick={e=>e.stopPropagation()}>
-              <button aria-label={`${displayName} ki quantity kam karein`} onClick={()=>updQty(p.id,-1,null,lineKey)}
+              <button ref={minusBtnRef} aria-label={`${displayName} ki quantity kam karein`} onClick={e=>{if(inC.qty<=1)queueFocus('add',e);updQty(p.id,-1,null,lineKey);}}
                 className="w-6 h-6 flex items-center justify-center font-bold text-sm bg-transparent" style={{color:'var(--primary-dark)'}}>−</button>
               <span className="text-xs font-bold font-poppins w-3 text-center" style={{color:'var(--primary-dark)'}}>{inC.qty}</span>
-              <button aria-label={`${displayName} ki quantity badhayein`} disabled={atMax} onClick={()=>!atMax&&updQty(p.id,1,displayStock,lineKey)}
-                className="w-6 h-6 flex items-center justify-center font-bold text-sm bg-transparent disabled:opacity-40" style={{color:'var(--primary-dark)'}}>+</button>
+              {/* disabled ki jagah aria-disabled: stock-max par button disabled
+                  hote hi uspar rakha keyboard focus body par gir jaata tha.
+                  Click guard (!atMax) pehle jaisa hi hai. */}
+              <button ref={plusBtnRef} aria-label={`${displayName} ki quantity badhayein`} aria-disabled={!!atMax} onClick={()=>!atMax&&updQty(p.id,1,displayStock,lineKey)}
+                className={`w-6 h-6 flex items-center justify-center font-bold text-sm bg-transparent ${atMax?'opacity-40':''}`} style={{color:'var(--primary-dark)'}}>+</button>
             </div>
           )}
         </div>

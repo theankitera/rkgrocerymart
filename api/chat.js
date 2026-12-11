@@ -278,17 +278,19 @@ function normalizeSearchText(t) {
 // Hindi naam → English product naam (website search jaisa hi map —
 // src/hooks/dataHooks.js). "doodh hai?" par catalogue ka "Amul Taaza Milk"
 // milna chahiye; bina synonym ke Assistant bhi 0 result deta tha.
-// Keys normalizeSearchText ke baad wali form mein hain (doodh→dudh).
+// Keys AUR values dono normalized form mein hain (doodh→dudh, jeera→jira;
+// egg→eg, butter→buter, apple→aple) — product naam bhi normalize hokar
+// match hota hai, bina-normalize value kabhi milti hi nahi thi.
 const SEARCH_SYNONYMS = {
   dudh: ['milk'], namak: ['salt'], chini: ['sugar'], chawal: ['rice'],
   tel: ['oil'], ata: ['flour'], maida: ['flour'], dal: ['lentil', 'pulses'],
-  sabzi: ['vegetable'], phal: ['fruit'], fal: ['fruit'], anda: ['egg'],
+  sabzi: ['vegetable'], phal: ['fruit'], fal: ['fruit'], anda: ['eg'],
   murgi: ['chicken'], machli: ['fish'], dahi: ['curd', 'yogurt'],
-  makhan: ['butter'], adrak: ['ginger'], lahsun: ['garlic'], lehsun: ['garlic'],
-  mirchi: ['chilli', 'chili'], mirch: ['chilli', 'chili'], haldi: ['turmeric'],
+  makhan: ['buter'], adrak: ['ginger'], lahsun: ['garlic'], lehsun: ['garlic'],
+  mirchi: ['chili'], mirch: ['chili'], haldi: ['turmeric'],
   chai: ['tea'], sabun: ['soap'], pyaz: ['onion'], alu: ['potato'],
-  tamatar: ['tomato'], kela: ['banana'], seb: ['apple'], angur: ['grapes'],
-  nimbu: ['lemon'], dhaniya: ['coriander'], jeera: ['cumin'],
+  tamatar: ['tomato'], kela: ['banana'], seb: ['aple'], angur: ['grapes'],
+  nimbu: ['lemon'], dhaniya: ['coriander'], jira: ['cumin'],
 };
 function expandSearchWords(words) {
   return words.map(w => [w, ...(SEARCH_SYNONYMS[w] || [])]);
