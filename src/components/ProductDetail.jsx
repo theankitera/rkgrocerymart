@@ -354,9 +354,15 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                   const uStock=typeof u.stock==='number'?u.stock:product.stock_quantity;
                   const active=i===selUnit;
                   const uOos=uStock<=0;
+                  // aria-disabled (disabled nahi): out-of-stock pack keyboard
+                  // Tab se bilkul skip ho jaata tha — keyboard/screen-reader
+                  // customer ko pata hi nahi chalta tha ki ye size hai bhi
+                  // aur uska daam kya hai. Ab focus hota hai aur "Out of
+                  // stock" padha jaata hai; click guard selection rokta hai,
+                  // isliye OOS pack chuna ab bhi nahi ja sakta.
                   return(
-                    <button key={i} disabled={uOos} onClick={()=>{setSelUnit(i);}} aria-pressed={active}
-                      className="rounded-xl px-3.5 py-2 text-left transition-all disabled:opacity-45"
+                    <button key={i} aria-disabled={uOos} onClick={()=>{if(!uOos)setSelUnit(i);}} aria-pressed={active}
+                      className={`rounded-xl px-3.5 py-2 text-left transition-all ${uOos?'opacity-45 cursor-not-allowed':''}`}
                       style={active
                         ?{background:'var(--primary-dark)',color:'#fff',boxShadow:'0 4px 12px rgba(211,47,47,0.3)'}
                         :{background:'var(--light)',color:'var(--dark)',border:'1.5px solid var(--border)'}}>
@@ -426,8 +432,8 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
               <p className="text-xs font-bold font-poppins mb-2" style={{color:'var(--dark)'}}>Apna review likhein:</p>
               <div className="flex items-center gap-1 mb-2">
                 {[1,2,3,4,5].map(s=>(
-                  <button key={s} type="button" disabled={rvSending} onClick={()=>setRvRating(s)} aria-label={`${s} star rating`} aria-pressed={s===rvRating}
-                    className="p-1 transition-transform hover:scale-125 active:scale-90 disabled:opacity-60">
+                  <button key={s} type="button" aria-disabled={rvSending} onClick={()=>{if(!rvSending)setRvRating(s);}} aria-label={`${s} star rating`} aria-pressed={s===rvRating}
+                    className={`p-1 transition-transform ${rvSending?'opacity-60 cursor-not-allowed':'hover:scale-125 active:scale-90'}`}>
                     <Star size={20} style={{color:s<=rvRating?'#B45309':'var(--border)',fill:s<=rvRating?'#B45309':'transparent'}}/>
                   </button>
                 ))}
@@ -437,9 +443,12 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                   hone par setRvComment('') beech ke sudhaar mita deta tha aur
                   success message nayi rating/comment par lagta tha jo bheji
                   hi nahi gayi thi. */}
-              <textarea value={rvComment} disabled={rvSending} onChange={e=>{setRvComment(e.target.value);if(rvMsg)setRvMsg(null);}} rows={2} name="review" aria-label="Apna review likhein" aria-describedby="review-comment-hint"
+              {/* readOnly (disabled nahi): bhejte samay badlav ab bhi rukta
+                  hai, lekin keyboard focus textarea par bana rehta hai —
+                  disabled hone par focus body par gir jaata tha. */}
+              <textarea value={rvComment} readOnly={rvSending} aria-busy={rvSending} onChange={e=>{setRvComment(e.target.value);if(rvMsg)setRvMsg(null);}} rows={2} name="review" aria-label="Apna review likhein" aria-describedby="review-comment-hint"
                 placeholder="Product ka experience share karein…"
-                className="w-full rounded-xl px-3 py-2.5 text-sm font-poppins outline-none resize-none disabled:opacity-60"
+                className={`w-full rounded-xl px-3 py-2.5 text-sm font-poppins outline-none resize-none ${rvSending?'opacity-60':''}`}
                 style={{border:'1.5px solid var(--border)',background:'var(--card-bg)',color:'var(--dark)'}}/>
               {/* aria-disabled (disabled nahi): keyboard se Review Bhejein dabate hi
                   rvSending se button disabled ho jaata tha aur focus body par gir

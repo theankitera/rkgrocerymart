@@ -101,9 +101,9 @@ function Card({ title, icon, action, children, noBody }) {
 // nahi aata tha. Har caller ke paas apna guard hai jo beech mein dobara
 // click rokta hai — Mark All (markAllBusyRef/markBusyRef), Add All
 // (addAllBusyRef/addBusyRef), Add New (addrBusyRef, onClick mein check).
-function CardActionBtn({ onClick, children, disabled, busy }) {
+function CardActionBtn({ onClick, children, disabled, busy, dataAttr }) {
   return (
-    <button type="button" onClick={onClick} aria-disabled={!!disabled} aria-busy={!!busy}
+    <button type="button" onClick={onClick} aria-disabled={!!disabled} aria-busy={!!busy} {...(dataAttr?{[dataAttr]:true}:{})}
       className={`text-[11px] font-bold font-poppins px-3 py-1.5 min-h-8 rounded-full transition-colors ${disabled?'opacity-60':''}`}
       style={{background:'var(--primary-light)', color:'var(--primary)'}}>
       {children}
@@ -118,8 +118,8 @@ function EmptyState({ icon, title, sub, cta, onCta, ctaDisabled }) {
       <div className="text-sm font-bold font-poppins" style={{color:'var(--dark)'}}>{title}</div>
       <div className="text-xs font-poppins mt-1" style={{color:'var(--muted)'}}>{sub}</div>
       {cta && (
-        <button onClick={onCta} disabled={ctaDisabled}
-          className="mt-4 inline-flex items-center gap-1 text-white rounded-full px-5 py-2.5 text-xs font-bold font-poppins disabled:opacity-60"
+        <button onClick={onCta} aria-disabled={!!ctaDisabled}
+          className={`mt-4 inline-flex items-center gap-1 text-white rounded-full px-5 py-2.5 text-xs font-bold font-poppins ${ctaDisabled?'opacity-60':''}`}
           style={{background:'var(--primary)'}}>{cta}</button>
       )}
     </div>
@@ -149,8 +149,8 @@ function Badge({ status }) {
 
 function Toggle({ on, onClick, label, disabled }) {
   return (
-    <button type="button" role="switch" aria-checked={!!on} aria-label={label||'Toggle'} disabled={disabled}
-      className="w-[46px] h-[32px] rounded-full relative cursor-pointer flex-shrink-0 transition-colors duration-300 border-0 p-0 disabled:opacity-60 disabled:cursor-not-allowed" style={{background:on?'var(--primary)':'#CBD5E1'}} onClick={onClick}>
+    <button type="button" role="switch" aria-checked={!!on} aria-label={label||'Toggle'} aria-disabled={!!disabled}
+      className={`w-[46px] h-[32px] rounded-full relative cursor-pointer flex-shrink-0 transition-colors duration-300 border-0 p-0 ${disabled?'opacity-60 cursor-not-allowed':''}`} style={{background:on?'var(--primary)':'#CBD5E1'}} onClick={onClick}>
       <span className="w-5 h-5 bg-white rounded-full absolute top-[6px] transition-all duration-300" style={{left:on?'23px':'3px', boxShadow:'0 1px 4px rgba(0,0,0,0.2)'}}/>
     </button>
   );
@@ -560,7 +560,22 @@ function AddressesTab({ state, setState, showToast }) {
     }
   }
 
-  async function saveAddr() {
+  // Keyboard se dabane (detail===0) par kaam pura hone ke baad focus
+  // wapas rakho: Save/Delete/Set Default safalta par button DOM se hat
+  // jaata hai aur focus body par gir jaata tha — Tab page ke upar se
+  // phir shuru karna padta tha. Sirf tab jab focus sach mein body par
+  // gira ho, beech mein Tab karne par focus nahi chheenta.
+  function focusAddrAfter(idx) {
+    setTimeout(()=>{
+      if (document.activeElement && document.activeElement!==document.body) return;
+      const edits=document.querySelectorAll('[data-addr-edit]');
+      const target=(idx!=null&&edits.length)?edits[Math.min(idx,edits.length-1)]:document.querySelector('[data-addr-add]');
+      target?.focus();
+    },50);
+  }
+
+  async function saveAddr(e) {
+    const keyboard = e?.detail===0;
     if (addrBusyRef.current) return;
     addrBusyRef.current = true;
     const line1 = form.line1?.trim();
@@ -600,6 +615,7 @@ function AddressesTab({ state, setState, showToast }) {
       if (saved) {
         const reloaded = await reloadAddrs();
         setForm(null);
+        if (keyboard) focusAddrAfter(null);
         showToast(reloaded
           ? 'Address save ho gaya! 📍'
           : 'Address save ho gaya, lekin list refresh nahi hui — page dobara load karke check karein, dobara save mat karein');
@@ -620,7 +636,8 @@ function AddressesTab({ state, setState, showToast }) {
     } finally { addrBusyRef.current = false; setAddrBusy(false); }
   }
 
-  async function deleteAddr(id) {
+  async function deleteAddr(id, idx, e) {
+    const keyboard = e?.detail===0;
     if (addrBusyRef.current) return;
     addrBusyRef.current = true;
     if (!confirm('Yeh address delete karein?')) { addrBusyRef.current = false; return; }
@@ -639,6 +656,7 @@ function AddressesTab({ state, setState, showToast }) {
       // phir fail hota tha. Reload fail ho to list purani hai — toast mein
       // saaf bolo, warna delete hua address dikhne par user confuse hoga.
       const reloaded = await reloadAddrs();
+      if (keyboard && ok) focusAddrAfter(idx);
       showToast(ok
         ? (reloaded?'Address delete ho gaya!':'Address delete ho gaya, lekin list refresh nahi hui — page dobara load karke check karein')
         : (reloaded?'Address delete nahi hua — dobara try karein':'Address delete confirm nahi hua aur list bhi refresh nahi hui — page dobara load karke check karein'));
@@ -650,7 +668,8 @@ function AddressesTab({ state, setState, showToast }) {
     } finally { addrBusyRef.current = false; setAddrBusy(false); }
   }
 
-  async function setDefault(id) {
+  async function setDefault(id, idx, e) {
+    const keyboard = e?.detail===0;
     if (addrBusyRef.current) return;
     addrBusyRef.current = true;
     setAddrBusy(true);
@@ -665,6 +684,7 @@ function AddressesTab({ state, setState, showToast }) {
         else ok=false;
       }
       const reloaded = await reloadAddrs();
+      if (keyboard && ok) focusAddrAfter(idx);
       showToast(ok
         ? (reloaded?'Default address set ho gaya! ✅':'Default address set ho gaya, lekin list refresh nahi hui — page dobara load karke check karein')
         : (reloaded?'Default set nahi hua — dobara try karein':'Default set confirm nahi hua aur list bhi refresh nahi hui — page dobara load karke check karein'));
@@ -681,9 +701,9 @@ function AddressesTab({ state, setState, showToast }) {
 
   return (
     <>
-      <Card title={state.loadErrors?.addresses?'Saved Addresses':`Saved Addresses (${state.addresses.length})`} icon="📍" action={<CardActionBtn onClick={()=>{ if(!addrBusyRef.current) setForm({}); }} disabled={addrBusy}>+ Add New</CardActionBtn>} noBody>
+      <Card title={state.loadErrors?.addresses?'Saved Addresses':`Saved Addresses (${state.addresses.length})`} icon="📍" action={<CardActionBtn dataAttr="data-addr-add" onClick={()=>{ if(!addrBusyRef.current) setForm({}); }} disabled={addrBusy}>+ Add New</CardActionBtn>} noBody>
         {state.addresses.length
-          ? state.addresses.map(a=>(
+          ? state.addresses.map((a,idx)=>(
             <div key={a.id} className="flex gap-3 items-start px-4 md:px-5 py-3.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
               <div className="w-10 h-10 rounded-xl flex items-center justify-center text-base flex-shrink-0" style={{background:'var(--primary-light)'}}>{addrIcon(a.label)}</div>
               <div className="flex-1 min-w-0">
@@ -693,50 +713,50 @@ function AddressesTab({ state, setState, showToast }) {
                 </div>
                 <div className="text-[11px] font-poppins leading-snug" style={{color:'var(--gray)'}}>{a.line1}{a.line2?', '+a.line2:''}<br/>{a.city}{a.pincode?' - '+a.pincode:''}</div>
                 <div className="flex gap-1.5 mt-2 flex-wrap">
-                  <button onClick={()=>setForm({...a})} disabled={addrBusy} className="text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md disabled:opacity-60" style={{background:'var(--tint-blue-bg)',color:'var(--tint-blue-text)'}}>✏️ Edit</button>
-                  <button onClick={()=>deleteAddr(a.id)} disabled={addrBusy} className="text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md disabled:opacity-60" style={{background:'var(--tint-red-bg)',color:'var(--red)'}}>🗑️ Delete</button>
-                  {!a.is_default&&<button onClick={()=>setDefault(a.id)} disabled={addrBusy} className="text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md disabled:opacity-60" style={{background:'var(--primary-light)',color:'var(--primary)'}}>✓ Set Default</button>}
+                  <button data-addr-edit onClick={()=>{ if(!addrBusyRef.current) setForm({...a}); }} aria-disabled={addrBusy} className={`text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--tint-blue-bg)',color:'var(--tint-blue-text)'}}>✏️ Edit</button>
+                  <button onClick={e=>deleteAddr(a.id,idx,e)} aria-disabled={addrBusy} aria-busy={addrBusy} className={`text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--tint-red-bg)',color:'var(--red)'}}>🗑️ Delete</button>
+                  {!a.is_default&&<button onClick={e=>setDefault(a.id,idx,e)} aria-disabled={addrBusy} aria-busy={addrBusy} className={`text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--primary-light)',color:'var(--primary)'}}>✓ Set Default</button>}
                 </div>
               </div>
             </div>
           ))
           : state.loadErrors?.addresses
             ? <LoadErrorState title="Addresses load nahi hue"/>
-            : <EmptyState icon="📍" title="Koi address nahi" sub="Delivery ke liye address add karo" cta="+ Add Address" onCta={()=>setForm({})} ctaDisabled={addrBusy}/>}
+            : <EmptyState icon="📍" title="Koi address nahi" sub="Delivery ke liye address add karo" cta="+ Add Address" onCta={()=>{ if(!addrBusyRef.current) setForm({}); }} ctaDisabled={addrBusy}/>}
       </Card>
 
       {form!==null && (
         <Card title={f.id?'✏️ Edit Address':'➕ New Address'}>
           <div className="mb-3">
             <label className={labelCls} style={{color:'var(--gray)'}}>Label</label>
-            <input className={inputCls} style={inputStyle} name="address-label" aria-label="Address label" autoComplete="off" placeholder="e.g. Home / Office" disabled={addrBusy} value={f.label||''} onChange={e=>upd({label:e.target.value})}/>
+            <input className={inputCls} style={inputStyle} name="address-label" aria-label="Address label" autoComplete="off" placeholder="e.g. Home / Office" readOnly={addrBusy} value={f.label||''} onChange={e=>upd({label:e.target.value})}/>
           </div>
           <div className="mb-3">
             <label className={labelCls} htmlFor="acc-addr-line1" style={{color:'var(--gray)'}}>Address Line 1 *</label>
-            <input id="acc-addr-line1" className={inputCls} style={inputStyle} name="address-line1" autoComplete="address-line1" placeholder="House no., Street name" disabled={addrBusy} value={f.line1||''} aria-invalid={addrErrField==='line1'?true:undefined} aria-describedby={addrErrField==='line1'?'acc-addr-form-error':undefined} onChange={e=>{upd({line1:e.target.value});if(addrErrField==='line1')setAddrErrField('');}} required/>
+            <input id="acc-addr-line1" className={inputCls} style={inputStyle} name="address-line1" autoComplete="address-line1" placeholder="House no., Street name" readOnly={addrBusy} value={f.line1||''} aria-invalid={addrErrField==='line1'?true:undefined} aria-describedby={addrErrField==='line1'?'acc-addr-form-error':undefined} onChange={e=>{upd({line1:e.target.value});if(addrErrField==='line1')setAddrErrField('');}} required/>
           </div>
           <div className="mb-3">
             <label className={labelCls} htmlFor="acc-addr-line2" style={{color:'var(--gray)'}}>Address Line 2 (Landmark) *</label>
-            <input id="acc-addr-line2" className={inputCls} style={inputStyle} name="address-line2" autoComplete="address-line2" placeholder="Mohalla, Landmark" disabled={addrBusy} value={f.line2||''} aria-invalid={addrErrField==='line2'?true:undefined} aria-describedby={addrErrField==='line2'?'acc-addr-form-error':undefined} onChange={e=>{upd({line2:e.target.value});if(addrErrField==='line2')setAddrErrField('');}} required/>
+            <input id="acc-addr-line2" className={inputCls} style={inputStyle} name="address-line2" autoComplete="address-line2" placeholder="Mohalla, Landmark" readOnly={addrBusy} value={f.line2||''} aria-invalid={addrErrField==='line2'?true:undefined} aria-describedby={addrErrField==='line2'?'acc-addr-form-error':undefined} onChange={e=>{upd({line2:e.target.value});if(addrErrField==='line2')setAddrErrField('');}} required/>
           </div>
           <div className="grid grid-cols-2 gap-2.5 mb-3">
             <div>
               <label className={labelCls} htmlFor="acc-addr-city" style={{color:'var(--gray)'}}>City *</label>
-              <input id="acc-addr-city" className={inputCls} style={inputStyle} name="city" autoComplete="address-level2" autoCapitalize="words" disabled={addrBusy} value={f.city||''} aria-invalid={addrErrField==='city'?true:undefined} aria-describedby={addrErrField==='city'?'acc-addr-form-error':undefined} onChange={e=>{upd({city:e.target.value});if(addrErrField==='city')setAddrErrField('');}} required/>
+              <input id="acc-addr-city" className={inputCls} style={inputStyle} name="city" autoComplete="address-level2" autoCapitalize="words" readOnly={addrBusy} value={f.city||''} aria-invalid={addrErrField==='city'?true:undefined} aria-describedby={addrErrField==='city'?'acc-addr-form-error':undefined} onChange={e=>{upd({city:e.target.value});if(addrErrField==='city')setAddrErrField('');}} required/>
             </div>
             <div>
               <label className={labelCls} htmlFor="acc-addr-pin" style={{color:'var(--gray)'}}>Pincode *</label>
-              <input id="acc-addr-pin" className={inputCls} style={inputStyle} name="postal-code" autoComplete="postal-code" inputMode="numeric" placeholder="6-digit pincode" type="tel" disabled={addrBusy} value={f.pincode||''} maxLength={6} aria-invalid={addrErrField==='pincode'?true:undefined} aria-describedby={addrErrField==='pincode'?'acc-addr-form-error':undefined} onChange={e=>{upd({pincode:e.target.value.replace(/\D/g,'').slice(0,6)});if(addrErrField==='pincode')setAddrErrField('');}} required/>
+              <input id="acc-addr-pin" className={inputCls} style={inputStyle} name="postal-code" autoComplete="postal-code" inputMode="numeric" placeholder="6-digit pincode" type="tel" readOnly={addrBusy} value={f.pincode||''} maxLength={6} aria-invalid={addrErrField==='pincode'?true:undefined} aria-describedby={addrErrField==='pincode'?'acc-addr-form-error':undefined} onChange={e=>{upd({pincode:e.target.value.replace(/\D/g,'').slice(0,6)});if(addrErrField==='pincode')setAddrErrField('');}} required/>
             </div>
           </div>
           {addrErrField&&<div id="acc-addr-form-error" className="text-[11px] font-poppins font-semibold -mt-1 mb-3" style={{color:'var(--red)'}} role="alert">⚠️ {addrErrField==='line1'?'Pura pata zaroori hai':addrErrField==='line2'?'Landmark zaroori hai':addrErrField==='city'?'City zaroori hai':'Sahi 6-digit pincode daalein'}</div>}
           <div className="flex items-center gap-2.5 mb-4">
-            <Toggle on={!!f.is_default} disabled={addrBusy} label="Set as default delivery address" onClick={()=>upd({is_default:!f.is_default})}/>
+            <Toggle on={!!f.is_default} disabled={addrBusy} label="Set as default delivery address" onClick={()=>{ if(!addrBusyRef.current) upd({is_default:!f.is_default}); }}/>
             <span className="text-[13px] font-semibold font-poppins" style={{color:'var(--text)'}}>Set as default delivery address</span>
           </div>
-          <button className="w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm disabled:opacity-60" style={btnPrimaryStyle} onClick={saveAddr} disabled={addrBusy}>{addrBusy?'⏳ Saving...':'💾 Save Address'}</button>
+          <button className={`w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm ${addrBusy?'opacity-60':''}`} style={btnPrimaryStyle} onClick={saveAddr} aria-disabled={addrBusy} aria-busy={addrBusy}>{addrBusy?'⏳ Saving...':'💾 Save Address'}</button>
           <div className="h-2.5"/>
-          <button className="w-full font-bold font-poppins rounded-xl py-3 text-sm disabled:opacity-60" style={btnSecondaryStyle} disabled={addrBusy} onClick={()=>{setForm(null);setAddrErrField('');}}>Cancel</button>
+          <button className={`w-full font-bold font-poppins rounded-xl py-3 text-sm ${addrBusy?'opacity-60':''}`} style={btnSecondaryStyle} aria-disabled={addrBusy} onClick={e=>{ if(addrBusyRef.current) return; setForm(null); setAddrErrField(''); if(e.detail===0) focusAddrAfter(null); }}>Cancel</button>
         </Card>
       )}
     </>
@@ -859,7 +879,7 @@ function ProfileTab({ state, setState, showToast }) {
 
       <div className="mb-3">
         <label className={labelCls} htmlFor="acc-profile-name" style={{color:'var(--gray)'}}>Full Name *</label>
-        <input id="acc-profile-name" className={inputCls} style={inputStyle} name="name" autoComplete="name" autoCapitalize="words" disabled={saving} value={name} aria-invalid={errField==='name'?true:undefined} aria-describedby={errField==='name'?'acc-profile-name-error':undefined} onChange={e=>{setName(e.target.value);if(errField==='name')setErrField('');}} placeholder="Aapka naam" required/>
+        <input id="acc-profile-name" className={inputCls} style={inputStyle} name="name" autoComplete="name" autoCapitalize="words" readOnly={saving} value={name} aria-invalid={errField==='name'?true:undefined} aria-describedby={errField==='name'?'acc-profile-name-error':undefined} onChange={e=>{setName(e.target.value);if(errField==='name')setErrField('');}} placeholder="Aapka naam" required/>
         {errField==='name'&&<div id="acc-profile-name-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert">⚠️ Naam zaroori hai</div>}
       </div>
       <div className="mb-3">
@@ -868,14 +888,15 @@ function ProfileTab({ state, setState, showToast }) {
       </div>
       <div className="mb-3">
         <label className={labelCls} htmlFor="acc-profile-phone" style={{color:'var(--gray)'}}>Phone Number</label>
-        <input id="acc-profile-phone" className={inputCls} style={inputStyle} name="phone" autoComplete="tel-national" inputMode="numeric" disabled={saving} value={phone} aria-invalid={errField==='phone'?true:undefined} aria-describedby={errField==='phone'?'acc-profile-phone-error':undefined} onChange={e=>{setPhone(phoneInputValue(e.target.value));if(errField==='phone')setErrField('');}} placeholder="10-digit mobile" type="tel" maxLength={15}/>
+        <input id="acc-profile-phone" className={inputCls} style={inputStyle} name="phone" autoComplete="tel-national" inputMode="numeric" readOnly={saving} value={phone} aria-invalid={errField==='phone'?true:undefined} aria-describedby={errField==='phone'?'acc-profile-phone-error':undefined} onChange={e=>{setPhone(phoneInputValue(e.target.value));if(errField==='phone')setErrField('');}} placeholder="10-digit mobile" type="tel" maxLength={15}/>
         {errField==='phone'&&<div id="acc-profile-phone-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert">⚠️ Sahi 10-digit mobile number daalein (jaise 9876543210)</div>}
       </div>
       <div className="rounded-xl px-3.5 py-3 text-[12px] font-poppins leading-relaxed mb-3.5" style={{background:'var(--tint-neutral-bg)', border:'1.5px solid var(--tint-neutral-border)', color:'var(--tint-neutral-text)'}}>
         📅 Member since: <b>{memberSince(p.created_at||state.user?.created_at)}</b>
         &nbsp;•&nbsp; 🆔 ID: <span className="text-[10px] opacity-60">{state.user?.id?.slice(0,8)}…</span>
       </div>
-      <button className="w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm disabled:opacity-60" style={btnPrimaryStyle} onClick={saveProfile} disabled={saving}>{saving?'⏳ Saving...':'💾 Profile Save Karo'}</button>
+      {/* Keyboard se Save dabate hi disabled hone par focus body par gir jaata tha aur save ke baad wapas nahi aata tha. Ab aria-disabled hai — double-save guard savingRef mein pehle se hai, naam/phone inputs readOnly hain taaki beech mein badlav na ho lekin focus bana rahe. */}
+      <button className={`w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm ${saving?'opacity-60':''}`} style={btnPrimaryStyle} onClick={saveProfile} aria-disabled={saving} aria-busy={saving}>{saving?'⏳ Saving...':'💾 Profile Save Karo'}</button>
     </Card>
   );
 }
@@ -1065,7 +1086,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
       addAllBusyRef.current=false; setAddingAll(false);
     }
   }
-  async function remove(w) {
+  async function remove(w,ev) {
     if(removeBusyRef.current.has(w.id))return;
     removeBusyRef.current.add(w.id);
     setRemovingIds(prev=>new Set(prev).add(w.id));
@@ -1074,7 +1095,13 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     // tha ki Remove fail hua. Error aur exception dono par sachcha toast.
     try {
       const {error}=await supabase.from('wishlist').delete().eq('id',w.id).eq('user_id',state.user.id);
-      if (!error) { setState(s=>({...s,wishlist:s.wishlist.filter(x=>x.id!==w.id)})); showToast('Wishlist se hata diya'); }
+      if (!error) { setState(s=>({...s,wishlist:s.wishlist.filter(x=>x.id!==w.id)})); showToast('Wishlist se hata diya');
+        // Keyboard se Remove dabane par row DOM se hat jaati hai aur focus
+        // body par gir jaata tha — agli wishlist row ke Add par le jao,
+        // sirf tab jab focus ab bhi body par ho (beech mein Tab kiya ho to
+        // focus mat chheeno). Mouse/touch (detail>0) par koi badlav nahi.
+        if(ev&&ev.detail===0) setTimeout(()=>{ if(document.activeElement===document.body){ const n=document.querySelector('[data-wish-add]'); if(n)n.focus(); } },50);
+      }
       else showToast('Wishlist se nahi hata — dobara try karein');
     } catch {
       showToast('Wishlist se nahi hata — dobara try karein');
@@ -1122,14 +1149,14 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
                 {(unavailable||oos)&&<div className="text-[11px] font-bold font-poppins mt-0.5" style={{color:'var(--red)'}}>{unavailable?'Ab available nahi hai':'Stock khatm hai'}</div>}
               </div>
               <div className="flex flex-col gap-1.5">
-                <button onClick={()=>addToCart(w,pack?pack.label:null)} disabled={addingAll||addingKeys.has(`${w.id}::${pack?pack.label:''}`)} className="text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 disabled:opacity-60" style={{background:'var(--primary)'}}>{addingKeys.has(`${w.id}::${pack?pack.label:''}`)?'⏳ Add…':'🛒 Add'}</button>
+                <button type="button" data-wish-add onClick={()=>addToCart(w,pack?pack.label:null)} aria-disabled={addingAll||addingKeys.has(`${w.id}::${pack?pack.label:''}`)} aria-busy={addingKeys.has(`${w.id}::${pack?pack.label:''}`)} className={`text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 ${(addingAll||addingKeys.has(`${w.id}::${pack?pack.label:''}`))?'opacity-60':''}`} style={{background:'var(--primary)'}}>{addingKeys.has(`${w.id}::${pack?pack.label:''}`)?'⏳ Add…':'🛒 Add'}</button>
                 <button onClick={()=>toggleAlert(w.product_id)} aria-pressed={!!alerted}
                   title={alerted?'Price alert hatao':'Price drop / back-in-stock alert set karo'}
                   className="text-[11px] font-bold font-poppins rounded-md px-2.5 py-1"
                   style={alerted?{background:'var(--tint-yellow-bg)', color:'var(--tint-yellow-text)', border:'1px solid var(--tint-yellow-border)'}:{background:'var(--light)', color:'var(--gray)', border:'1px solid var(--border)'}}>
                   {alerted?'🔔 On':'🔔 Alert'}
                 </button>
-                <button onClick={()=>remove(w)} disabled={removingIds.has(w.id)} className="text-[11px] font-bold font-poppins rounded-md px-2.5 py-1 disabled:opacity-60" style={{background:'var(--tint-red-bg)', color:'var(--red)'}}>{removingIds.has(w.id)?'⏳ Hata rahe hain…':'🗑️ Remove'}</button>
+                <button type="button" onClick={e=>remove(w,e)} aria-disabled={removingIds.has(w.id)} aria-busy={removingIds.has(w.id)} className={`text-[11px] font-bold font-poppins rounded-md px-2.5 py-1 ${removingIds.has(w.id)?'opacity-60':''}`} style={{background:'var(--tint-red-bg)', color:'var(--red)'}}>{removingIds.has(w.id)?'⏳ Hata rahe hain…':'🗑️ Remove'}</button>
               </div>
             </div>
           );
@@ -1373,13 +1400,13 @@ function RewardsTab({ state, showToast }) {
         <div className="text-[13px] font-extrabold font-poppins" style={{color:'var(--tint-red-text)'}}>🎁 Dost ko refer karo, dono ko ₹30 cashback!</div>
         <div className="rounded-xl px-3.5 py-2.5 flex items-center justify-between my-3" style={{background:'var(--card-bg)',border:'1.5px dashed var(--tint-red-border)'}}>
           <span className="text-lg font-black font-poppins" style={{color:'var(--dark)', letterSpacing:refCode?'3px':'0'}}>{refCode||(loadFailed?'Code load nahi hua':'Code ban raha hai…')}</span>
-          <button onClick={copy} disabled={!refCode} className="text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 flex items-center gap-1 disabled:opacity-50" style={{background:'var(--primary)'}}><Copy size={12}/> Copy</button>
+          <button onClick={copy} aria-disabled={!refCode} className={`text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 flex items-center gap-1 ${!refCode?'opacity-50':''}`} style={{background:'var(--primary)'}}><Copy size={12}/> Copy</button>
         </div>
         <div className="text-[11px] font-poppins mb-1" style={{color:'var(--tint-red-text)'}}>
           {referredCount>0 ? `🎉 ${referredCount} dost refer kiye — pehla order confirm hote hi ₹30 milega` : loadFailed ? 'Referral jaankari load nahi hui — upar se dobara try karein' : 'Abhi tak koi dost refer nahi hua — link share karo!'}
         </div>
         <div className="text-[11px] font-poppins mb-2.5" style={{color:'var(--tint-red-text)'}}>Dost signup karte waqt ye code daalein • dono ko pehla order confirm hone par ₹30 (300 pts)</div>
-        <button onClick={share} disabled={!refCode} className="w-full text-white rounded-xl py-3 font-extrabold font-poppins text-sm flex items-center justify-center gap-1.5 disabled:opacity-50" style={{background:'linear-gradient(135deg,#D32F2F,#B71C1C)'}}><Share2 size={15}/> WhatsApp Par Share Karo</button>
+        <button onClick={share} aria-disabled={!refCode} className={`w-full text-white rounded-xl py-3 font-extrabold font-poppins text-sm flex items-center justify-center gap-1.5 ${!refCode?'opacity-50':''}`} style={{background:'linear-gradient(135deg,#D32F2F,#B71C1C)'}}><Share2 size={15}/> WhatsApp Par Share Karo</button>
       </div>
 
       <Card title="Points Kaise Milenge?" icon="ℹ️">
