@@ -274,7 +274,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
     // 'Aapko Ye Bhi Pasand Aa Sakta Hai' ke aakhri cards ko kabhi na chhupaye.
     // Desktop (md): normal pb-8 — wahan sticky bar hidden hai.
     <div className="max-w-site mx-auto px-2 md:px-8 pt-4 pb-32 md:pb-8">
-      <button onClick={onBack} className="flex items-center gap-1 text-sm font-poppins font-semibold mb-3" style={{color:'var(--gray)'}}>
+      <button onClick={onBack} className="relative flex items-center gap-1 text-sm font-poppins font-semibold mb-3 after:absolute after:content-[''] after:-inset-y-2.5 after:-inset-x-1" style={{color:'var(--gray)'}}>
         <ChevronLeft size={16}/> Wapas Jao
       </button>
 
@@ -303,10 +303,10 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                   hi arrow disabled hokar keyboard focus body par gira deta tha.
                   Click guard waisa hi, dikhna bhi waisa hi (opacity-25). */}
               <button aria-label="Pichli image" aria-disabled={selImg<=0} onClick={()=>{if(selImg>0)setSelImg(s=>Math.max(0,s-1));}}
-                className={`absolute top-1/2 left-2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-white ${selImg<=0?'opacity-25':''}`}
+                className={`absolute top-1/2 left-2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-white after:absolute after:content-[''] after:-inset-1 ${selImg<=0?'opacity-25':''}`}
                 style={{background:'rgba(0,0,0,0.45)'}}><ChevronLeft size={18}/></button>
               <button aria-label="Agli image" aria-disabled={selImg>=images.length-1} onClick={()=>{if(selImg<images.length-1)setSelImg(s=>Math.min(images.length-1,s+1));}}
-                className={`absolute top-1/2 right-2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-white ${selImg>=images.length-1?'opacity-25':''}`}
+                className={`absolute top-1/2 right-2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-white after:absolute after:content-[''] after:-inset-1 ${selImg>=images.length-1?'opacity-25':''}`}
                 style={{background:'rgba(0,0,0,0.45)'}}><ChevronRight size={18}/></button>
             </>)}
           </div>

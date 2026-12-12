@@ -91,7 +91,7 @@ function CategoryRail({cats,catsLoading,catEmoji,onClick,activeCatId=null,headin
               const active=activeCatId===c.id;
               return(
                 <button key={c.id} onClick={()=>onClick(c.id)} title={c.name} aria-pressed={active}
-                  className={`flex-shrink-0 ${tileClass} snap-start flex flex-col items-center gap-1.5 group outline-none`}>
+                  className={`flex-shrink-0 ${tileClass} snap-start flex flex-col items-center gap-1.5 group outline-none rounded-2xl focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2`}>
                   {/* Blinkit-style image-first rounded card */}
                   <div className="relative w-full aspect-square rounded-2xl overflow-hidden transition-all duration-200 group-active:scale-95 group-hover:-translate-y-1 group-hover:shadow-lg"
                     style={{background:'var(--light)',border:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))',boxShadow:active?'0 0 0 2.5px var(--primary), 0 4px 14px rgba(211,47,47,0.25)':'0 2px 10px rgba(0,0,0,0.06)',transition:'box-shadow 0.2s ease, transform 0.2s ease'}}>
@@ -664,7 +664,7 @@ function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,sh
             </div>
             <div className="flex items-center gap-3 flex-shrink-0">
               <select value={sortBy} onChange={e=>setSortBy(e.target.value)} aria-label="Sort products"
-                className="text-xs font-poppins font-semibold rounded-xl px-3 py-2 outline-none"
+                className="text-xs font-poppins font-semibold rounded-xl px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                 style={{border:'1.5px solid var(--border)',background:'var(--page-bg)',color:'var(--dark)'}}>
                 {SORT_OPTIONS.map(o=><option key={o.v} value={o.v}>{o.l}</option>)}
               </select>
@@ -922,7 +922,7 @@ function Newsletter({showToast}){
             tha. readOnly likhna rokta hai lekin focus bana rehta hai;
             double-submit guard busyRef mein pehle se hai. */}
         <input id="newsletter-email" type="email" name="email" autoComplete="email" inputMode="email" enterKeyHint="send" value={email} readOnly={busy} aria-busy={busy||undefined} onChange={e=>{setEmail(e.target.value);if(err)setErr('');}} placeholder="aapka@email.com" aria-label="Newsletter email" aria-invalid={err?true:undefined} aria-describedby={err?'newsletter-email-error':undefined}
-          className={`flex-1 rounded-xl px-4 py-3 text-sm font-poppins outline-none ${busy?'opacity-60':''}`}
+          className={`flex-1 rounded-xl px-4 py-3 text-sm font-poppins outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${busy?'opacity-60':''}`}
           style={{border:'1.5px solid var(--border)',background:'var(--card-bg)',color:'var(--dark)'}}/>
         <button type="submit" aria-disabled={busy} className={`text-white font-bold font-poppins text-sm rounded-xl px-5 py-3 flex items-center justify-center gap-2 ${busy?'opacity-60 cursor-not-allowed':''}`}
           style={{background:'linear-gradient(135deg,var(--primary),var(--primary-dark))'}}>
@@ -2412,7 +2412,7 @@ export default function App(){
           <div className="flex items-center justify-between gap-3 md:gap-6">
             {/* Logo + location */}
             <div className="min-w-0">
-              <button onClick={()=>setPage('home')} className="flex items-center gap-2 text-left" style={{background:'none'}}>
+              <button onClick={()=>setPage('home')} className="relative flex items-center gap-2 text-left after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 md:after:inset-y-0" style={{background:'none'}}>
                 <SafeImg src={shopSettings.logo_url||'/icons/rk-logo.svg'} fallbackSrc="/icons/rk-logo.svg" alt={shopSettings.shop_name||'RK Grocery Mart'} width={36} height={36} className="w-9 h-9 md:w-10 md:h-10 rounded-xl flex-shrink-0"/>
                 <span className="flex flex-col min-w-0">
                   <span className="text-[13px] sm:text-base md:text-lg font-extrabold font-poppins leading-none truncate" style={{color:'var(--dark)'}}><MultiColorName name={shopSettings.shop_name||'RK Grocery Mart'}/></span>
@@ -2440,14 +2440,14 @@ export default function App(){
             <div className="flex items-center gap-2 flex-shrink-0">
               {!isPWA&&(
                 <button onClick={()=>openAppDownload(showToast)}
-                  className="hidden md:flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold font-poppins whitespace-nowrap"
+                  className="relative hidden md:flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold font-poppins whitespace-nowrap after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0"
                   style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>
                   <Download size={14}/> Get App
                 </button>
               )}
 
               <button onClick={()=>setCartOpen(true)} aria-label={count?`Cart, ${count} items, ₹${total}`:'Cart is empty'}
-                className="relative flex items-center gap-1.5 px-3 h-9 rounded-xl text-white font-poppins font-bold text-sm"
+                className="relative flex items-center gap-1.5 px-3 h-9 rounded-xl text-white font-poppins font-bold text-sm after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0"
                 style={{background:`linear-gradient(135deg, var(--primary), var(--primary-dark))`, boxShadow:'0 4px 12px rgba(211,47,47,0.3)',color:'var(--on-primary)'}}>
                 <ShoppingCart size={17}/>
                 <span className="hidden md:inline">Cart</span>
@@ -2457,11 +2457,11 @@ export default function App(){
 
               {user?
                 <button onClick={()=>window.location.href='account.html'} aria-label="Account"
-                  className="flex items-center gap-1.5 h-9 px-2.5 rounded-xl font-poppins font-bold text-xs"
+                  className="relative flex items-center gap-1.5 h-9 px-2.5 rounded-xl font-poppins font-bold text-xs after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0"
                   style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>
                   <User size={16}/> <span className="max-w-[64px] truncate">{user.name.split(' ')[0]}</span>
                 </button>
-                :<button onClick={openLogin} className="flex items-center gap-1.5 h-9 px-3 rounded-xl font-poppins font-bold text-xs text-white"
+                :<button onClick={openLogin} className="relative flex items-center gap-1.5 h-9 px-3 rounded-xl font-poppins font-bold text-xs text-white after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0"
                   style={{background:'var(--primary-dark)'}}>
                   <User size={16}/> Login
                 </button>
@@ -2749,17 +2749,17 @@ export default function App(){
                         <div className="text-[13px] font-bold font-poppins truncate" style={{color:'var(--dark)'}}>{i.name} <span className="font-normal" style={{color:'var(--gray)',fontSize:'0.7rem'}}>({i.unit})</span></div>
                         <div className="text-xs font-poppins font-semibold mt-0.5" style={{color:'var(--primary)'}}>₹{i.price} × {i.qty} = <b>₹{(i.price*i.qty).toFixed(0)}</b></div>
                         {atMax&&<div className="text-[10px] font-poppins font-semibold mt-0.5" style={{color:'var(--red)'}}>Sirf {knownStock} stock mein hai</div>}
-                        <button onClick={e=>{queueCartFocus(i.k||i.id,idx,e);saveForLater(i);}} aria-label={`${i.name} baad ke liye save karein`} className="text-[10px] font-semibold font-poppins mt-1 flex items-center gap-0.5 rounded-md px-2 py-1 transition-colors" style={{color:'var(--gray)',background:'var(--light)',border:'1px solid var(--border)'}}>🔖 Save for Later</button>
+                        <button onClick={e=>{queueCartFocus(i.k||i.id,idx,e);saveForLater(i);}} aria-label={`${i.name} baad ke liye save karein`} className="relative text-[10px] font-semibold font-poppins mt-1 flex items-center gap-0.5 rounded-md px-2 py-1 transition-colors after:absolute after:content-[''] after:-inset-y-1.5 after:inset-x-0" style={{color:'var(--gray)',background:'var(--light)',border:'1px solid var(--border)'}}>🔖 Save for Later</button>
                       </div>
-                      <div className="flex items-center rounded-lg overflow-hidden flex-shrink-0" style={{border:'1.5px solid var(--primary)'}}>
+                      <div className="flex items-center rounded-lg flex-shrink-0" style={{border:'1.5px solid var(--primary)'}}>
                         <button data-cart-minus aria-label={`${i.name} ki quantity kam karein`} onClick={e=>{if(i.qty<=1)queueCartFocus(i.k||i.id,idx,e);updQty(i.id,-1,null,i.k||i.id);}}
-                          className="w-9 h-9 flex items-center justify-center text-white font-bold" style={{background:'var(--primary-dark)'}}>−</button>
+                          className="relative w-9 h-9 rounded-l-[7px] flex items-center justify-center text-white font-bold after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0" style={{background:'var(--primary-dark)'}}>−</button>
                         <span className="w-6 text-center text-xs font-bold font-poppins" style={{color:'var(--dark)'}}>{i.qty}</span>
                         {/* disabled ki jagah aria-disabled: stock-max par button
                             disabled hote hi uspar rakha keyboard focus body
                             par gir jaata tha. Click guard (!atMax) waisa hi. */}
                         <button aria-label={`${i.name} ki quantity badhayein`} aria-disabled={!!atMax} onClick={()=>!atMax&&updQty(i.id,1,knownStock,i.k||i.id)}
-                          className={`w-9 h-9 flex items-center justify-center text-white font-bold ${atMax?'opacity-40':''}`} style={{background:'var(--primary-dark)'}}>+</button>
+                          className={`relative w-9 h-9 rounded-r-[7px] flex items-center justify-center text-white font-bold after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 ${atMax?'opacity-40':''}`} style={{background:'var(--primary-dark)'}}>+</button>
                       </div>
                     </div>
                   );

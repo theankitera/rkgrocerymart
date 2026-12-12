@@ -540,7 +540,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
                 :couponBelowMin
                 ?<>🎟️ <b>{appliedCoupon.code}</b> — ye coupon ₹{appliedCoupon.min} ya zyada ke order par chalega, abhi discount nahi laga</>
                 :<>🎟️ <b>{appliedCoupon.code}</b> applied — ₹{couponDiscount} OFF</>}</span>
-              <button type="button" data-coupon-remove aria-label="Coupon hatayein" onClick={handleRemoveCoupon} style={{background:'none',border:'none',color:'var(--gray)',cursor:'pointer',padding:'6px 10px',minHeight:32,minWidth:32}}>✕</button>
+              <button type="button" data-coupon-remove aria-label="Coupon hatayein" onClick={handleRemoveCoupon} style={{background:'none',border:'none',color:'var(--gray)',cursor:'pointer',padding:'6px 10px',minHeight:40,minWidth:40,margin:'-4px -6px -4px 4px',flexShrink:0}}>✕</button>
             </div>
           )}
           {couponError&&<div id="co-coupon-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert">⚠️ {couponError}</div>}
@@ -561,7 +561,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
               <button type="button" aria-disabled={rewardApplied+100>maxRewardPts} onClick={()=>{if(rewardApplied+100<=maxRewardPts)setRewardApplied(a=>Math.min(maxRewardPts,a+100));}} aria-label="Points badhao"
                 className={`relative w-9 h-9 rounded-lg font-black text-base after:absolute after:content-[''] after:-inset-1 ${rewardApplied+100>maxRewardPts?'opacity-30':''}`} style={{background:'var(--light)',color:'var(--primary-dark)',border:'1.5px solid var(--border)'}}>+</button>
               <button type="button" onClick={()=>setRewardApplied(rewardApplied>0?0:Math.floor(maxRewardPts/100)*100)}
-                className="px-3 py-2 rounded-lg text-[11px] font-bold font-poppins" style={{background:'var(--tint-yellow-bg)',color:'var(--tint-yellow-text)',border:'1px solid var(--tint-yellow-border)'}}>
+                className="px-3 py-2 rounded-lg text-[11px] font-bold font-poppins" style={{background:'var(--tint-yellow-bg)',color:'var(--tint-yellow-text)',border:'1px solid var(--tint-yellow-border)',minHeight:40,marginTop:-2,marginBottom:-2}}>
                 {rewardApplied>0?'Clear':'Apply All'}
               </button>
             </div>
@@ -571,7 +571,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
         {rewardLoadError&&(
           <div className="mt-2 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[11px] font-poppins font-semibold" style={{background:'var(--light)',color:'var(--red)'}} role="alert">
             <span>⚠️ Reward points load nahi hue — internet check karein.</span>
-            <button type="button" onClick={()=>setRewardReload(n=>n+1)} className="flex-shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-bold font-poppins" style={{background:'var(--primary-light)',color:'var(--primary-dark)',border:'none',cursor:'pointer',minHeight:32}}>Dobara try karein</button>
+            <button type="button" onClick={()=>setRewardReload(n=>n+1)} className="flex-shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-bold font-poppins" style={{background:'var(--primary-light)',color:'var(--primary-dark)',border:'none',cursor:'pointer',minHeight:40,marginTop:-4,marginBottom:-4}}>Dobara try karein</button>
           </div>
         )}
         <div className="mt-2 text-xs font-poppins" style={{color:'var(--gray)'}}>

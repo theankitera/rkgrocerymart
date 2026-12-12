@@ -104,7 +104,7 @@ function Card({ title, icon, action, children, noBody }) {
 function CardActionBtn({ onClick, children, disabled, busy, dataAttr }) {
   return (
     <button type="button" onClick={onClick} aria-disabled={!!disabled} aria-busy={!!busy} {...(dataAttr?{[dataAttr]:true}:{})}
-      className={`text-[11px] font-bold font-poppins px-3 py-1.5 min-h-8 rounded-full transition-colors ${disabled?'opacity-60':''}`}
+      className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-3 py-1.5 min-h-8 rounded-full transition-colors ${disabled?'opacity-60':''}`}
       style={{background:'var(--primary-light)', color:'var(--primary)'}}>
       {children}
     </button>
@@ -733,9 +733,9 @@ function AddressesTab({ state, setState, showToast }) {
                 </div>
                 <div className="text-[11px] font-poppins leading-snug" style={{color:'var(--gray)'}}>{a.line1}{a.line2?', '+a.line2:''}<br/>{a.city}{a.pincode?' - '+a.pincode:''}</div>
                 <div className="flex gap-1.5 mt-2 flex-wrap">
-                  <button data-addr-edit onClick={()=>{ if(!addrBusyRef.current) setForm({...a}); }} aria-disabled={addrBusy} className={`text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--tint-blue-bg)',color:'var(--tint-blue-text)'}}>✏️ Edit</button>
-                  <button onClick={e=>deleteAddr(a.id,idx,e)} aria-disabled={addrBusy} aria-busy={addrBusy} className={`text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--tint-red-bg)',color:'var(--red)'}}>🗑️ Delete</button>
-                  {!a.is_default&&<button onClick={e=>setDefault(a.id,idx,e)} aria-disabled={addrBusy} aria-busy={addrBusy} className={`text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--primary-light)',color:'var(--primary)'}}>✓ Set Default</button>}
+                  <button data-addr-edit onClick={()=>{ if(!addrBusyRef.current) setForm({...a}); }} aria-disabled={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--tint-blue-bg)',color:'var(--tint-blue-text)'}}>✏️ Edit</button>
+                  <button onClick={e=>deleteAddr(a.id,idx,e)} aria-disabled={addrBusy} aria-busy={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--tint-red-bg)',color:'var(--red)'}}>🗑️ Delete</button>
+                  {!a.is_default&&<button onClick={e=>setDefault(a.id,idx,e)} aria-disabled={addrBusy} aria-busy={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--primary-light)',color:'var(--primary)'}}>✓ Set Default</button>}
                 </div>
               </div>
             </div>
@@ -1177,14 +1177,14 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
                 {(unavailable||oos)&&<div className="text-[11px] font-bold font-poppins mt-0.5" style={{color:'var(--red)'}}>{unavailable?'Ab available nahi hai':'Stock khatm hai'}</div>}
               </div>
               <div className="flex flex-col gap-1.5">
-                <button type="button" data-wish-add onClick={()=>addToCart(w,pack?pack.label:null)} aria-disabled={addingAll||addingKeys.has(`${w.id}::${pack?pack.label:''}`)} aria-busy={addingKeys.has(`${w.id}::${pack?pack.label:''}`)} className={`text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 ${(addingAll||addingKeys.has(`${w.id}::${pack?pack.label:''}`))?'opacity-60':''}`} style={{background:'var(--primary)'}}>{addingKeys.has(`${w.id}::${pack?pack.label:''}`)?'⏳ Add…':'🛒 Add'}</button>
+                <button type="button" data-wish-add onClick={()=>addToCart(w,pack?pack.label:null)} aria-disabled={addingAll||addingKeys.has(`${w.id}::${pack?pack.label:''}`)} aria-busy={addingKeys.has(`${w.id}::${pack?pack.label:''}`)} className={`relative after:absolute after:content-[''] after:-inset-y-[3px] after:inset-x-0 text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 ${(addingAll||addingKeys.has(`${w.id}::${pack?pack.label:''}`))?'opacity-60':''}`} style={{background:'var(--primary)'}}>{addingKeys.has(`${w.id}::${pack?pack.label:''}`)?'⏳ Add…':'🛒 Add'}</button>
                 <button onClick={()=>toggleAlert(w.product_id)} aria-pressed={!!alerted}
                   title={alerted?'Price alert hatao':'Price drop / back-in-stock alert set karo'}
-                  className="text-[11px] font-bold font-poppins rounded-md px-2.5 py-1"
+                  className="relative after:absolute after:content-[''] after:-inset-y-[3px] after:inset-x-0 text-[11px] font-bold font-poppins rounded-md px-2.5 py-1"
                   style={alerted?{background:'var(--tint-yellow-bg)', color:'var(--tint-yellow-text)', border:'1px solid var(--tint-yellow-border)'}:{background:'var(--light)', color:'var(--gray)', border:'1px solid var(--border)'}}>
                   {alerted?'🔔 On':'🔔 Alert'}
                 </button>
-                <button type="button" onClick={e=>remove(w,e)} aria-disabled={removingIds.has(w.id)} aria-busy={removingIds.has(w.id)} className={`text-[11px] font-bold font-poppins rounded-md px-2.5 py-1 ${removingIds.has(w.id)?'opacity-60':''}`} style={{background:'var(--tint-red-bg)', color:'var(--red)'}}>{removingIds.has(w.id)?'⏳ Hata rahe hain…':'🗑️ Remove'}</button>
+                <button type="button" onClick={e=>remove(w,e)} aria-disabled={removingIds.has(w.id)} aria-busy={removingIds.has(w.id)} className={`relative after:absolute after:content-[''] after:-inset-y-[3px] after:inset-x-0 text-[11px] font-bold font-poppins rounded-md px-2.5 py-1 ${removingIds.has(w.id)?'opacity-60':''}`} style={{background:'var(--tint-red-bg)', color:'var(--red)'}}>{removingIds.has(w.id)?'⏳ Hata rahe hain…':'🗑️ Remove'}</button>
               </div>
             </div>
           );
@@ -1428,7 +1428,7 @@ function RewardsTab({ state, showToast }) {
         <div className="text-[13px] font-extrabold font-poppins" style={{color:'var(--tint-red-text)'}}>🎁 Dost ko refer karo, dono ko ₹30 cashback!</div>
         <div className="rounded-xl px-3.5 py-2.5 flex items-center justify-between my-3" style={{background:'var(--card-bg)',border:'1.5px dashed var(--tint-red-border)'}}>
           <span className="text-lg font-black font-poppins" style={{color:'var(--dark)', letterSpacing:refCode?'3px':'0'}}>{refCode||(loadFailed?'Code load nahi hua':'Code ban raha hai…')}</span>
-          <button onClick={copy} aria-disabled={!refCode} className={`text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 flex items-center gap-1 ${!refCode?'opacity-50':''}`} style={{background:'var(--primary)'}}><Copy size={12}/> Copy</button>
+          <button onClick={copy} aria-disabled={!refCode} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 flex items-center gap-1 ${!refCode?'opacity-50':''}`} style={{background:'var(--primary)'}}><Copy size={12}/> Copy</button>
         </div>
         <div className="text-[11px] font-poppins mb-1" style={{color:'var(--tint-red-text)'}}>
           {referredCount>0 ? `🎉 ${referredCount} dost refer kiye — pehla order confirm hote hi ₹30 milega` : loadFailed ? 'Referral jaankari load nahi hui — upar se dobara try karein' : 'Abhi tak koi dost refer nahi hua — link share karo!'}
