@@ -227,11 +227,15 @@ function OrderRow({ o, onClick, onReorder, ariaLabel }) {
 function OrdersTab({ state, showToast, setState }) {
   const [modal, setModal] = useState(null);
   // A11y: order-detail modal Escape se band ho (baaki modals jaisa).
+  // Modal khula ho to peeche ki page scroll na ho (AuthModal/cart drawer
+  // jaisa) — mobile par modal scroll karte-karte background hil jaata tha.
   useEffect(()=>{
     if(!modal)return;
     const h=e=>{if(e.key==='Escape')setModal(null);};
     window.addEventListener('keydown',h);
-    return ()=>window.removeEventListener('keydown',h);
+    const prev=document.body.style.overflow;
+    document.body.style.overflow='hidden';
+    return ()=>{window.removeEventListener('keydown',h);document.body.style.overflow=prev;};
   },[modal]);
   const [orderLimit,setOrderLimit]=useState(25);
   const [loadingMore,setLoadingMore]=useState(false);
@@ -244,6 +248,20 @@ function OrdersTab({ state, showToast, setState }) {
   // tha). Ref guard tap ke saath hi lagta hai; busy UI disabled waisa hi.
   const loadingMoreRef=useRef(false);
   const cancellingRef=useRef(false);
+  // Order Cancel keyboard se dabane par cancel chalte hi button disabled
+  // ho jaata tha aur focus modal ke peeche body par gir jaata tha; safalta
+  // par button DOM se hatne par bhi wahi hota tha. Ab aria-disabled hai
+  // (double-cancel guard cancellingRef pehle se hai) aur keyboard safalta
+  // par focus Close button par jaata hai, sirf tab jab focus khoya ho.
+  const cancelKeyboardRef=useRef(false);
+  function focusOrderCloseIfKeyboard(){
+    if(!cancelKeyboardRef.current)return;
+    cancelKeyboardRef.current=false;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(document.activeElement===document.body)
+        document.querySelector('[data-order-modal-close]')?.focus();
+    }));
+  }
   // "Aur orders dikhayein" keyboard se dabane par load ke dauraan button
   // disabled hote hi focus body par gir jaata tha, aur aakhiri page par
   // button DOM se hatne par bhi wahi hota tha. Ab button aria-disabled
@@ -372,7 +390,7 @@ function OrdersTab({ state, showToast, setState }) {
     cancellingRef.current=true;
     // COD par paise diye hi nahi hote — refund ka vaada galat tha.
     const isCod=o.payment_method==='cod';
-    if(!window.confirm(isCod?'Kya aap ye order cancel karna chahte hain?':'Kya aap ye order cancel karna chahte hain? Paise wapas mil jayenge (refund 3-5 working days).')){cancellingRef.current=false;return;}
+    if(!window.confirm(isCod?'Kya aap ye order cancel karna chahte hain?':'Kya aap ye order cancel karna chahte hain? Paise wapas mil jayenge (refund 3-5 working days).')){cancellingRef.current=false;cancelKeyboardRef.current=false;return;}
     setCancelling(true);
     // Exception (network throw/abort) par pehle try/catch hi nahi tha —
     // setCancelling(false) kabhi chalta hi nahi tha, isliye button hamesha
@@ -408,6 +426,7 @@ function OrdersTab({ state, showToast, setState }) {
           // le, to purane order ka result naye modal ko badal deta tha — sirf
           // wahi order khula ho tabhi modal update karo (neeche bhi waisa hi).
           setModal(m=>m&&m.o.id===o.id?{...m,o:fresh,curIdx:statuses.indexOf(fresh.status)}:m);
+          focusOrderCloseIfKeyboard();
           showToast('Ye order ab cancel nahi ho sakta — store ne ise aage badha diya hai.');
         }else{
           showToast('Ye order ab cancel nahi ho sakta.');
@@ -416,6 +435,7 @@ function OrdersTab({ state, showToast, setState }) {
       }
       if(setState)setState(prev=>({...prev,orders:prev.orders.map(x=>x.id===o.id?{...x,status:'cancelled'}:x)}));
       setModal(m=>m&&m.o.id===o.id?{...m,o:{...m.o,status:'cancelled'}}:m);
+      focusOrderCloseIfKeyboard();
       showToast(isCod?'Order cancel ho gaya.':'Order cancel ho gaya. Refund 3-5 working days mein milega.');
     }catch(_){
       showToast('Order cancel nahi hua — dobara try karein.');
@@ -447,10 +467,10 @@ function OrdersTab({ state, showToast, setState }) {
       {modal && (
         <div className="fixed inset-0 z-[90] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-label={`Order ${modal.o.order_number} details`} onClick={()=>setModal(null)}>
           <div className="absolute inset-0" style={{background:'rgba(15,23,42,0.55)'}}/>
-          <div onClick={e=>e.stopPropagation()} className="relative w-full md:w-[520px] max-h-[88vh] overflow-y-auto rounded-t-2xl md:rounded-2xl" style={{background:'var(--card-bg)'}}>
+          <div onClick={e=>e.stopPropagation()} className="relative w-full md:w-[520px] max-h-[88vh] overflow-y-auto overscroll-contain rounded-t-2xl md:rounded-2xl" style={{background:'var(--card-bg)'}}>
             <div className="flex items-center justify-between px-5 py-4 sticky top-0 z-10" style={{background:'var(--card-bg)', borderBottom:'1px solid var(--border)'}}>
               <div className="text-sm font-extrabold font-poppins" style={{color:'var(--dark)'}}>Order {modal.o.order_number}</div>
-              <button onClick={()=>setModal(null)} aria-label="Band karein" className="w-8 h-8 rounded-full flex items-center justify-center" style={{background:'var(--light)', color:'var(--gray)'}}><X size={16}/></button>
+              <button onClick={()=>setModal(null)} aria-label="Band karein" className="relative w-8 h-8 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{background:'var(--light)', color:'var(--gray)'}}><X size={16}/></button>
             </div>
             <div className="p-5">
               <div className="flex justify-between items-center mb-4">
@@ -516,9 +536,9 @@ function OrdersTab({ state, showToast, setState }) {
                 {modal.o.status==='delivered'
                   ? <button className="w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm" style={btnPrimaryStyle} onClick={()=>{reorder(modal.o.id);setModal(null);}}>🔁 Reorder</button>
                   : (modal.o.status==='pending'||modal.o.status==='confirmed')
-                    ? <button className="w-full font-extrabold font-poppins rounded-xl py-3 text-sm disabled:opacity-60" style={btnDangerStyle} disabled={cancelling} onClick={()=>cancelOrder(modal.o)}>{cancelling?'⏳ Cancel ho raha hai...':'❌ Order Cancel Karein'}</button>
+                    ? <button className={`w-full font-extrabold font-poppins rounded-xl py-3 text-sm ${cancelling?'opacity-60 cursor-not-allowed':''}`} style={btnDangerStyle} aria-disabled={cancelling} aria-busy={cancelling} onClick={e=>{cancelKeyboardRef.current=e.detail===0;cancelOrder(modal.o);}}>{cancelling?'⏳ Cancel ho raha hai...':'❌ Order Cancel Karein'}</button>
                     : <div/>}
-                <button className="w-full font-bold font-poppins rounded-xl py-3 text-sm" style={btnSecondaryStyle} onClick={()=>setModal(null)}>Close</button>
+                <button data-order-modal-close className="w-full font-bold font-poppins rounded-xl py-3 text-sm" style={btnSecondaryStyle} onClick={()=>setModal(null)}>Close</button>
               </div>
             </div>
           </div>
@@ -794,6 +814,10 @@ function ProfileTab({ state, setState, showToast }) {
   );
 
   function previewAvatar(e) {
+    // Save chalte samay nayi photo chuni jaaye to safalta par setFile(null)
+    // use mita deta tha (upar wala note) — isliye beech mein photo badlav
+    // rukta hai, lekin input disabled nahi hai (focus bana rehta hai).
+    if (savingRef.current) { e.target.value=''; showToast('Profile save ho raha hai — photo thodi der mein chunein'); return; }
     const f = e.target.files[0]; if (!f) return;
     if (!f.type.startsWith('image/')) { showToast('Sirf photo file (JPG/PNG) chunein!'); e.target.value=''; return; }
     if (f.size > 2*1024*1024) { showToast('Photo 2MB se chhoti honi chahiye!'); e.target.value=''; return; }
@@ -864,9 +888,13 @@ function ProfileTab({ state, setState, showToast }) {
           user photo change kar hi nahi sakta tha (focus kabhi aata hi nahi).
           Ab sr-only hai (focusable, dikhai nahi deta) aur label se pehle hai
           taaki account.css ka :focus-visible + label ring kaam kare. */}
-      <input type="file" id="avatarInput" accept="image/*" className="sr-only" disabled={saving} onChange={previewAvatar}/>
+      {/* Save ke dauran disabled hone se keyboard Tab ispar aata hi nahi tha
+          aur label click chup-chaap kuch nahi karta tha. Ab aria-disabled
+          hai — click par picker nahi khulta, wajah toast mein milti hai,
+          focus bana rehta hai. previewAvatar mein bhi wahi guard hai. */}
+      <input type="file" id="avatarInput" accept="image/*" className="sr-only" aria-disabled={saving} aria-busy={saving} onClick={e=>{ if (savingRef.current) { e.preventDefault(); showToast('Profile save ho raha hai — photo thodi der mein chunein'); } }} onChange={previewAvatar}/>
       <label htmlFor="avatarInput" className="block rounded-2xl">
-        <div className="flex items-center gap-3.5 rounded-2xl p-4 mb-4 cursor-pointer transition-colors" style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>
+        <div className={`flex items-center gap-3.5 rounded-2xl p-4 mb-4 transition-colors ${saving?'opacity-60 cursor-not-allowed':'cursor-pointer'}`} style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>
           <div className="w-16 h-16 rounded-full flex items-center justify-center text-3xl overflow-hidden flex-shrink-0" style={{background:'var(--primary-light)', border:'3px solid var(--primary)'}}>
             {preview ? <img src={preview} alt="" className="w-full h-full object-cover rounded-full"/> : <SafeImg src={p.avatar_url} alt="" className="w-full h-full object-cover rounded-full" fallback={(p.name?p.name[0].toUpperCase():'👤')}/>}
           </div>
@@ -1438,10 +1466,15 @@ function ChangePasswordModal({ onClose, showToast }) {
   const [err, setErr] = useState('');
   const [errField, setErrField] = useState(''); // 'cur' | 'pw' | 'pw2' (aria-invalid ke liye)
   // A11y: password modal Escape se band ho (baaki modals jaisa).
+  // Modal khula ho to peeche ki page scroll na ho (AuthModal/cart drawer
+  // jaisa); modal ke andar apna scroll hai isliye chhoti screen/keyboard
+  // par bhi submit button tak pahuncha ja sakta hai.
   useEffect(()=>{
     const h=e=>{if(e.key==='Escape')onClose();};
     window.addEventListener('keydown',h);
-    return ()=>window.removeEventListener('keydown',h);
+    const prev=document.body.style.overflow;
+    document.body.style.overflow='hidden';
+    return ()=>{window.removeEventListener('keydown',h);document.body.style.overflow=prev;};
   },[onClose]);
 
   async function submit(e) {
@@ -1477,10 +1510,10 @@ function ChangePasswordModal({ onClose, showToast }) {
   return (
     <div className="fixed inset-0 z-[95] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-label="Change Password" onClick={onClose}
       style={{ background:'rgba(0,0,0,0.5)' }}>
-      <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-sm p-5" style={{ background:'var(--card-bg)' }} onClick={e=>e.stopPropagation()}>
+      <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-sm max-h-[92vh] overflow-y-auto overscroll-contain p-5" style={{ background:'var(--card-bg)' }} onClick={e=>e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <div className="text-sm font-extrabold font-poppins" style={{ color:'var(--dark)' }}>🔒 Change Password</div>
-          <button onClick={onClose} aria-label="Band karein" className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background:'var(--light)', color:'var(--gray)' }}><X size={16}/></button>
+          <button onClick={onClose} aria-label="Band karein" className="relative w-8 h-8 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{ background:'var(--light)', color:'var(--gray)' }}><X size={16}/></button>
         </div>
         <form onSubmit={submit}>
           <div className="mb-3">
@@ -1849,9 +1882,15 @@ export default function AccountPage() {
 
   return (
     <div style={{background:'var(--page-bg)', minHeight:'100vh'}}>
+      {/* A11y skip link (home jaisa): keyboard/screen-reader user ko har
+          baar topnav + hero + saare tab buttons Tab karke paar na karna
+          pade — pehla Tab seedha main content par le jaata hai.
+          .rk-skip-link CSS tailwind.css mein hai (account page wahi
+          import karta hai). */}
+      <a href="#main-content" className="rk-skip-link">Seedha main content par jayein</a>
       {/* Topnav */}
       <div className="sticky top-0 z-[200] flex items-center gap-2.5 px-4 h-[58px] backdrop-blur-md" style={{background:'var(--card-bg)', borderBottom:'1px solid var(--border)', opacity:0.98}}>
-        <button onClick={()=>window.location.href='index.html'} aria-label="Back" className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{background:'var(--light)', border:'1.5px solid var(--border)', color:'var(--gray)'}}>
+        <button onClick={()=>window.location.href='index.html'} aria-label="Back" className="relative w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 after:absolute after:content-[''] after:-inset-1" style={{background:'var(--light)', border:'1.5px solid var(--border)', color:'var(--gray)'}}>
           <ChevronLeft size={18}/>
         </button>
         <span className="text-sm font-extrabold font-poppins flex-1" style={{color:'var(--dark)'}}>My Account</span>
@@ -1870,7 +1909,7 @@ export default function AccountPage() {
               <div className="w-16 h-16 md:w-20 md:h-20 rounded-full flex items-center justify-center text-2xl md:text-3xl font-bold font-poppins overflow-hidden" style={{background:'rgba(255,255,255,0.2)', border:'3px solid rgba(255,255,255,0.5)', boxShadow:'0 4px 16px rgba(0,0,0,0.2)'}}>
                 {<SafeImg src={p?.avatar_url} alt="" className="w-full h-full object-cover" fallback={(p?.name?p.name[0].toUpperCase():'👤')}/>}
               </div>
-              <button onClick={()=>switchTab('profile')} aria-label="Change photo" className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full flex items-center justify-center" style={{background:'var(--orange)', border:'2px solid rgba(255,255,255,0.9)', boxShadow:'0 2px 6px rgba(0,0,0,0.15)'}}>
+              <button onClick={()=>switchTab('profile')} aria-label="Change photo" className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{background:'var(--orange)', border:'2px solid rgba(255,255,255,0.9)', boxShadow:'0 2px 6px rgba(0,0,0,0.15)'}}>
                 <Camera size={14} className="text-white"/>
               </button>
             </div>
@@ -1924,7 +1963,7 @@ export default function AccountPage() {
             })}
           </nav>
 
-          <main className="min-w-0">
+          <main className="min-w-0" id="main-content" tabIndex={-1}>
             {failedSections.length>0&&(
               <div role="alert" className="rounded-2xl p-4 mb-3.5 flex flex-wrap items-center gap-3" style={{background:'var(--tint-red-bg)', border:'1.5px solid var(--tint-red-border)'}}>
                 <div className="flex-1 min-w-[200px] text-[13px] font-semibold font-poppins" style={{color:'var(--tint-red-text)'}}>

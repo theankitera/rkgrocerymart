@@ -222,7 +222,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
               {isLogin ? 'Wapas Aao!' : (emailSent ? 'Email Verify Karein!' : 'Account Banayein')}
             </p>
           </div>
-          <button onClick={onClose} aria-label="Band karein" className="w-8 h-8 rounded-full flex items-center justify-center" style={{ color: 'var(--gray)' }}>
+          <button onClick={onClose} aria-label="Band karein" className="relative w-8 h-8 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{ color: 'var(--gray)' }}>
             <X size={18} />
           </button>
         </div>

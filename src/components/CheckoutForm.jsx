@@ -135,13 +135,14 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     })();
     return()=>{active=false;};
   },[user,rewardReload]);
-  const handleApplyCoupon=async()=>{
+  const handleApplyCoupon=async(fromKeyboard)=>{
     // Guard ref mein: couponChecking state update render ke baad lagta
     // hai, isliye tez doosra tap (ya Enter+click) purana false dekh kar
     // doosra validate bhej deta tha — pehla pura hote hi checking false
     // ho jaata tha jabki doosra abhi chal raha hota tha, aur dono ke
     // toast/error ek-doosre ko daba sakte the.
-    if(couponBusyRef.current||!couponCode.trim())return;
+    if(couponBusyRef.current)return;
+    if(!couponCode.trim()){setCouponError('Pehle coupon code likhein, phir Apply dabayein');return;}
     couponBusyRef.current=true;
     try{
     setCouponError('');
@@ -160,6 +161,10 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     if(!result.valid){setCouponError(result.reason);if(!result.networkError)setAppliedCoupon(null);return;}
     setAppliedCoupon({code:result.code,type:result.coupon?.discount_type,value:Number(result.coupon?.discount_value)||0,max:result.coupon?.max_discount??null,min:result.coupon?.min_order??null,productIds:result.coupon?.product_ids||[],customerIds:result.coupon?.customer_ids||[]});
     showToast(`✅ Coupon applied — ₹${result.discount} OFF`);
+    // Keyboard se Apply/Enter par safalta mein Apply button DOM se hat
+    // jaata hai aur focus body par gir jaata tha. Sirf tab jab focus
+    // body par gira ho, coupon hatane wale button par le jaao.
+    if(fromKeyboard)requestAnimationFrame(()=>{if(document.activeElement===document.body)document.querySelector('[data-coupon-remove]')?.focus();});
     }finally{couponBusyRef.current=false;}
   };
   const handleRemoveCoupon=()=>{setAppliedCoupon(null);setCouponCode('');setCouponError('');};
@@ -253,7 +258,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   const phone10=normalizePhone(f.phone);
   const isPhoneValid=/^[6-9]\d{9}$/.test(phone10);
   const selectedAddr=addresses.find(a=>a.id===selectedAddrId)||null;
-  const saveNewAddress=async()=>{
+  const saveNewAddress=async(fromKeyboard)=>{
     // Guard ref mein: savingAddr state update render ke baad lagta hai,
     // isliye tez doosra tap purana false dekh kar doosra save bhej deta
     // tha aur naya address duplicate insert ho jaata tha (saveAddress
@@ -279,7 +284,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
         // saaf karke purana (galat) address select mat karo — badla
         // hua form khula rehta hai taaki customer use save kar sake.
         if(newAddrRef.current!==snapshot){showToast('Address save ho gaya, lekin form ke naye badlaav abhi save nahi hue — dobara Save karein.');return;}
-        setSelectedAddrId(saved.id);setShowNewForm(false);setNewAddr({label:'Home',line1:'',line2:'',city:'',pincode:'',is_default:false});showToast('Address save ho gaya! 📍');
+        setSelectedAddrId(saved.id);setShowNewForm(false);if(fromKeyboard)requestAnimationFrame(()=>{if(document.activeElement===document.body)document.querySelector('[data-co-addr-add]')?.focus();});setNewAddr({label:'Home',line1:'',line2:'',city:'',pincode:'',is_default:false});showToast('Address save ho gaya! 📍');
       }
       else showToast('Address save nahi hua.');
     }catch(err){if(userUidRef.current===uid)showToast('Error! Dobara try karo.');}
@@ -525,8 +530,8 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
         <div className="mt-2.5 pt-2 " style={{borderTop:'1px dashed var(--border)'}}>
           {!appliedCoupon?(
             <div className="flex gap-2">
-              <input className="flex-1 min-w-0 px-3 py-2 rounded-xl text-xs font-poppins outline-none" style={inputStyle} placeholder="Coupon code" name="coupon" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="go" aria-label="Coupon code" aria-invalid={couponError?true:undefined} aria-describedby={couponError?'co-coupon-error':undefined} value={couponCode} onChange={e=>{setCouponCode(e.target.value.toUpperCase());setCouponError('');}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();handleApplyCoupon();}}}/>
-              <button type="button" className="addr-add-btn px-3.5 rounded-xl text-xs font-bold font-poppins flex-shrink-0" style={{background:'var(--primary-light)',color:'var(--primary-dark)',width:'auto',flexShrink:0}} disabled={couponChecking||!couponCode.trim()} onClick={handleApplyCoupon}>{couponChecking?'...':'Apply'}</button>
+              <input className="flex-1 min-w-0 px-3 py-2 rounded-xl text-xs font-poppins outline-none" style={inputStyle} placeholder="Coupon code" name="coupon" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="go" aria-label="Coupon code" aria-invalid={couponError?true:undefined} aria-describedby={couponError?'co-coupon-error':undefined} value={couponCode} onChange={e=>{setCouponCode(e.target.value.toUpperCase());setCouponError('');}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();handleApplyCoupon(true);}}}/>
+              <button type="button" className="addr-add-btn px-3.5 rounded-xl text-xs font-bold font-poppins flex-shrink-0" style={{background:'var(--primary-light)',color:'var(--primary-dark)',width:'auto',flexShrink:0}} aria-disabled={couponChecking||!couponCode.trim()} aria-busy={couponChecking} onClick={e=>handleApplyCoupon(e.detail===0)}>{couponChecking?'...':'Apply'}</button>
             </div>
           ):(
             <div className="flex justify-between items-center rounded-xl px-3 py-2 text-xs font-poppins" style={{background:'var(--light)'}}>
@@ -535,7 +540,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
                 :couponBelowMin
                 ?<>🎟️ <b>{appliedCoupon.code}</b> — ye coupon ₹{appliedCoupon.min} ya zyada ke order par chalega, abhi discount nahi laga</>
                 :<>🎟️ <b>{appliedCoupon.code}</b> applied — ₹{couponDiscount} OFF</>}</span>
-              <button type="button" aria-label="Coupon hatayein" onClick={handleRemoveCoupon} style={{background:'none',border:'none',color:'var(--gray)',cursor:'pointer',padding:'6px 10px',minHeight:32,minWidth:32}}>✕</button>
+              <button type="button" data-coupon-remove aria-label="Coupon hatayein" onClick={handleRemoveCoupon} style={{background:'none',border:'none',color:'var(--gray)',cursor:'pointer',padding:'6px 10px',minHeight:32,minWidth:32}}>✕</button>
             </div>
           )}
           {couponError&&<div id="co-coupon-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert">⚠️ {couponError}</div>}
@@ -549,12 +554,12 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
             </div>
             <div className="flex items-center gap-2">
               <button type="button" aria-disabled={rewardApplied<=0} onClick={()=>{if(rewardApplied>0)setRewardApplied(a=>Math.max(0,a-100));}} aria-label="Points kam karo"
-                className={`w-9 h-9 rounded-lg font-black text-base ${rewardApplied<=0?'opacity-30':''}`} style={{background:'var(--light)',color:'var(--primary-dark)',border:'1.5px solid var(--border)'}}>−</button>
+                className={`relative w-9 h-9 rounded-lg font-black text-base after:absolute after:content-[''] after:-inset-1 ${rewardApplied<=0?'opacity-30':''}`} style={{background:'var(--light)',color:'var(--primary-dark)',border:'1.5px solid var(--border)'}}>−</button>
               <div className="flex-1 text-center text-xs font-extrabold font-poppins rounded-lg py-2" style={{background:'var(--light)',color:'var(--dark)'}}>
                 {rewardApplied>0?`${rewardApplied} pts (−₹${rewardDiscount})`:'Apply points karo'}
               </div>
               <button type="button" aria-disabled={rewardApplied+100>maxRewardPts} onClick={()=>{if(rewardApplied+100<=maxRewardPts)setRewardApplied(a=>Math.min(maxRewardPts,a+100));}} aria-label="Points badhao"
-                className={`w-9 h-9 rounded-lg font-black text-base ${rewardApplied+100>maxRewardPts?'opacity-30':''}`} style={{background:'var(--light)',color:'var(--primary-dark)',border:'1.5px solid var(--border)'}}>+</button>
+                className={`relative w-9 h-9 rounded-lg font-black text-base after:absolute after:content-[''] after:-inset-1 ${rewardApplied+100>maxRewardPts?'opacity-30':''}`} style={{background:'var(--light)',color:'var(--primary-dark)',border:'1.5px solid var(--border)'}}>+</button>
               <button type="button" onClick={()=>setRewardApplied(rewardApplied>0?0:Math.floor(maxRewardPts/100)*100)}
                 className="px-3 py-2 rounded-lg text-[11px] font-bold font-poppins" style={{background:'var(--tint-yellow-bg)',color:'var(--tint-yellow-text)',border:'1px solid var(--tint-yellow-border)'}}>
                 {rewardApplied>0?'Clear':'Apply All'}
@@ -595,7 +600,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
         <div className="co-card-title font-extrabold font-poppins text-sm mb-2.5" style={{color:'var(--dark)'}}>📍 Delivery Address</div>
         {(selectedAddrId||showNewForm)&&(
           <div className="mb-2.5">
-            <button type="button" disabled={locState==='loading'} onClick={handleUseLocation}
+            <button type="button" aria-disabled={locState==='loading'} aria-busy={locState==='loading'} onClick={handleUseLocation}
               className="w-full text-left rounded-xl px-3.5 py-2.5 text-xs font-bold font-poppins"
               style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>
               {locState==='loading'?'⏳ Location detect ho rahi hai…'
@@ -662,7 +667,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
               </div>
             ))}
             </div>}
-            {!showNewForm&&<button className="addr-add-btn w-full text-center rounded-xl py-2.5 text-xs font-bold font-poppins" style={{border:'1.5px dashed var(--border)',color:'var(--primary)'}} onClick={()=>setShowNewForm(true)}>+ Naya Address Add Karo</button>}
+            {!showNewForm&&<button className="addr-add-btn w-full text-center rounded-xl py-2.5 text-xs font-bold font-poppins" style={{border:'1.5px dashed var(--border)',color:'var(--primary)'}} data-co-addr-add onClick={()=>setShowNewForm(true)}>+ Naya Address Add Karo</button>}
           </>
         }
         {showNewForm&&(
@@ -684,8 +689,8 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
               </div>
             </div>
             {addrErrField&&<div id="addr-form-error" className="text-[11px] font-poppins font-semibold mb-2" style={{color:'var(--red)'}} role="alert">⚠️ {addrErrField==='line1'?'Pura pata zaroori hai':addrErrField==='line2'?'Landmark zaroori hai':addrErrField==='city'?'City zaroori hai':'Sahi 6-digit pincode daalein'}</div>}
-            <button className="addr-add-btn w-full rounded-xl py-2.5 text-xs font-bold font-poppins text-white" disabled={savingAddr} onClick={saveNewAddress} style={{background:'var(--primary-dark)'}}>{savingAddr?'Saving…':'💾 Address Save Karke Use Karo'}</button>
-            {addresses.length>0&&<button className="addr-add-btn w-full rounded-xl py-2.5 text-xs font-bold font-poppins mt-1.5" style={{color:'var(--gray)'}} disabled={savingAddr} onClick={()=>setShowNewForm(false)}>Cancel</button>}
+            <button className="addr-add-btn w-full rounded-xl py-2.5 text-xs font-bold font-poppins text-white" aria-disabled={savingAddr} aria-busy={savingAddr} onClick={e=>saveNewAddress(e.detail===0)} style={{background:'var(--primary-dark)'}}>{savingAddr?'Saving…':'💾 Address Save Karke Use Karo'}</button>
+            {addresses.length>0&&<button className="addr-add-btn w-full rounded-xl py-2.5 text-xs font-bold font-poppins mt-1.5" style={{color:'var(--gray)'}} aria-disabled={savingAddr} onClick={e=>{if(savingAddrRef.current)return;setShowNewForm(false);if(e.detail===0)requestAnimationFrame(()=>{if(document.activeElement===document.body)document.querySelector('[data-co-addr-add]')?.focus();});}}>Cancel</button>}
           </div>
         )}
         {/* Polish fix: removed target="_blank" — opening a new tab for a simple address-manage

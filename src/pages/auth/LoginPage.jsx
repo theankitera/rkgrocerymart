@@ -133,7 +133,7 @@ export default function LoginPage() {
             <span className="field-icon">🔐</span>
             <input className="field-input" type={showPw ? 'text' : 'password'} autoComplete="current-password" id="login-password" name="password"
               placeholder="Apna password daalein" value={password} aria-invalid={errField==='password'?true:undefined} aria-describedby={errField==='password'?'auth-error':undefined} onChange={e => { setPassword(e.target.value); if (errField==='password') setErrField(''); }} style={{paddingRight:44}}/>
-            <button className="pass-toggle" type="button" aria-label={showPw ? 'Password chhupayein' : 'Password dikhayein'} onClick={() => setShowPw(v => !v)}>
+            <button className="pass-toggle" type="button" aria-label={showPw ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw} onClick={() => setShowPw(v => !v)}>
               {showPw ? '🙈' : '👁️'}
             </button>
           </div>

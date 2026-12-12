@@ -51,7 +51,7 @@ function CategoryRail({cats,catsLoading,catEmoji,onClick,activeCatId=null,headin
     if(!shown)return null;
     return(
       <button onClick={()=>scrollBy(dir)} aria-label={dir<0?'Pichli categories':'Agli categories'}
-        className={`absolute top-1/2 -translate-y-1/2 z-10 w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center shadow-md transition-transform hover:scale-110 active:scale-90 ${edge}`}
+        className={`absolute top-1/2 -translate-y-1/2 z-10 w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center shadow-md transition-transform hover:scale-110 active:scale-90 after:absolute after:content-[''] after:-inset-1 md:after:-inset-0.5 ${edge}`}
         style={{background:'var(--card-bg)',color:'var(--primary)',border:'1px solid var(--border)'}}>
         {dir<0?'◀':'▶'}
       </button>
@@ -172,10 +172,15 @@ function HeroBanner({banners,bannersLoading,bannerIdx,setBannerIdx,wrapRef,heroR
         }
       </div>
       {banners.length>1&&(
-        <div className="absolute bottom-3 right-4 flex gap-1">
+        <div className="absolute bottom-3 right-4 flex">
           {banners.map((_,i)=>(
-            <button key={i} aria-label={`Banner ${i+1} dikhayein`} aria-current={i===bannerIdx?'true':undefined} onClick={()=>setBannerIdx(i)}
-              className="p-1 flex items-center justify-center bg-transparent rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80">
+            /* Tap area: dot sirf 6px ka hai, pehle button bhi ~14px hi tha —
+               mobile par banner badalne ke liye dot par ungli theek se padti
+               hi nahi thi. Padding se tap area ~26x30px hai, -my-2 se layout
+               height pehle jitni hi rehti hai isliye dot apni jagah se hilta
+               nahi aur banner ki height/text par koi asar nahi. */
+            <button key={i} type="button" aria-label={`Banner ${i+1} dikhayein`} aria-current={i===bannerIdx?'true':undefined} onClick={()=>setBannerIdx(i)}
+              className="px-2.5 py-3 -my-2 flex items-center justify-center bg-transparent rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80">
               <span className={`block h-1.5 rounded-full transition-all ${i===bannerIdx?'w-5 bg-white':'w-1.5 bg-white/50'}`}/>
             </button>
           ))}
@@ -369,12 +374,12 @@ function AdStripSection({strip,onAdClick}){
       {canScroll&&(
         <>
           <button type="button" aria-label="Pichli ad" onClick={()=>stepBy(-1)}
-            className="hidden md:flex absolute left-1 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full items-center justify-center shadow-md transition-transform hover:scale-110 active:scale-90"
+            className="hidden md:flex absolute left-1 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full items-center justify-center shadow-md transition-transform hover:scale-110 active:scale-90 after:absolute after:content-[''] after:-inset-1"
             style={{background:'var(--card-bg)',color:'var(--text)',border:'1px solid var(--border)'}}>
             <ChevronLeft size={18}/>
           </button>
           <button type="button" aria-label="Agli ad" onClick={()=>stepBy(1)}
-            className="hidden md:flex absolute right-1 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full items-center justify-center shadow-md transition-transform hover:scale-110 active:scale-90"
+            className="hidden md:flex absolute right-1 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full items-center justify-center shadow-md transition-transform hover:scale-110 active:scale-90 after:absolute after:content-[''] after:-inset-1"
             style={{background:'var(--card-bg)',color:'var(--text)',border:'1px solid var(--border)'}}>
             <ChevronRight size={18}/>
           </button>
@@ -690,17 +695,17 @@ function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,sh
               pehle 24 ke aage ke products tak pahuncha hi nahi ja sakta tha. */}
           {!isSearchActive&&totalPages>1&&(
             <div className="flex justify-center items-center flex-wrap gap-2 mt-6">
-              {shopPage>1&&<button onClick={()=>setShopPage(p=>p-1)} aria-label="Pichhla page" className="w-8 h-8 rounded-lg font-bold font-poppins text-sm flex items-center justify-center" style={{border:'1.5px solid var(--border)',background:'transparent',color:'var(--dark)'}}>←</button>}
+              {shopPage>1&&<button onClick={()=>setShopPage(p=>p-1)} aria-label="Pichhla page" className="relative w-8 h-8 rounded-lg font-bold font-poppins text-sm flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{border:'1.5px solid var(--border)',background:'transparent',color:'var(--dark)'}}>←</button>}
               {pageWindow(totalPages,shopPage).map((p,i)=>p==='…' ? (
                   <span key={'e'+i} className="w-8 h-8 flex items-center justify-center text-[13px] font-bold" style={{color:'var(--gray)'}}>…</span>
                 ) : (
                   <button key={p} onClick={()=>setShopPage(p)} aria-label={`Page ${p}`} aria-current={shopPage===p?'page':undefined}
-                    className="w-8 h-8 rounded-lg text-[13px] font-bold font-poppins flex items-center justify-center"
+                    className="relative w-8 h-8 rounded-lg text-[13px] font-bold font-poppins flex items-center justify-center after:absolute after:content-[''] after:-inset-1"
                     style={{border:`1.5px solid ${shopPage===p?'var(--primary)':'var(--border)'}`,background:shopPage===p?'var(--primary-dark)':'transparent',color:shopPage===p?'#fff':'var(--gray)'}}>
                     {p}
                   </button>
                 ))}
-              {shopPage<totalPages&&<button onClick={()=>setShopPage(p=>p+1)} aria-label="Agla page" className="w-8 h-8 rounded-lg font-bold font-poppins text-sm text-white flex items-center justify-center" style={{border:'1.5px solid var(--primary-dark)',background:'var(--primary-dark)'}}>→</button>}
+              {shopPage<totalPages&&<button onClick={()=>setShopPage(p=>p+1)} aria-label="Agla page" className="relative w-8 h-8 rounded-lg font-bold font-poppins text-sm text-white flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{border:'1.5px solid var(--primary-dark)',background:'var(--primary-dark)'}}>→</button>}
             </div>
           )}
         </div>
@@ -2424,9 +2429,10 @@ export default function App(){
                 <input ref={desktopSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
                   spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
                   onClick={()=>{if(searchDisabled)showToast('Pehle yeh kaam poora karein 🙏');}}
+                  onKeyDown={e=>{if(e.key==='Escape'&&search&&!searchDisabled){e.preventDefault();clearSearch(desktopSearchRef);}}}
                   onChange={e=>{setSearch(e.target.value);setPage('shop');setShopPage(1);}}
                   className="search-input flex-1 bg-transparent text-sm font-poppins outline-none" style={{color:'var(--dark)'}}/>
-                {search&&!searchDisabled&&<button aria-label="Search saaf karein" onClick={()=>clearSearch(desktopSearchRef)} style={{color:'#A0AEC0',background:'none'}}>✕</button>}
+                {search&&!searchDisabled&&<button type="button" aria-label="Search saaf karein" onClick={()=>clearSearch(desktopSearchRef)} className="flex-shrink-0 flex items-center justify-center min-w-8 min-h-8 -my-1 rounded-full" style={{color:'#A0AEC0',background:'none'}}><span aria-hidden="true">✕</span></button>}
               </div>
             </div>
 
@@ -2471,9 +2477,10 @@ export default function App(){
               <input ref={mobileSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
                 spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
                 onClick={()=>{if(searchDisabled)showToast('Pehle yeh kaam poora karein 🙏');}}
+                onKeyDown={e=>{if(e.key==='Escape'&&search&&!searchDisabled){e.preventDefault();clearSearch(mobileSearchRef);}}}
                 onChange={e=>{setSearch(e.target.value);setPage('shop');setShopPage(1);}}
                 className="search-input flex-1 bg-transparent text-sm font-poppins outline-none" style={{color:'var(--dark)',fontSize:16}}/>
-              {search&&!searchDisabled&&<button aria-label="Search saaf karein" onClick={()=>clearSearch(mobileSearchRef)} style={{color:'#A0AEC0',background:'none'}}>✕</button>}
+              {search&&!searchDisabled&&<button type="button" aria-label="Search saaf karein" onClick={()=>clearSearch(mobileSearchRef)} className="flex-shrink-0 flex items-center justify-center min-w-9 min-h-9 -my-1.5 rounded-full" style={{color:'#A0AEC0',background:'none'}}><span aria-hidden="true">✕</span></button>}
             </div>
           </div>
         </div>
@@ -2614,13 +2621,13 @@ export default function App(){
                 {/* Ek-akshar search par bhi pagination (desktop jaisa hi niyam) */}
                 {!isSearchActive&&totalPages>1&&(
                   <div className="flex justify-center items-center flex-wrap gap-1.5 py-3">
-                    {shopPage>1&&<button onClick={()=>setShopPage(p=>p-1)} aria-label="Pichhla page" className="px-3 py-2 rounded-lg font-bold font-poppins text-sm" style={{border:'1.5px solid var(--border)',background:'transparent',color:'var(--dark)'}}>←</button>}
+                    {shopPage>1&&<button onClick={()=>setShopPage(p=>p-1)} aria-label="Pichhla page" className="relative px-3 py-2 rounded-lg font-bold font-poppins text-sm after:absolute after:content-[''] after:-inset-y-1 after:-inset-x-[3px]" style={{border:'1.5px solid var(--border)',background:'transparent',color:'var(--dark)'}}>←</button>}
                     {pageWindow(totalPages,shopPage).map((p,i)=>p==='…' ? (
                       <span key={'e'+i} className="px-1 text-sm font-bold" style={{color:'var(--gray)'}}>…</span>
                     ) : (
-                      <button key={p} onClick={()=>setShopPage(p)} aria-label={`Page ${p}`} aria-current={shopPage===p?'page':undefined} className="w-9 h-9 rounded-lg text-[13px] font-bold font-poppins flex items-center justify-center" style={{border:`1.5px solid ${shopPage===p?'var(--primary)':'var(--border)'}`,background:shopPage===p?'var(--primary-dark)':'transparent',color:shopPage===p?'#fff':'var(--gray)'}}>{p}</button>
+                      <button key={p} onClick={()=>setShopPage(p)} aria-label={`Page ${p}`} aria-current={shopPage===p?'page':undefined} className="relative w-9 h-9 rounded-lg text-[13px] font-bold font-poppins flex items-center justify-center after:absolute after:content-[''] after:-inset-y-1 after:-inset-x-[3px]" style={{border:`1.5px solid ${shopPage===p?'var(--primary)':'var(--border)'}`,background:shopPage===p?'var(--primary-dark)':'transparent',color:shopPage===p?'#fff':'var(--gray)'}}>{p}</button>
                     ))}
-                    {shopPage<totalPages&&<button onClick={()=>setShopPage(p=>p+1)} aria-label="Agla page" className="px-3 py-2 rounded-lg font-bold font-poppins text-sm text-white" style={{border:'1.5px solid var(--primary-dark)',background:'var(--primary-dark)'}}>→</button>}
+                    {shopPage<totalPages&&<button onClick={()=>setShopPage(p=>p+1)} aria-label="Agla page" className="relative px-3 py-2 rounded-lg font-bold font-poppins text-sm text-white after:absolute after:content-[''] after:-inset-y-1 after:-inset-x-[3px]" style={{border:'1.5px solid var(--primary-dark)',background:'var(--primary-dark)'}}>→</button>}
                   </div>
                 )}
               </div>
@@ -2634,7 +2641,7 @@ export default function App(){
                 <div className="relative w-full rounded-t-2xl p-4 overscroll-contain" style={{background:'var(--card-bg)',maxHeight:'80vh',overflowY:'auto'}} onClick={e=>e.stopPropagation()}>
                   <div className="flex items-center justify-between mb-4">
                     <div className="text-sm font-bold font-poppins" style={{color:'var(--dark)'}}>Filters &amp; Sort</div>
-                    <button ref={filterCloseRef} onClick={()=>setFilterDrawerOpen(false)} aria-label="Band karein" className="w-9 h-9 rounded-full flex items-center justify-center"><X size={20} style={{color:'var(--gray)'}}/></button>
+                    <button ref={filterCloseRef} onClick={()=>setFilterDrawerOpen(false)} aria-label="Band karein" className="relative w-9 h-9 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1"><X size={20} style={{color:'var(--gray)'}}/></button>
                   </div>
                   <div className="mb-5">
                     <div className="text-xs font-bold font-poppins mb-2 uppercase tracking-wide" style={{color:'var(--gray)'}}>Sort by</div>
@@ -2713,7 +2720,7 @@ export default function App(){
             <div className="flex items-center justify-between px-5 pt-3 pb-2.5 flex-shrink-0" style={{borderBottom:'1px solid var(--border)'}}>
               <div className="font-extrabold font-poppins text-base" style={{color:'var(--dark)'}}>🛒 Mera Cart ({count} items)</div>
               <button ref={cartCloseRef} aria-label="Cart band karein" onClick={()=>setCartOpen(false)}
-                className="w-9 h-9 rounded-full flex items-center justify-center text-lg" style={{color:'var(--gray)'}}>✕</button>
+                className="relative w-9 h-9 rounded-full flex items-center justify-center text-lg after:absolute after:content-[''] after:-inset-1" style={{color:'var(--gray)'}}>✕</button>
             </div>
             <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-3">
               {cart.length===0
@@ -2770,10 +2777,17 @@ export default function App(){
                 <div className="mt-2 text-[11px] leading-relaxed" style={{color:'var(--muted)'}}>
                   🚚 Delivery: {deliveryChargeText(shopSettings)} — final charge checkout par aapke location se pata chalega.
                 </div>
-                {shopSettings.min_order!=null && total < shopSettings.min_order && <div className="mt-1 text-[11px] font-bold" style={{color:'var(--accent-pink)'}}>⚠️ Minimum order ₹{shopSettings.min_order} hai — ₹{(shopSettings.min_order-total).toFixed(0)} aur add karein.</div>}
+                {shopSettings.min_order!=null && total < shopSettings.min_order && <div id="cart-min-order-note" className="mt-1 text-[11px] font-bold" style={{color:'var(--accent-pink)'}}>⚠️ Minimum order ₹{shopSettings.min_order} hai — ₹{(shopSettings.min_order-total).toFixed(0)} aur add karein.</div>}
                 {shopSettings.min_order!=null && total >= shopSettings.min_order && <div className="mt-1 text-[11px] font-bold" style={{color:'var(--primary-dark)'}}>✅ Minimum order ₹{shopSettings.min_order} poora ho gaya.</div>}
-                <button onClick={goToCheckout} disabled={shopSettings.min_order!=null && total < shopSettings.min_order}
-                  className="w-full text-white font-extrabold font-poppins rounded-2xl py-3.5 text-sm disabled:cursor-not-allowed"
+                {/* disabled ki jagah aria-disabled: minimum order se kam par
+                    button disabled hone se keyboard/screen-reader customer
+                    uspar pahunch hi nahi paata tha aur wajah bhi nahi milti
+                    thi. Guard wahi hai — kam par checkout nahi khulta,
+                    sirf wajah ka toast dikhta hai. */}
+                <button aria-disabled={shopSettings.min_order!=null && total < shopSettings.min_order}
+                  aria-describedby={(shopSettings.min_order!=null && total < shopSettings.min_order)?'cart-min-order-note':undefined}
+                  onClick={()=>{if(shopSettings.min_order!=null && total < shopSettings.min_order){showToast(`Minimum order ₹${shopSettings.min_order} hai — ₹${(shopSettings.min_order-total).toFixed(0)} aur add karein 🙏`);return;}goToCheckout();}}
+                  className={`w-full text-white font-extrabold font-poppins rounded-2xl py-3.5 text-sm ${(shopSettings.min_order!=null && total < shopSettings.min_order)?'cursor-not-allowed':''}`}
                   style={{background:'linear-gradient(135deg, var(--primary), var(--primary-dark))',boxShadow:'0 6px 16px rgba(211,47,47,0.35)',color:'var(--on-primary)',opacity:(shopSettings.min_order!=null && total < shopSettings.min_order)?0.55:1}}>
                   {user?`Checkout — ₹${total.toFixed(0)} →`:'Login & Checkout →'}
                 </button>

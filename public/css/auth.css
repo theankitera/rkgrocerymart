@@ -358,15 +358,21 @@ body {
 
 .pass-toggle {
   position: absolute;
-  right: 12px;
+  /* Tap area 40px (pehle 32px — mobile par galti se paas tap hota tha).
+     right 4px + 40px chaudi = input ke paddingRight 44 ke andar hi rehti
+     hai, isliye password text ke upar nahi aati. */
+  right: 4px;
   background: none;
   border: none;
   cursor: pointer;
   font-size: 1rem;
   color: var(--light-gray);
   padding: 6px;
-  min-width: 32px;
-  min-height: 32px;
+  min-width: 40px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 6px;
   transition: color 0.2s;
   line-height: 1;

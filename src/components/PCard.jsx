@@ -94,12 +94,13 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
         )}
         {/* ❤️ Wishlist heart — top-right. Guest par login modal khulta hai
             (App.jsx me onWishlist decide karta hai). stopPropagation taaki
-            card ka detail-open click na chale. */}
+            card ka detail-open click na chale. Dikhne mein 32px, after
+            pseudo se tap area 40px — photo/layout bilkul nahi hilta. */}
         {onWishlist&&(
           <button
             aria-label={wished?`${displayName||'Product'} wishlist se hatao`:`${displayName||'Product'} wishlist mein jodo`} aria-pressed={!!wished}
             onClick={e=>{e.stopPropagation();onWishlist(p);}}
-            className="absolute top-2 right-2 z-10 w-8 h-8 rounded-full flex items-center justify-center transition-transform active:scale-90 hover:scale-110"
+            className="absolute top-2 right-2 z-10 w-8 h-8 rounded-full flex items-center justify-center transition-transform active:scale-90 hover:scale-110 after:absolute after:content-[''] after:-inset-1"
             style={{
               background: wished?'var(--tint-red-bg)':'var(--card-bg)',
               border:'1px solid '+ (wished?'var(--tint-red-border)':'var(--border)'),
@@ -142,14 +143,19 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
               className="flex-shrink-0 text-[11px] font-bold font-poppins px-3 py-2 rounded-lg text-white transition-transform active:scale-95"
               style={{background:'var(--primary-dark)',minHeight:32}}>ADD</button>
             :<div className="flex-shrink-0 flex items-center gap-1 rounded-lg px-1 py-0.5" style={{background:'var(--primary-light)'}} onClick={e=>e.stopPropagation()}>
+              {/* Tap area: button dikhne mein 24px hi hai (card ki chaudi
+                  price ke saath bandhi hai, bada karne se daam wrap hota),
+                  lekin after pseudo se ungli ka area ~28x40px hai — layout
+                  bilkul nahi hilta. Upar-neeche ka hissa row ke padding
+                  mein aata hai, bahar wala kinara pill ke andar hi hai. */}
               <button ref={minusBtnRef} aria-label={`${displayName} ki quantity kam karein`} onClick={e=>{if(inC.qty<=1)queueFocus('add',e);updQty(p.id,-1,null,lineKey);}}
-                className="w-6 h-6 flex items-center justify-center font-bold text-sm bg-transparent" style={{color:'var(--primary-dark)'}}>−</button>
+                className="relative w-6 h-6 flex items-center justify-center font-bold text-sm bg-transparent after:absolute after:content-[''] after:-inset-y-2 after:-left-1 after:right-0" style={{color:'var(--primary-dark)'}}>−</button>
               <span className="text-xs font-bold font-poppins w-3 text-center" style={{color:'var(--primary-dark)'}}>{inC.qty}</span>
               {/* disabled ki jagah aria-disabled: stock-max par button disabled
                   hote hi uspar rakha keyboard focus body par gir jaata tha.
                   Click guard (!atMax) pehle jaisa hi hai. */}
               <button ref={plusBtnRef} aria-label={`${displayName} ki quantity badhayein`} aria-disabled={!!atMax} onClick={()=>!atMax&&updQty(p.id,1,displayStock,lineKey)}
-                className={`w-6 h-6 flex items-center justify-center font-bold text-sm bg-transparent ${atMax?'opacity-40':''}`} style={{color:'var(--primary-dark)'}}>+</button>
+                className={`relative w-6 h-6 flex items-center justify-center font-bold text-sm bg-transparent after:absolute after:content-[''] after:-inset-y-2 after:left-0 after:-right-1 ${atMax?'opacity-40':''}`} style={{color:'var(--primary-dark)'}}>+</button>
             </div>
           )}
         </div>

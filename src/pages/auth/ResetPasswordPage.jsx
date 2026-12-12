@@ -138,7 +138,7 @@ export default function ResetPasswordPage() {
                 <input className="field-input" type={showPw1 ? 'text' : 'password'} autoComplete="new-password" id="rp-pass1" name="newPassword"
                   placeholder="Naya strong password" value={newPass} aria-invalid={errField==='newPass'?true:undefined} aria-describedby={errField==='newPass'?'auth-error':undefined} onChange={e => { setNewPass(e.target.value); if (errField==='newPass') setErrField(''); }}
                   style={{paddingRight:44}}/>
-                <button className="pass-toggle" type="button" aria-label={showPw1 ? 'Password chhupayein' : 'Password dikhayein'} onClick={() => setShowPw1(v => !v)}>
+                <button className="pass-toggle" type="button" aria-label={showPw1 ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw1} onClick={() => setShowPw1(v => !v)}>
                   {showPw1 ? '🙈' : '👁️'}
                 </button>
               </div>
@@ -162,7 +162,7 @@ export default function ResetPasswordPage() {
                 <input className="field-input" type={showPw2 ? 'text' : 'password'} autoComplete="new-password" id="rp-pass2" name="confirmPassword"
                   placeholder="Wahi password dobara" value={confirm} aria-invalid={errField==='confirm'?true:undefined} aria-describedby={errField==='confirm'?'auth-error':undefined} onChange={e => { setConfirm(e.target.value); if (errField==='confirm') setErrField(''); }}
                   style={{paddingRight:44}}/>
-                <button className="pass-toggle" type="button" aria-label={showPw2 ? 'Password chhupayein' : 'Password dikhayein'} onClick={() => setShowPw2(v => !v)}>
+                <button className="pass-toggle" type="button" aria-label={showPw2 ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw2} onClick={() => setShowPw2(v => !v)}>
                   {showPw2 ? '🙈' : '👁️'}
                 </button>
               </div>
