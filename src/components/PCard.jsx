@@ -150,7 +150,12 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
                   mein aata hai, bahar wala kinara pill ke andar hi hai. */}
               <button ref={minusBtnRef} aria-label={`${displayName} ki quantity kam karein`} onClick={e=>{if(inC.qty<=1)queueFocus('add',e);updQty(p.id,-1,null,lineKey);}}
                 className="relative w-6 h-6 flex items-center justify-center font-bold text-sm bg-transparent after:absolute after:content-[''] after:-inset-y-2 after:-left-1 after:right-0" style={{color:'var(--primary-dark)'}}>−</button>
-              <span className="text-xs font-bold font-poppins w-3 text-center" style={{color:'var(--primary-dark)'}}>{inC.qty}</span>
+              {/* aria-live: +/- dabane par nayi quantity screen reader ko
+                  khud sunai de — pehle number chup-chaap badal jaata tha,
+                  announcement sirf stock-max toast par hota tha. sr-only
+                  naam isliye taaki sirf "2" ki jagah product ke saath
+                  quantity samajh aaye; dikhne mein number waisa hi. */}
+              <span aria-live="polite" aria-atomic="true" className="text-xs font-bold font-poppins w-3 text-center" style={{color:'var(--primary-dark)'}}><span className="sr-only">{displayName} quantity </span>{inC.qty}</span>
               {/* disabled ki jagah aria-disabled: stock-max par button disabled
                   hote hi uspar rakha keyboard focus body par gir jaata tha.
                   Click guard (!atMax) pehle jaisa hi hai. */}

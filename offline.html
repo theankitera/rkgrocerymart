@@ -82,16 +82,21 @@
 </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="cart-icon">🛒</div>
+  <!-- A11y: main landmark (baaki pages par hai, yahan div tha — screen-reader
+       user ko seedha content par jaane ka landmark nahi milta tha); status
+       par role=status/aria-live taaki connection wapas aane ki khabar
+       screen reader khud sunaye (pehle text chup-chaap badal jaata tha);
+       sajawati emoji aria-hidden taaki "shopping cart" na padha jaye. -->
+  <main class="wrap">
+    <div class="cart-icon" aria-hidden="true">🛒</div>
     <h1>Internet Connection Nahi Hai</h1>
     <p>
       Lagta hai aap offline hain. Kuch pages pehle se save hain unhe dekh sakte hain,
       lekin naya data load karne ke liye internet wapas chahiye.
     </p>
-    <button class="retry-btn" onclick="window.location.reload()">🔄 Dobara Try Karein</button>
-    <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Offline</span></div>
-  </div>
+    <button class="retry-btn" onclick="window.location.reload()"><span aria-hidden="true">🔄</span> Dobara Try Karein</button>
+    <div class="status" role="status" aria-live="polite"><span class="dot" id="statusDot" aria-hidden="true"></span><span id="statusText">Offline</span></div>
+  </main>
 
   <script>
     function updateStatus() {

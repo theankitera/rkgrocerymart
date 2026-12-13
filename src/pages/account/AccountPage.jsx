@@ -36,9 +36,13 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0) {
 }
 
 /* ─── helpers (unchanged) ─────────────────── */
-const fmt      = n => '₹' + Number(n).toLocaleString('en-IN');
-const fmtTime  = d => new Date(d).toLocaleString('en-IN', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
-const memberSince = d => { const dt=new Date(d); return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][dt.getMonth()]+' '+dt.getFullYear(); };
+// Bug fix: DB se amount/date missing ya galat format mein ho to account page
+// par '₹NaN', 'Invalid Date', '1 Jan 1970' (new Date(null) epoch hai) ya
+// 'undefined NaN' (profile fallback mein created_at hota hi nahi) dikhta tha.
+// Ab aisi value par '—' / khaali dikhega; sahi value par display bilkul waisa hi.
+const fmt      = n => (n==null||n===''||!Number.isFinite(Number(n))) ? '—' : '₹' + Number(n).toLocaleString('en-IN');
+const fmtTime  = d => { const dt=d?new Date(d):null; return (dt&&!Number.isNaN(dt.getTime())) ? dt.toLocaleString('en-IN', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : ''; };
+const memberSince = d => { const dt=d?new Date(d):null; return (dt&&!Number.isNaN(dt.getTime())) ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][dt.getMonth()]+' '+dt.getFullYear() : '—'; };
 const loyaltyLevel = n => {
   if (n>=50) return { label:'🥇 Gold Member' };
   if (n>=20) return { label:'🥈 Silver Member' };
@@ -48,6 +52,19 @@ const loyaltyLevel = n => {
 const statusLabel = s => ({ pending:'Pending', confirmed:'Confirmed', packed:'Pack ho gaya', out_for_delivery:'Out for Delivery', delivered:'Delivered', cancelled:'Cancelled', returned:'Wapas', pending_payment:'Payment baaki' }[s]||s);
 const notifColor  = t => ({ offer:'var(--tint-pink-bg)', order:'var(--tint-blue-bg)', delivery:'var(--tint-purple-bg)', stock:'var(--tint-neutral-bg)', system:'var(--tint-neutral-bg)' }[t]||'var(--tint-neutral-bg)');
 const notifIcon   = t => ({ offer:'🎁', order:'📦', delivery:'🚴', stock:'📢', system:'ℹ️' }[t]||'🔔');
+// A11y: aria-modal modal ke andar Tab focus trap (cart drawer/AuthModal
+// jaisa) — order-detail aur Change Password modal mein Escape/scroll-lock
+// tha lekin Tab aakhiri button ke baad peeche wali page par nikal jaata
+// tha, keyboard customer overlay ke peeche ghumta rehta tha.
+const trapTabKey = (e, el) => {
+  if (!el) return;
+  const f = [...el.querySelectorAll('button,input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])')]
+    .filter(n => !n.disabled && n.getClientRects().length);
+  if (!f.length) return;
+  if (!el.contains(document.activeElement)) { e.preventDefault(); (e.shiftKey ? f[f.length-1] : f[0]).focus(); }
+  else if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length-1].focus(); }
+  else if (!e.shiftKey && document.activeElement === f[f.length-1]) { e.preventDefault(); f[0].focus(); }
+};
 const addrIcon    = l => { const s=(l||'').toLowerCase(); if(s.includes('home')) return '🏠'; if(s.includes('office')||s.includes('work')) return '🏢'; return '📍'; };
 
 const TABS = [
@@ -226,12 +243,13 @@ function OrderRow({ o, onClick, onReorder, ariaLabel }) {
 /* ─── Orders Tab ──────────────────────────── */
 function OrdersTab({ state, showToast, setState }) {
   const [modal, setModal] = useState(null);
+  const orderModalRef = useRef(null);
   // A11y: order-detail modal Escape se band ho (baaki modals jaisa).
   // Modal khula ho to peeche ki page scroll na ho (AuthModal/cart drawer
   // jaisa) — mobile par modal scroll karte-karte background hil jaata tha.
   useEffect(()=>{
     if(!modal)return;
-    const h=e=>{if(e.key==='Escape')setModal(null);};
+    const h=e=>{if(e.key==='Escape')setModal(null);else if(e.key==='Tab')trapTabKey(e,orderModalRef.current);};
     window.addEventListener('keydown',h);
     const prev=document.body.style.overflow;
     document.body.style.overflow='hidden';
@@ -465,7 +483,7 @@ function OrdersTab({ state, showToast, setState }) {
       )}
 
       {modal && (
-        <div className="fixed inset-0 z-[90] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-label={`Order ${modal.o.order_number} details`} onClick={()=>setModal(null)}>
+        <div ref={orderModalRef} className="fixed inset-0 z-[90] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-label={`Order ${modal.o.order_number} details`} onClick={()=>setModal(null)}>
           <div className="absolute inset-0" style={{background:'rgba(15,23,42,0.55)'}}/>
           <div onClick={e=>e.stopPropagation()} className="relative w-full md:w-[520px] max-h-[88vh] overflow-y-auto overscroll-contain rounded-t-2xl md:rounded-2xl" style={{background:'var(--card-bg)'}}>
             <div className="flex items-center justify-between px-5 py-4 sticky top-0 z-10" style={{background:'var(--card-bg)', borderBottom:'1px solid var(--border)'}}>
@@ -1465,12 +1483,13 @@ function ChangePasswordModal({ onClose, showToast }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [errField, setErrField] = useState(''); // 'cur' | 'pw' | 'pw2' (aria-invalid ke liye)
+  const pwModalRef = useRef(null);
   // A11y: password modal Escape se band ho (baaki modals jaisa).
   // Modal khula ho to peeche ki page scroll na ho (AuthModal/cart drawer
   // jaisa); modal ke andar apna scroll hai isliye chhoti screen/keyboard
   // par bhi submit button tak pahuncha ja sakta hai.
   useEffect(()=>{
-    const h=e=>{if(e.key==='Escape')onClose();};
+    const h=e=>{if(e.key==='Escape')onClose();else if(e.key==='Tab')trapTabKey(e,pwModalRef.current);};
     window.addEventListener('keydown',h);
     const prev=document.body.style.overflow;
     document.body.style.overflow='hidden';
@@ -1508,7 +1527,7 @@ function ChangePasswordModal({ onClose, showToast }) {
   const inputStyle = { width:'100%', background:'var(--light)', border:'1.5px solid var(--border)', borderRadius:12, padding:'10px 12px', fontSize:13, fontFamily:'Poppins', color:'var(--dark)', outline:'none' };
 
   return (
-    <div className="fixed inset-0 z-[95] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-label="Change Password" onClick={onClose}
+    <div ref={pwModalRef} className="fixed inset-0 z-[95] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-label="Change Password" onClick={onClose}
       style={{ background:'rgba(0,0,0,0.5)' }}>
       <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-sm max-h-[92vh] overflow-y-auto overscroll-contain p-5" style={{ background:'var(--card-bg)' }} onClick={e=>e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
@@ -1895,7 +1914,7 @@ export default function AccountPage() {
         </button>
         <span className="text-sm font-extrabold font-poppins flex-1" style={{color:'var(--dark)'}}>My Account</span>
         <a href="index.html" className="flex items-center gap-2 text-lg font-black font-poppins" style={{color:'var(--primary)'}}>
-          <SafeImg src="/icons/rk-logo.svg" alt="RK Grocery Mart" style={{width:30,height:30,borderRadius:9}}/> RK Grocery Mart
+          <SafeImg src="/icons/rk-logo.svg" alt="" style={{width:30,height:30,borderRadius:9}}/> RK Grocery Mart
         </a>
       </div>
 

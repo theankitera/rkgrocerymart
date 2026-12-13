@@ -1,0 +1,9 @@
+# RK Grocery Mart — sirf public pages index hon.
+# Login/account jaise private pages par noindex meta hai; unhe yahan
+# Disallow nahi kiya gaya taaki crawler page padhkar noindex dekh sake
+# (Disallow karne par sirf URL index mein reh sakta hai).
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://rkgrocerymart.vercel.app/sitemap.xml

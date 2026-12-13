@@ -305,7 +305,10 @@ function AdStripSection({strip,onAdClick}){
     let iv=null;
     const boot=setTimeout(()=>{
       iv=setInterval(()=>{
-        if(pausedRef.current||focusPausedRef.current)return;
+        // Tab chhupa ho to strip aage mat badhao — warna wapas aane par
+        // ad kahin aur pahuncha milta tha aur transition ek jhatke mein
+        // chalti thi. Hero banner jaisa hi hidden guard.
+        if(pausedRef.current||focusPausedRef.current||document.hidden)return;
         // Last ad par ho to step nahi — ek hi animation me pos 0 par wapas
         // (poori list left→right ek sath), warna ek-ek step aage.
         const sweep=posRef.current>=maxPos;
@@ -467,13 +470,18 @@ function DesktopSidebar({allCats,activeCatId,catEmoji,onPick,counts}){
 // '08:00' jaise 24h time ko '8:00 AM' mein badlo (footer timings). Module level
 // par hai kyunki Footer App ke bahar define hai — App ke andar hota to Footer
 // ko dikhta hi nahi (wahi blank-page bug tha).
-const fmtT=t=>{ if(!t) return ''; const m=String(t).match(/^(\d{1,2}):(\d{2})/); if(!m) return t; let h=+m[1]; const ap=h>=12?'PM':'AM'; h=h%12||12; return h+':'+m[2]+' '+ap; };
+// Admin settings se aaya time sahi 24h format/range mein na ho (jaise '8 AM'
+// ya '99:99') to use jaisa hai waisa mat dikhao — null do, taaki caller bina
+// time wala text dikhaye. Pehle fmtT raw value aur shortH null deta tha,
+// isliye footer/info page par 'subah null se raat null' ban sakta tha.
+const parseT=t=>{ const m=String(t||'').match(/^(\d{1,2}):(\d{2})/); if(!m) return null; const h=+m[1],min=+m[2]; return (h<=23&&min<=59)?{h,min}:null; };
+const fmtT=t=>{ const p=parseT(t); if(!p) return null; const ap=p.h>=12?'PM':'AM'; return (p.h%12||12)+':'+String(p.min).padStart(2,'0')+' '+ap; };
 // '08:00' -> '8', '05:30' -> '5:30', '00:00' -> '12' — Hindi 'subah 5:30 se
 // raat 12' jaise text ke liye. Minutes girane se 5:30 wala time 'subah 5'
 // dikhta tha (galat). Settings na mile to koi hardcoded time nahi dikhana —
 // hoursRange null deta hai aur text bina time ke banta hai.
-const shortH=t=>{ const m=String(t||'').match(/^(\d{1,2}):(\d{2})/); if(!m) return null; const h=+m[1]%12||12; return m[2]==='00'?String(h):h+':'+m[2]; };
-const hoursRange=s=>(s?.open_time&&s?.close_time)?`subah ${shortH(s.open_time)} se raat ${shortH(s.close_time)}`:null;
+const shortH=t=>{ const p=parseT(t); if(!p) return null; const h=p.h%12||12; return p.min===0?String(h):h+':'+String(p.min).padStart(2,'0'); };
+const hoursRange=s=>{ const a=shortH(s?.open_time),b=shortH(s?.close_time); return (a&&b)?`subah ${a} se raat ${b}`:null; };
 // Delivery charge display Admin settings (delivery_radius/delivery_charge) se —
 // wahi tier rule jo delivery-radius.js checkout par lagata hai: 0–5 km FREE,
 // uske baad radius tak delivery_charge. Settings na mile to koi number nahi.
@@ -483,6 +491,20 @@ const deliveryChargeText=s=>{
   if(radius<=5) return `0–${radius} km FREE`;
   return `0–5 km FREE, 5–${radius} km ${charge>0?`₹${charge}`:'FREE'}`;
 };
+// Footer/info pages par phone/email sirf text the — mobile par tap karke
+// call/mail nahi hota tha, number haath se type karna padta tha (support
+// page par tel link pehle se hai). Contact Admin settings se aata hai;
+// sahi 10-digit number na ho to link nahi banta, text jaisa hai waisa.
+function PhoneLink({contact,children}){
+  let d=String(contact||'').replace(/\D/g,'');
+  if(d.length===12&&d.startsWith('91'))d=d.slice(2);
+  else if(d.length===11&&d.startsWith('0'))d=d.slice(1);
+  if(d.length!==10)return <>{children}</>;
+  return <a href={`tel:+91${d}`} style={{color:'inherit',textDecoration:'underline',textUnderlineOffset:2}}>{children}</a>;
+}
+function EmailLink({children}){
+  return <a href="mailto:support@rkgrocerymart.com" style={{color:'inherit',textDecoration:'underline',textUnderlineOffset:2}}>{children}</a>;
+}
 function Footer({shopSettings,onNav}){
   const s=shopSettings;
   const socials=[
@@ -493,10 +515,12 @@ function Footer({shopSettings,onNav}){
   ].filter(Boolean);
   const legal=[{k:'about',l:'About Us'},{k:'privacy',l:'Privacy Policy'},{k:'terms',l:'Terms'},{k:'shipping',l:'Shipping'},{k:'support',l:'Help & Support'}];
   return(
-    <div className="text-center font-poppins px-5 py-6 md:px-6 md:py-8 rounded-none md:rounded-2xl mb-0 md:mb-4"
+    // footer element: pehle div tha, screen reader ko page ka footer
+    // landmark/semantics nahi milta tha. Class/style wahi, dikhne mein same.
+    <footer className="text-center font-poppins px-5 py-6 md:px-6 md:py-8 rounded-none md:rounded-2xl mb-0 md:mb-4"
       style={{background:`linear-gradient(135deg, var(--primary), var(--primary-dark))`,color:'rgba(255,255,255,0.85)',fontSize:'0.78rem',lineHeight:2}}>
       <div className="flex items-center justify-center gap-2.5" style={{marginBottom:8}}>
-        <SafeImg src={s.logo_url||'/icons/rk-logo.svg'} fallbackSrc="/icons/rk-logo.svg" alt={s.shop_name||'RK Grocery Mart'} width={38} height={38} style={{width:38,height:38,borderRadius:12}}/>
+        <SafeImg src={s.logo_url||'/icons/rk-logo.svg'} fallbackSrc="/icons/rk-logo.svg" alt="" width={38} height={38} style={{width:38,height:38,borderRadius:12}}/>
         <div className="text-left">
           <div className="text-white font-extrabold font-poppins" style={{fontSize:'1.15rem',lineHeight:1.1}}>{s.shop_name||'RK Grocery Mart'}</div>
           <div className="text-white/75 font-poppins font-bold" style={{fontSize:'0.7rem'}}>{s.footer_text||'Delivery in 5 minutes'}</div>
@@ -506,8 +530,8 @@ function Footer({shopSettings,onNav}){
         <span className="flex items-center gap-1"><span>⚡</span><span className="text-xs">Fast delivery</span></span>
         <span className="flex items-center gap-1"><span>🌿</span><span className="text-xs">Aapke mohalle ki dukaan</span></span>
       </div>
-      {s.contact&&<div>📞 Call/WhatsApp: {s.contact}</div>}
-      {(s.open_time&&s.close_time)&&<div>⏰ {fmtT(s.open_time)} – {fmtT(s.close_time)}</div>}
+      {s.contact&&<div>📞 Call/WhatsApp: <PhoneLink contact={s.contact}>{s.contact}</PhoneLink></div>}
+      {(fmtT(s.open_time)&&fmtT(s.close_time))&&<div>⏰ {fmtT(s.open_time)} – {fmtT(s.close_time)}</div>}
       {socials.length>0&&(
         <div className="flex items-center justify-center gap-3" style={{margin:'6px 0'}}>
           {socials.map(x=>(
@@ -526,7 +550,7 @@ function Footer({shopSettings,onNav}){
         <MessageCircle size={15}/> Help &amp; Support — RK Mart Assistant
       </a>
       <div style={{marginTop:8,opacity:0.7}}>© {new Date().getFullYear()} {s.shop_name||'RK Grocery Mart'} — {s.footer_text||'Delivery in 5 minutes'}</div>
-    </div>
+    </footer>
   );
 }
 
@@ -835,7 +859,7 @@ function CustomerReviews({reviews=[]}){
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         {list.map((r,idx)=>(
           <div key={r.name+idx} className="rounded-2xl p-4 md:p-5" style={{background:'var(--card-bg)',boxShadow:'0 2px 10px rgba(0,0,0,0.06)'}}>
-            <div className="text-[#B45309] text-sm tracking-tight">{"★★★★★".slice(0,r.stars)}{"☆".repeat(5-r.stars)}</div>
+            <div className="text-[#B45309] text-sm tracking-tight" role="img" aria-label={`5 mein se ${r.stars} star rating`}>{"★★★★★".slice(0,r.stars)}{"☆".repeat(5-r.stars)}</div>
             <p className="mt-2.5 text-xs md:text-[13px] font-poppins leading-relaxed" style={{color:'var(--text)'}}>“{r.text}”</p>
             <div className="mt-3 flex items-center gap-2">
               <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{background:'linear-gradient(135deg,var(--primary),var(--accent-pink))'}}>{r.name[0]}</div>
@@ -1024,7 +1048,7 @@ function AboutBody({s,pc,cc}){
       <IFeatures items={[
         {e:'🌿',t:'100% Fresh Promise',d:'Sabzi, phal aur dairy roz fresh — kharab item 24 ghante ke andar free replace.'},
         {e:'🏷️',t:'Sahi Aur Saaf Pricing',d:'Jo price dikhta hai wahi dete hain — koi hidden charge nahi, last minute par koi surprise nahi.'},
-        {e:'⚡',t:'Bijli Jaisi Fast Delivery',d:(s?.open_time&&s?.close_time)?`${fmtT(s.open_time)} se ${fmtT(s.close_time)} tak — aapka order 20–55 minute mein aapke darwaze par.`:'Aapka order 20–55 minute mein aapke darwaze par.'},
+        {e:'⚡',t:'Bijli Jaisi Fast Delivery',d:(fmtT(s?.open_time)&&fmtT(s?.close_time))?`${fmtT(s.open_time)} se ${fmtT(s.close_time)} tak — aapka order 20–55 minute mein aapke darwaze par.`:'Aapka order 20–55 minute mein aapke darwaze par.'},
       ]}/>
 
       <IHead icon={Users}>Parivaar Humein Kyun Pasand Karte Hain</IHead>
@@ -1041,7 +1065,7 @@ function AboutBody({s,pc,cc}){
         {v:(pc>0?pc+'+':'—'),l:'Products'},
         {v:(cc>0?String(cc):'—'),l:'Categories'},
         {v:'20-55 min',l:'Avg. Delivery'},
-        {v:(s?.open_time&&s?.close_time)?`${fmtT(s.open_time)}–${fmtT(s.close_time)}`:'Roz',l:'Roz Khula'},
+        {v:(fmtT(s?.open_time)&&fmtT(s?.close_time))?`${fmtT(s.open_time)}–${fmtT(s.close_time)}`:'Roz',l:'Roz Khula'},
       ]}/>
 
       <IHead icon={ShieldCheck}>Hamara Vaada</IHead>
@@ -1053,7 +1077,7 @@ function AboutBody({s,pc,cc}){
       ]}/>
 
       <ICall title="Humse Baat Karein" icon={MessageCircle}>
-        Koi sawaal, feedback ya suggestion? Hamari team ko aapse sunna achha lagega. {s?.contact?<>📞 <strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong> · </>:null}📧 <strong>support@rkgrocerymart.com</strong> · ya RK Mart Assistant se seedha chat karein <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>Help &amp; Support</a> page par.
+        Koi sawaal, feedback ya suggestion? Hamari team ko aapse sunna achha lagega. {s?.contact?<>📞 <PhoneLink contact={s.contact}><strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong></PhoneLink> · </>:null}📧 <EmailLink><strong>support@rkgrocerymart.com</strong></EmailLink> · ya RK Mart Assistant se seedha chat karein <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>Help &amp; Support</a> page par.
       </ICall>
     </div>
   );
@@ -1119,7 +1143,7 @@ function PrivacyBody({s}){
       <IP>Hum samay-samay par ye policy update kar sakte hain. Bade badlavon ke liye hum site par saaf notice ya SMS se aapko batayenge. Service use karte rehne ka matlab hai ki aap updated policy se sehmat hain.</IP>
 
       <ICall title="Privacy Ko Lekar Sawaal" icon={Mail}>
-        Apne data ko dekhna, sahi karwana ya delete karwana hai? 📧 Humein email karein <strong>support@rkgrocerymart.com</strong>{s?.contact?<> ya call karein 📞 <strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong></>:null}. Hum aapki request ka jawab 7 working days ke andar denge.
+        Apne data ko dekhna, sahi karwana ya delete karwana hai? 📧 Humein email karein <EmailLink><strong>support@rkgrocerymart.com</strong></EmailLink>{s?.contact?<> ya call karein 📞 <PhoneLink contact={s.contact}><strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong></PhoneLink></>:null}. Hum aapki request ka jawab 7 working days ke andar denge.
       </ICall>
     </div>
   );
@@ -1202,13 +1226,13 @@ function TermsBody({s}){
       <IP>Agar aap in Terms ko todte hain to hum bina notice diye aapka account aur orders rok ya band kar sakte hain. Aap bhi kabhi bhi apna account delete kar sakte hain (baaki orders ya refunds pehle nipta diye jaayenge).</IP>
 
       <IHead icon={FileText}>11. Kanoon &amp; Vivaad (Governing Law)</IHead>
-      <IP>Ye Terms Bharat ke kanoonon ke adheen hain. Koi vivaad ho to pehle dostana baatcheet se suljhane ki koshish hogi — humein <strong style={{color:'var(--dark)'}}>support@rkgrocerymart.com</strong> par sampark karein. Samjhota na ho to vivaad sambandhit Bharatiya adalaton ke adhikar-kshetra mein jaayega.</IP>
+      <IP>Ye Terms Bharat ke kanoonon ke adheen hain. Koi vivaad ho to pehle dostana baatcheet se suljhane ki koshish hogi — humein <EmailLink><strong style={{color:'var(--dark)'}}>support@rkgrocerymart.com</strong></EmailLink> par sampark karein. Samjhota na ho to vivaad sambandhit Bharatiya adalaton ke adhikar-kshetra mein jaayega.</IP>
 
       <IHead icon={FileText}>12. Terms Mein Badlaav</IHead>
       <IP>Hum in Terms ko kabhi bhi update kar sakte hain. Naye badlaav site par publish hote hi lagu ho jaate hain. "Last updated" date dekhkar aap hamesha latest version check kar sakte hain. Site ka istemal jaari rakhne ka matlab hai ki aap updated Terms se sehmat hain.</IP>
 
       <ICall title="In Terms Ke Baare Mein Sawaal Hai?" icon={HelpCircle}>
-        Koi sawaal ho to order karne se pehle pooch lein — humein samjhane mein khushi hogi. {s?.contact?<>📞 <strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong> · </>:null}📧 <strong>support@rkgrocerymart.com</strong> · ya hamare <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>Help &amp; Support</a> page par.
+        Koi sawaal ho to order karne se pehle pooch lein — humein samjhane mein khushi hogi. {s?.contact?<>📞 <PhoneLink contact={s.contact}><strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong></PhoneLink> · </>:null}📧 <EmailLink><strong>support@rkgrocerymart.com</strong></EmailLink> · ya hamare <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>Help &amp; Support</a> page par.
       </ICall>
     </div>
   );
@@ -1223,7 +1247,7 @@ function ShippingBody({s}){
       <ITable
         head={['Service','Details','Charges']}
         rows={[
-          ['⏱️ Standard Delivery',(s?.open_time&&s?.close_time)?`20–55 minute (avg.), ${fmtT(s.open_time)} – ${fmtT(s.close_time)}`:'20–55 minute (avg.)',deliveryChargeText(s)],
+          ['⏱️ Standard Delivery',(fmtT(s?.open_time)&&fmtT(s?.close_time))?`20–55 minute (avg.), ${fmtT(s.open_time)} – ${fmtT(s.close_time)}`:'20–55 minute (avg.)',deliveryChargeText(s)],
           ['🛒 Minimum order',s?.min_order?`₹${s.min_order} se kam ka order nahi liya jaata`:'Minimum order checkout par dikh jaayega',s?.min_order?`₹${s.min_order}`:'—'],
           ['📍 Delivery area',Number(s?.delivery_radius)>0?`Dukaan se ${s.delivery_radius} km ke andar`:'Delivery area checkout par pata chalega','Distance ke hisaab se'],
           ['⏰ Delivery time','Order karne ke baad aam taur par 20–55 minute','Same-day delivery'],
@@ -1288,7 +1312,7 @@ function ShippingBody({s}){
       ]}/>
 
       <ICall title="Delivery Mein Madad Chahiye?" icon={Truck}>
-        Order status, address badlaav — kuch bhi. {s?.contact?<>📞 <strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong> · </>:null}📧 <strong>support@rkgrocerymart.com</strong> · ya kuch bhi poochhein{hoursRange(s)?' ('+hoursRange(s)+')':''} <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>RK Mart Assistant chat</a> par.
+        Order status, address badlaav — kuch bhi. {s?.contact?<>📞 <PhoneLink contact={s.contact}><strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong></PhoneLink> · </>:null}📧 <EmailLink><strong>support@rkgrocerymart.com</strong></EmailLink> · ya kuch bhi poochhein{hoursRange(s)?' ('+hoursRange(s)+')':''} <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>RK Mart Assistant chat</a> par.
       </ICall>
     </div>
   );
@@ -1406,6 +1430,8 @@ export default function App(){
   // Drawer/sheet focus management ke refs (neeche effect dekho).
   const cartCloseRef=useRef(null);
   const filterCloseRef=useRef(null);
+  const cartDrawerRef=useRef(null);
+  const filterSheetRef=useRef(null);
   const drawerPrevFocusRef=useRef(null);
   // Cart drawer mein keyboard se minus@1 ya Save for Later dabane par woh
   // line (aur uspar rakha focus wala button) DOM se hat jaata tha — focus
@@ -1528,7 +1554,15 @@ export default function App(){
     const applyHash=()=>{
       const h=window.location.hash;
       if(h==='#shop'){setPage('shop');setActiveCatId('all');setSearch('');setShopPage(1);}
-      if(h==='#cart'){setCartOpen(true);}
+      if(h==='#cart'){
+        setCartOpen(true);
+        // #cart ek baar ka deep-link hai (PWA shortcut / account bottom-nav):
+        // cart kholkar hash URL se hata do, warna cart band karke refresh
+        // karne par band kiya hua cart dobara khul jaayega (?action=cart
+        // ke liye neeche yahi safai pehle se hai, hash wala reh gaya tha).
+        // #shop/legal hash page ki pehchan hai, woh jaisa hai waisa rehta hai.
+        try{window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search);}catch(e){}
+      }
       // Legal/info pages bhi deep-link ho sakte hain (index.html#about etc.)
       const legalHash=h.replace('#','');
       if(['about','privacy','terms','shipping'].includes(legalHash)) setPage(legalHash);
@@ -1551,9 +1585,23 @@ export default function App(){
   },[]);
 
   // Esc se cart drawer / filter sheet band karo (keyboard users ke liye).
+  // Tab bhi drawer/sheet ke andar hi ghume (focus trap, AuthModal jaisa) —
+  // dono aria-modal hain lekin Tab aakhiri button ke baad peeche wali page
+  // par nikal jaata tha, keyboard customer overlay ke peeche ghumta rehta
+  // tha aur focus dikhta bhi nahi tha.
   useEffect(()=>{
     if(!cartOpen&&!filterDrawerOpen)return;
-    const h=e=>{if(e.key==='Escape'){setCartOpen(false);setFilterDrawerOpen(false);}};
+    const h=e=>{
+      if(e.key==='Escape'){setCartOpen(false);setFilterDrawerOpen(false);return;}
+      if(e.key!=='Tab')return;
+      const el=cartOpen?cartDrawerRef.current:filterSheetRef.current;
+      if(!el)return;
+      const f=[...el.querySelectorAll('button,input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])')].filter(n=>!n.disabled&&n.offsetParent!==null);
+      if(!f.length)return;
+      if(!el.contains(document.activeElement)){e.preventDefault();(e.shiftKey?f[f.length-1]:f[0]).focus();}
+      else if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f[f.length-1].focus();}
+      else if(!e.shiftKey&&document.activeElement===f[f.length-1]){e.preventDefault();f[0].focus();}
+    };
     window.addEventListener('keydown',h);
     return()=>window.removeEventListener('keydown',h);
   },[cartOpen,filterDrawerOpen]);
@@ -1840,6 +1888,13 @@ export default function App(){
     const onFocusIn=()=>pause('focus');
     // Focus carousel ke andar hi dusre button par jaaye to pause bana rahe.
     const onFocusOut=(e)=>{if(el&&e.relatedTarget&&el.contains(e.relatedTarget))return;resume('focus');};
+    // Tab chhupa ho (dusra tab/app) to auto-rotate pause: interval
+    // throttled hokar bhi chalta rehta tha, isliye wapas aane par slide
+    // kahin aur pahuncha milta tha aur scroll-sync smooth-scroll karke
+    // use dikhata tha. Wapas dikhne par wahin se fresh 4s chalega.
+    const onVisibility=()=>{if(document.hidden)pause('hidden');else resume('hidden');};
+    document.addEventListener('visibilitychange',onVisibility);
+    if(document.hidden)pause('hidden');
     if(el){
       el.addEventListener('touchstart',onTouchStart,{passive:true});
       el.addEventListener('touchend',onTouchEnd,{passive:true});
@@ -1849,7 +1904,7 @@ export default function App(){
       el.addEventListener('focusin',onFocusIn);
       el.addEventListener('focusout',onFocusOut);
     }
-    return()=>{clearInterval(t);if(el){el.removeEventListener('touchstart',onTouchStart);el.removeEventListener('touchend',onTouchEnd);el.removeEventListener('touchcancel',onTouchEnd);el.removeEventListener('mouseenter',onMouseEnter);el.removeEventListener('mouseleave',onMouseLeave);el.removeEventListener('focusin',onFocusIn);el.removeEventListener('focusout',onFocusOut);}};
+    return()=>{clearInterval(t);document.removeEventListener('visibilitychange',onVisibility);if(el){el.removeEventListener('touchstart',onTouchStart);el.removeEventListener('touchend',onTouchEnd);el.removeEventListener('touchcancel',onTouchEnd);el.removeEventListener('mouseenter',onMouseEnter);el.removeEventListener('mouseleave',onMouseLeave);el.removeEventListener('focusin',onFocusIn);el.removeEventListener('focusout',onFocusOut);}};
   },[banners.length]);
 
   // Keep carousel scroll position in sync with bannerIdx (fixes auto-rotate not scrolling).
@@ -2413,7 +2468,7 @@ export default function App(){
             {/* Logo + location */}
             <div className="min-w-0">
               <button onClick={()=>setPage('home')} className="relative flex items-center gap-2 text-left after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 md:after:inset-y-0" style={{background:'none'}}>
-                <SafeImg src={shopSettings.logo_url||'/icons/rk-logo.svg'} fallbackSrc="/icons/rk-logo.svg" alt={shopSettings.shop_name||'RK Grocery Mart'} width={36} height={36} className="w-9 h-9 md:w-10 md:h-10 rounded-xl flex-shrink-0"/>
+                <SafeImg src={shopSettings.logo_url||'/icons/rk-logo.svg'} fallbackSrc="/icons/rk-logo.svg" alt="" width={36} height={36} className="w-9 h-9 md:w-10 md:h-10 rounded-xl flex-shrink-0"/>
                 <span className="flex flex-col min-w-0">
                   <span className="text-[13px] sm:text-base md:text-lg font-extrabold font-poppins leading-none truncate" style={{color:'var(--dark)'}}><MultiColorName name={shopSettings.shop_name||'RK Grocery Mart'}/></span>
                   <span className="text-[8px] sm:text-[9px] md:text-[10px] font-poppins font-extrabold mt-0.5 truncate" style={{color:'var(--dark)'}}>{shopSettings.footer_text||(<><span>Delivery in </span><span style={{color:'var(--primary)',fontWeight:900}}>5 minutes</span></>)}</span>
@@ -2636,7 +2691,7 @@ export default function App(){
 
             {/* Mobile filter/sort bottom sheet (Module 4) */}
             {filterDrawerOpen&&(
-              <div className="fixed inset-0 z-[1010] flex items-end md:hidden" role="dialog" aria-modal="true" aria-label="Filters aur sort" onClick={()=>setFilterDrawerOpen(false)}>
+              <div ref={filterSheetRef} className="fixed inset-0 z-[1010] flex items-end md:hidden" role="dialog" aria-modal="true" aria-label="Filters aur sort" onClick={()=>setFilterDrawerOpen(false)}>
                 <div className="absolute inset-0" style={{background:'rgba(0,0,0,0.4)'}}/>
                 <div className="relative w-full rounded-t-2xl p-4 overscroll-contain" style={{background:'var(--card-bg)',maxHeight:'80vh',overflowY:'auto'}} onClick={e=>e.stopPropagation()}>
                   <div className="flex items-center justify-between mb-4">
@@ -2715,7 +2770,7 @@ export default function App(){
       {cartOpen&&(
         <>
           <div className="drawer-bg" onClick={()=>setCartOpen(false)}/>
-          <div className="cart-drawer flex flex-col" role="dialog" aria-modal="true" aria-label="Mera cart" style={{background:'var(--card-bg)'}}>
+          <div ref={cartDrawerRef} className="cart-drawer flex flex-col" role="dialog" aria-modal="true" aria-label="Mera cart" style={{background:'var(--card-bg)'}}>
             <div className="w-10 h-1 rounded-full mx-auto mt-3 flex-shrink-0" style={{background:'var(--border)'}}/>
             <div className="flex items-center justify-between px-5 pt-3 pb-2.5 flex-shrink-0" style={{borderBottom:'1px solid var(--border)'}}>
               <div className="font-extrabold font-poppins text-base" style={{color:'var(--dark)'}}>🛒 Mera Cart ({count} items)</div>
@@ -2754,7 +2809,10 @@ export default function App(){
                       <div className="flex items-center rounded-lg flex-shrink-0" style={{border:'1.5px solid var(--primary)'}}>
                         <button data-cart-minus aria-label={`${i.name} ki quantity kam karein`} onClick={e=>{if(i.qty<=1)queueCartFocus(i.k||i.id,idx,e);updQty(i.id,-1,null,i.k||i.id);}}
                           className="relative w-9 h-9 rounded-l-[7px] flex items-center justify-center text-white font-bold after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0" style={{background:'var(--primary-dark)'}}>−</button>
-                        <span className="w-6 text-center text-xs font-bold font-poppins" style={{color:'var(--dark)'}}>{i.qty}</span>
+                        {/* aria-live: +/- par nayi quantity screen reader
+                            ko sunai de (PCard jaisa hi); dikhne mein
+                            number waisa hi. */}
+                        <span aria-live="polite" aria-atomic="true" className="w-6 text-center text-xs font-bold font-poppins" style={{color:'var(--dark)'}}><span className="sr-only">{i.name} quantity </span>{i.qty}</span>
                         {/* disabled ki jagah aria-disabled: stock-max par button
                             disabled hote hi uspar rakha keyboard focus body
                             par gir jaata tha. Click guard (!atMax) waisa hi. */}
@@ -2801,7 +2859,10 @@ export default function App(){
            NOTE: the outer element KEEPS the "bottom-nav" class — ananya-ai.js
            does `querySelector('.bottom-nav')` to position the chat widget
            above it, so this class name must never be removed. */}
-      <div className="bottom-nav flex" style={{background:'var(--card-bg)'}}>
+      {/* Landmark: pehle sirf div tha — screen-reader ki landmark list mein
+          bottom navigation dikhta hi nahi tha (account page par nav pehle
+          se hai). Class wahi hai, CSS class par hi hai, dikhne mein same. */}
+      <nav className="bottom-nav flex" aria-label="Main navigation" style={{background:'var(--card-bg)'}}>
         {[
           {id:'home',icon:Home,l:'Home'},
           {id:'shop',icon:ShoppingBag,l:'Shop'},
@@ -2841,7 +2902,7 @@ export default function App(){
           <User size={21} strokeWidth={1.8} style={{color:'var(--gray)'}}/>
           <span className="text-[10px] font-medium font-poppins" style={{color:'var(--gray)'}}>{user?'Account':'Login'}</span>
         </div>
-      </div>
+      </nav>
 
       {/* Toast: dikhai dene wala pill aria-hidden hai aur asal announcement
           hamesha-mounted sr-only live region se hoti hai — conditional render

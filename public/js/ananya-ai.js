@@ -1037,18 +1037,24 @@
     const inlineHost = document.getElementById('ananya-inline');
     if (!inlineHost) return;
 
+    // Pehla render bhi escape karo: syncShopInfo() widget banne se pehle
+    // live coupon code CONFIG.faqs/infoCards mein daal deta hai, aur woh
+    // Admin/DB se aata hai — bina escape ke coupon code mein likha HTML
+    // support page par asal markup ban jaata tha (baad wala refresh raasta
+    // pehle se esc() karta hai, sirf ye pehla render reh gaya tha).
+    const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const faqHTML = CONFIG.faqs.map((f, i) => `
       <div class="ananya-faq-item" data-idx="${i}">
-        <button type="button" class="ananya-faq-q" id="ananya-faq-q-${i}" aria-expanded="false" aria-controls="ananya-faq-a-${i}">${f.q}<span class="faq-icon" aria-hidden="true">+</span></button>
-        <div class="ananya-faq-a" id="ananya-faq-a-${i}" role="region" aria-labelledby="ananya-faq-q-${i}">${f.a.replace(/\n/g, '<br>')}</div>
+        <button type="button" class="ananya-faq-q" id="ananya-faq-q-${i}" aria-expanded="false" aria-controls="ananya-faq-a-${i}">${esc(f.q)}<span class="faq-icon" aria-hidden="true">+</span></button>
+        <div class="ananya-faq-a" id="ananya-faq-a-${i}" role="region" aria-labelledby="ananya-faq-q-${i}">${esc(f.a).replace(/\n/g, '<br>')}</div>
       </div>`).join('');
 
     const infoHTML = CONFIG.infoCards.map(c => `
       <div class="ananya-info-card">
-        <div class="ananya-info-card-icon">${c.icon}</div>
+        <div class="ananya-info-card-icon">${esc(c.icon)}</div>
         <div class="ananya-info-card-body">
-          <strong>${c.title}</strong>
-          <p>${c.body.replace(/\n/g, '<br>')}</p>
+          <strong>${esc(c.title)}</strong>
+          <p>${esc(c.body).replace(/\n/g, '<br>')}</p>
         </div>
       </div>`).join('');
 

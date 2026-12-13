@@ -254,7 +254,11 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
           className="w-11 h-11 flex items-center justify-center text-white flex-shrink-0" style={{background:'var(--primary-dark)'}}>
           <Minus size={17}/>
         </button>
-        <span className="flex-1 text-center font-extrabold font-poppins text-base" style={{color:'var(--dark)'}}>{inC.qty}</span>
+        {/* aria-live: +/- par nayi quantity screen reader ko sunai de
+            (PCard/cart drawer jaisa hi). Desktop/mobile dono stepper
+            mounted hain lekin ek display:none rehta hai, isliye
+            announcement do baar nahi hoga. */}
+        <span aria-live="polite" aria-atomic="true" className="flex-1 text-center font-extrabold font-poppins text-base" style={{color:'var(--dark)'}}><span className="sr-only">{product.name} quantity </span>{inC.qty}</span>
         {/* disabled ki jagah aria-disabled: stock-max par disabled hote hi
             keyboard focus body par gir jaata tha. Click guard waisa hi. */}
         <button ref={el=>{plusBtnRefs.current[variant]=el;}} aria-label={`${product.name} ki quantity badhayein`} aria-disabled={!!atMax} onClick={()=>!atMax&&updQty(product.id,1,stockQty,lineKey)}
@@ -472,7 +476,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                 <div key={i} className="pt-4 mt-4" style={{borderTop:'1px solid var(--border)'}}>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold font-poppins" style={{color:'var(--dark)'}}>{r.customer_name||'Customer'}</span>
-                    <span className="text-[#B45309] text-xs tracking-tight">{"★★★★★".slice(0,Math.max(1,Math.min(5,r.rating||5)))}{"☆".repeat(5-Math.max(1,Math.min(5,r.rating||5)))}</span>
+                    <span className="text-[#B45309] text-xs tracking-tight" role="img" aria-label={`5 mein se ${Math.max(1,Math.min(5,r.rating||5))} star rating`}>{"★★★★★".slice(0,Math.max(1,Math.min(5,r.rating||5)))}{"☆".repeat(5-Math.max(1,Math.min(5,r.rating||5)))}</span>
                   </div>
                   <p className="text-sm font-poppins leading-relaxed mt-1.5" style={{color:'var(--text)'}}>{r.comment}</p>
                   {r.admin_reply&&(
