@@ -77,7 +77,7 @@
   .sp-faq details[open] summary::after{content:'−';}
   .sp-faq .a{font-size:.72rem;color:var(--text,#334155);line-height:1.6;margin-top:7px;}
   .sp-hours{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px;}
-  .sp-hours span{font-size:.68rem;font-weight:600;color:var(--primary-dark,#B71C1C);background:var(--primary-light,#FDECEA);border-radius:99px;padding:5px 11px;}
+  .sp-hours>span{font-size:.68rem;font-weight:600;color:var(--primary-dark,#B71C1C);background:var(--primary-light,#FDECEA);border-radius:99px;padding:5px 11px;}
   .sp-legal{display:flex;flex-wrap:wrap;gap:8px;}
   .sp-legal a{font-size:.7rem;font-weight:700;color:var(--primary-dark,#B71C1C);background:var(--primary-light,#FDECEA);border:1px solid var(--border,#E2E8F0);border-radius:99px;padding:7px 13px;text-decoration:none;transition:transform .15s;}
   .sp-legal a:hover{transform:translateY(-1px);}
@@ -85,7 +85,7 @@
   html[data-theme="dark"] .sp-faq details{background:#10151F;}
   html[data-theme="dark"] .sp-topic{background:#10151F;}
   html[data-theme="dark"] .sp-faq details[open]{background:rgba(211,47,47,.12);}
-  html[data-theme="dark"] .sp-legal a,html[data-theme="dark"] .sp-hours span{background:rgba(211,47,47,.14);border-color:var(--border);}
+  html[data-theme="dark"] .sp-legal a,html[data-theme="dark"] .sp-hours>span{background:rgba(211,47,47,.14);border-color:var(--border);}
   html[data-theme="dark"] .sp-header{background:#151B26;}
   html[data-theme="dark"] .sp-chat-box{background:#151B26;border-color:var(--border);}
   html[data-theme="dark"] .sp-card{background:#151B26;}
@@ -165,13 +165,13 @@ window.__RK_CONFIG__={
           <div class="sp-brand-tag">Aapki apni dukaan · Help &amp; Support</div>
         </div>
       </a>
-      <a class="sp-home" href="index.html">🏠 Ghar (Home)</a>
+      <a class="sp-home" href="index.html"><span aria-hidden="true">🏠</span> Ghar (Home)</a>
     </div>
   </header>
 
   <main class="sp-main">
     <div class="sp-hero">
-      <h1>RK Mart Assistant — Aapka Shopping Assistant 💬</h1>
+      <h1>RK Mart Assistant — Aapka Shopping Assistant <span aria-hidden="true">💬</span></h1>
       <p id="sp-hours-line">Kuch bhi poochhein — products, prices, orders, delivery ya offers. RK Mart Assistant se kabhi bhi pooch sakte hain — human support subah 5:30 se raat 12 (5:30 AM – 12:00 AM).</p>
     </div>
 
@@ -179,51 +179,51 @@ window.__RK_CONFIG__={
 
     <div class="sp-contact">
       <a class="sp-card" id="sp-wa-link" href="https://wa.me/916393196765?text=Namaste!%20RK%20Grocery%20Mart%20se%20help%20chahiye." target="_blank" rel="noopener noreferrer">
-        <span class="sp-card-icon" style="background:#E7F9EC">💬</span>
+        <span class="sp-card-icon" style="background:#E7F9EC" aria-hidden="true">💬</span>
         <div><div class="sp-card-title">WhatsApp Support</div><div class="sp-card-sub" id="sp-wa-num">+91 63931 96765</div></div>
       </a>
       <a class="sp-card" id="sp-call-link" href="tel:+916393196765">
-        <span class="sp-card-icon" style="background:#E8F1FF">📞</span>
+        <span class="sp-card-icon" style="background:#E8F1FF" aria-hidden="true">📞</span>
         <div><div class="sp-card-title">Call Karein</div><div class="sp-card-sub" id="sp-call-num">+91 63931 96765</div></div>
       </a>
       <a class="sp-card" href="mailto:support@rkgrocerymart.com">
-        <span class="sp-card-icon" style="background:#F3EFFF">📧</span>
+        <span class="sp-card-icon" style="background:#F3EFFF" aria-hidden="true">📧</span>
         <div><div class="sp-card-title">Email</div><div class="sp-card-sub">support@rkgrocerymart.com</div></div>
       </a>
     </div>
 
     <!-- ── Popular Help Topics ── -->
     <section class="sp-section" style="margin-top:22px">
-      <h2>🧭 Aam Help Topics</h2>
+      <h2><span aria-hidden="true">🧭</span> Aam Help Topics</h2>
       <p class="sp-sub">Sabse zyada poochhe jaane wale topics — ek tap mein poora jawab.</p>
       <div class="sp-topics">
         <a class="sp-topic" href="index.html#shipping">
-          <span class="t-ic">🚚</span>
+          <span class="t-ic" aria-hidden="true">🚚</span>
           <span class="t-t">Delivery aur Charges</span>
           <span class="t-d">Time slots, free delivery ki limit, tracking aur der wale orders.</span>
         </a>
         <a class="sp-topic" href="index.html#terms">
-          <span class="t-ic">↩️</span>
+          <span class="t-ic" aria-hidden="true">↩️</span>
           <span class="t-t">Return aur Refund</span>
           <span class="t-d">Freshness guarantee, galat item, replacement aur refund ka samay.</span>
         </a>
         <a class="sp-topic" href="index.html#terms">
-          <span class="t-ic">💳</span>
+          <span class="t-ic" aria-hidden="true">💳</span>
           <span class="t-t">Payment aur Orders</span>
           <span class="t-d">UPI/COD, order cancel kaise karein, coupons aur invoices.</span>
         </a>
         <a class="sp-topic" href="index.html#privacy">
-          <span class="t-ic">🔒</span>
+          <span class="t-ic" aria-hidden="true">🔒</span>
           <span class="t-t">Account aur Privacy</span>
           <span class="t-d">Aapka data kaise use hota hai, account delete aur password reset.</span>
         </a>
         <a class="sp-topic" href="index.html#about">
-          <span class="t-ic">🏪</span>
+          <span class="t-ic" aria-hidden="true">🏪</span>
           <span class="t-t">RK Grocery Mart ke baare mein</span>
           <span class="t-d">Hamari kahani, hamari values aur dukaan mein kya-kya milega.</span>
         </a>
         <a class="sp-topic" href="index.html#shop">
-          <span class="t-ic">🛒</span>
+          <span class="t-ic" aria-hidden="true">🛒</span>
           <span class="t-t">Products aur Stock</span>
           <span class="t-d">Categories, freshness, badle mein kya milega aur naye products.</span>
         </a>
@@ -232,7 +232,7 @@ window.__RK_CONFIG__={
 
     <!-- ── FAQ ── -->
     <section class="sp-section sp-faq">
-      <h2>❓ Aksar Poochhe Jaane Wale Sawaal</h2>
+      <h2><span aria-hidden="true">❓</span> Aksar Poochhe Jaane Wale Sawaal</h2>
       <p class="sp-sub" id="sp-hours-faq">Jawab nahi mila? Upar wale chat box mein RK Mart Assistant se seedha poochhein — RK Mart Assistant se kabhi bhi pooch sakte hain; human support subah 5:30 se raat 12 (5:30 AM – 12:00 AM).</p>
 
       <details open>
@@ -282,9 +282,9 @@ window.__RK_CONFIG__={
           <span id="sp-hours-phone">Phone aur WhatsApp support: roz 5:30 AM – 12:00 AM.</span><br/>
           Email (support@rkgrocerymart.com): 24 ghante ke andar jawab.
           <div class="sp-hours" style="margin-top:8px">
-            <span id="sp-hours-daily">🕒 Roz 5:30 AM – 12:00 AM</span>
-            <span id="sp-hours-chat2">💬 Chat — kabhi bhi</span>
-            <span>📧 24 ghante mein jawab</span>
+            <span><span aria-hidden="true">🕒</span> <span id="sp-hours-daily">Roz 5:30 AM – 12:00 AM</span></span>
+            <span><span aria-hidden="true">💬</span> <span id="sp-hours-chat2">Chat — kabhi bhi</span></span>
+            <span><span aria-hidden="true">📧</span> 24 ghante mein jawab</span>
           </div>
         </div>
       </details>
@@ -297,7 +297,7 @@ window.__RK_CONFIG__={
 
     <!-- ── Legal / policy quick links ── -->
     <section class="sp-section">
-      <h2>📄 Policies aur Jaankari</h2>
+      <h2><span aria-hidden="true">📄</span> Policies aur Jaankari</h2>
       <p class="sp-sub">Saari jaankari ek hi jagah — sab kuch saaf-saaf likha hai.</p>
       <div class="sp-legal">
         <a href="index.html#about">Hamare Baare Mein</a>

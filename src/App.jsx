@@ -703,12 +703,12 @@ function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,sh
             :prods.length===0
               ?shopError
                 ?<div className="text-center py-16">
-                  <div style={{fontSize:'3rem'}}>📡</div>
+                  <div style={{fontSize:'3rem'}} aria-hidden="true">📡</div>
                   <p className="mt-2.5 font-semibold font-poppins text-sm" style={{color:'var(--gray)'}}>Products load nahi hue — internet check karke dobara try karein</p>
                   <button onClick={onRetryShop} className="text-xs font-bold font-poppins mt-3 px-4 py-2 rounded-xl text-white" style={{background:'var(--primary-dark)'}}>Dobara try karein</button>
                 </div>
                 :<div className="text-center py-16">
-                  <div style={{fontSize:'3rem'}}>🔍</div>
+                  <div style={{fontSize:'3rem'}} aria-hidden="true">🔍</div>
                   <p className="mt-2.5 font-semibold font-poppins text-sm" style={{color:'var(--gray)'}}>"{search||activeCatName}" mein koi product nahi mila</p>
                   {inStockOnly&&<button onClick={()=>setInStockOnly(false)} className="text-xs font-bold font-poppins mt-2" style={{color:'var(--primary)'}}>"In stock only" filter hataayein</button>}
                 </div>
@@ -2661,12 +2661,12 @@ export default function App(){
                       </div>
                       :shopError
                         ?<div className="text-center py-10">
-                          <div style={{fontSize:'3rem'}}>📡</div>
+                          <div style={{fontSize:'3rem'}} aria-hidden="true">📡</div>
                           <p className="mt-2 text-[0.88rem] font-semibold font-poppins" style={{color:'var(--gray)'}}>Products load nahi hue — internet check karke dobara try karein</p>
                           <button onClick={retryShop} className="text-xs font-bold font-poppins mt-3 px-4 py-2 rounded-xl text-white" style={{background:'var(--primary-dark)'}}>Dobara try karein</button>
                         </div>
                         :<div className="text-center py-10">
-                          <div style={{fontSize:'3rem'}}>🔍</div>
+                          <div style={{fontSize:'3rem'}} aria-hidden="true">🔍</div>
                           <p className="mt-2 text-[0.88rem] font-semibold font-poppins" style={{color:'var(--gray)'}}>Koi product nahi mila</p>
                           {inStockOnly&&<button onClick={()=>toggleInStockOnly(false)} className="text-xs font-bold font-poppins mt-2" style={{color:'var(--primary)'}}>"In stock only" filter hataayein</button>}
                         </div>
@@ -2732,8 +2732,8 @@ export default function App(){
         {/* ── CHECKOUT ── */}
         {page==='checkout'&&(
           <div className="checkout-page">
-            <button className="pdp-back" style={{marginBottom:6}} onClick={()=>setCartOpen(true)}>🛒 Cart Dekhein</button>
-            <h2>🚚 Checkout</h2>
+            <button className="pdp-back" style={{marginBottom:6}} onClick={()=>setCartOpen(true)}><span aria-hidden="true">🛒</span> Cart Dekhein</button>
+            <h2><span aria-hidden="true">🚚</span> Checkout</h2>
             <CheckoutForm cart={cart} total={total} showToast={showToast} user={user}
               onSuccess={(id,pay,adminReview)=>{setSuccess({id,pay,adminReview:!!adminReview});setPage('success');}}/>
           </div>
@@ -2742,17 +2742,17 @@ export default function App(){
         {/* ── SUCCESS ── */}
         {page==='success'&&success&&(
           <div className="success-page">
-            <div className="success-anim">🎉</div>
+            <div className="success-anim" aria-hidden="true">🎉</div>
             <h2>Order Place Ho Gaya!</h2>
             <div className="order-pill">Order #{success.id}</div>
-            <p>{success.pay==='cod'?'💵 Delivery par cash dena':success.pay==='razorpay'?'💳 Online payment successful — order confirm ho gaya!':'⏳ Payment verify ho rahi hai — 10-15 min mein confirm ho jayega'}</p>
-            {!success.adminReview&&<p>⏰ 20–55 minute mein delivery hogi</p>}
-            {success.adminReview&&<p style={{color:'var(--accent-pink)',fontWeight:700}}>⚠️ Aapka address hamari delivery range se bahar hai — order admin verification ke baad confirm hoga. Hum jald call karke batayenge.</p>}
+            <p>{success.pay==='cod'?<><span aria-hidden="true">💵</span> Delivery par cash dena</>:success.pay==='razorpay'?<><span aria-hidden="true">💳</span> Online payment successful — order confirm ho gaya!</>:<><span aria-hidden="true">⏳</span> Payment verify ho rahi hai — 10-15 min mein confirm ho jayega</>}</p>
+            {!success.adminReview&&<p><span aria-hidden="true">⏰</span> 20–55 minute mein delivery hogi</p>}
+            {success.adminReview&&<p style={{color:'var(--accent-pink)',fontWeight:700}}><span aria-hidden="true">⚠️</span> Aapka address hamari delivery range se bahar hai — order admin verification ke baad confirm hoga. Hum jald call karke batayenge.</p>}
             <p className="text-[12px] mt-3" style={{color:'var(--muted)'}}>Live status ke liye neeche Track Order dabayein — order aage badhte hi update hoga.</p>
             <div className="flex gap-2.5 mt-4 justify-center">
-              <button className="home-btn" style={{margin:0}} onClick={()=>{setSuccess(null);setPage('home');}}>🏠 Home Par Jao</button>
+              <button className="home-btn" style={{margin:0}} onClick={()=>{setSuccess(null);setPage('home');}}><span aria-hidden="true">🏠</span> Home Par Jao</button>
               <a className="home-btn" style={{margin:0,textDecoration:'none',display:'inline-flex',alignItems:'center',gap:6}}
-                href="account.html?tab=orders" onClick={()=>{setSuccess(null);}}>📦 Track Order</a>
+                href="account.html?tab=orders" onClick={()=>{setSuccess(null);}}><span aria-hidden="true">📦</span> Track Order</a>
             </div>
           </div>
         )}
@@ -2773,14 +2773,14 @@ export default function App(){
           <div ref={cartDrawerRef} className="cart-drawer flex flex-col" role="dialog" aria-modal="true" aria-label="Mera cart" style={{background:'var(--card-bg)'}}>
             <div className="w-10 h-1 rounded-full mx-auto mt-3 flex-shrink-0" style={{background:'var(--border)'}}/>
             <div className="flex items-center justify-between px-5 pt-3 pb-2.5 flex-shrink-0" style={{borderBottom:'1px solid var(--border)'}}>
-              <div className="font-extrabold font-poppins text-base" style={{color:'var(--dark)'}}>🛒 Mera Cart ({count} items)</div>
+              <div className="font-extrabold font-poppins text-base" style={{color:'var(--dark)'}}><span aria-hidden="true">🛒</span> Mera Cart ({count} items)</div>
               <button ref={cartCloseRef} aria-label="Cart band karein" onClick={()=>setCartOpen(false)}
                 className="relative w-9 h-9 rounded-full flex items-center justify-center text-lg after:absolute after:content-[''] after:-inset-1" style={{color:'var(--gray)'}}>✕</button>
             </div>
             <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-3">
               {cart.length===0
                 ?<div className="text-center py-10">
-                  <div className="text-5xl animate-bounce">🛒</div>
+                  <div className="text-5xl animate-bounce" aria-hidden="true">🛒</div>
                   <p className="mt-3 text-sm font-bold font-poppins" style={{color:'var(--gray)'}}>Cart khali hai!</p>
                 </div>
                 :cart.map((i,idx)=>{
@@ -2799,12 +2799,12 @@ export default function App(){
                   return(
                     <div key={i.k||i.id} className="flex items-center gap-3 py-2.5" style={{borderBottom:'1px solid var(--border)'}}>
                       <SafeImg src={i.image} alt={i.name} width={44} height={44} loading="lazy" decoding="async" className="w-11 h-11 rounded-xl object-contain flex-shrink-0" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:2}}
-                        fallback={<div className="w-11 h-11 rounded-xl flex items-center justify-center text-2xl flex-shrink-0" style={{background:'var(--light)'}}>🛒</div>}/>
+                        fallback={<div className="w-11 h-11 rounded-xl flex items-center justify-center text-2xl flex-shrink-0" style={{background:'var(--light)'}} aria-hidden="true">🛒</div>}/>
                       <div className="min-w-0 flex-1">
                         <div className="text-[13px] font-bold font-poppins truncate" style={{color:'var(--dark)'}}>{i.name} <span className="font-normal" style={{color:'var(--gray)',fontSize:'0.7rem'}}>({i.unit})</span></div>
                         <div className="text-xs font-poppins font-semibold mt-0.5" style={{color:'var(--primary)'}}>₹{i.price} × {i.qty} = <b>₹{(i.price*i.qty).toFixed(0)}</b></div>
                         {atMax&&<div className="text-[10px] font-poppins font-semibold mt-0.5" style={{color:'var(--red)'}}>Sirf {knownStock} stock mein hai</div>}
-                        <button onClick={e=>{queueCartFocus(i.k||i.id,idx,e);saveForLater(i);}} aria-label={`${i.name} baad ke liye save karein`} className="relative text-[10px] font-semibold font-poppins mt-1 flex items-center gap-0.5 rounded-md px-2 py-1 transition-colors after:absolute after:content-[''] after:-inset-y-1.5 after:inset-x-0" style={{color:'var(--gray)',background:'var(--light)',border:'1px solid var(--border)'}}>🔖 Save for Later</button>
+                        <button onClick={e=>{queueCartFocus(i.k||i.id,idx,e);saveForLater(i);}} aria-label={`${i.name} baad ke liye save karein`} className="relative text-[10px] font-semibold font-poppins mt-1 flex items-center gap-0.5 rounded-md px-2 py-1 transition-colors after:absolute after:content-[''] after:-inset-y-1.5 after:inset-x-0" style={{color:'var(--gray)',background:'var(--light)',border:'1px solid var(--border)'}}><span aria-hidden="true">🔖</span> Save for Later</button>
                       </div>
                       <div className="flex items-center rounded-lg flex-shrink-0" style={{border:'1.5px solid var(--primary)'}}>
                         <button data-cart-minus aria-label={`${i.name} ki quantity kam karein`} onClick={e=>{if(i.qty<=1)queueCartFocus(i.k||i.id,idx,e);updQty(i.id,-1,null,i.k||i.id);}}
@@ -2828,15 +2828,15 @@ export default function App(){
               <div className="px-5 flex-shrink-0" style={{borderTop:'1.5px solid var(--border)',paddingTop:14,paddingBottom:'calc(env(safe-area-inset-bottom,0px) + 16px)'}}>
                 {!user&&
                   <div className="flex items-center gap-2 rounded-xl px-2.5 py-2 mb-2.5 text-xs font-semibold font-poppins" style={{background:'var(--tint-yellow-bg)',border:'1px solid var(--tint-yellow-border)',color:'var(--tint-yellow-text)'}}>
-                    🔐 Checkout se pehle login zaroori hai
+                    <span><span aria-hidden="true">🔐</span> Checkout se pehle login zaroori hai</span>
                   </div>
                 }
                 <div className="total-row font-poppins" style={{color:'var(--dark)'}}><span>Total</span><span style={{color:'var(--primary)'}}>₹{total.toFixed(0)}</span></div>
                 <div className="mt-2 text-[11px] leading-relaxed" style={{color:'var(--muted)'}}>
-                  🚚 Delivery: {deliveryChargeText(shopSettings)} — final charge checkout par aapke location se pata chalega.
+                  <span aria-hidden="true">🚚</span> Delivery: {deliveryChargeText(shopSettings)} — final charge checkout par aapke location se pata chalega.
                 </div>
-                {shopSettings.min_order!=null && total < shopSettings.min_order && <div id="cart-min-order-note" className="mt-1 text-[11px] font-bold" style={{color:'var(--accent-pink)'}}>⚠️ Minimum order ₹{shopSettings.min_order} hai — ₹{(shopSettings.min_order-total).toFixed(0)} aur add karein.</div>}
-                {shopSettings.min_order!=null && total >= shopSettings.min_order && <div className="mt-1 text-[11px] font-bold" style={{color:'var(--primary-dark)'}}>✅ Minimum order ₹{shopSettings.min_order} poora ho gaya.</div>}
+                {shopSettings.min_order!=null && total < shopSettings.min_order && <div id="cart-min-order-note" className="mt-1 text-[11px] font-bold" style={{color:'var(--accent-pink)'}}><span aria-hidden="true">⚠️</span> Minimum order ₹{shopSettings.min_order} hai — ₹{(shopSettings.min_order-total).toFixed(0)} aur add karein.</div>}
+                {shopSettings.min_order!=null && total >= shopSettings.min_order && <div className="mt-1 text-[11px] font-bold" style={{color:'var(--primary-dark)'}}><span aria-hidden="true">✅</span> Minimum order ₹{shopSettings.min_order} poora ho gaya.</div>}
                 {/* disabled ki jagah aria-disabled: minimum order se kam par
                     button disabled hone se keyboard/screen-reader customer
                     uspar pahunch hi nahi paata tha aur wajah bhi nahi milti

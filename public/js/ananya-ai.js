@@ -438,8 +438,8 @@
         const setT = (id, txt) => { const n = document.getElementById(id); if (n) n.textContent = txt; };
         setT('sp-hours-faq', 'Jawab nahi mila? Upar wale chat box mein RK Mart Assistant se seedha poochhein — RK Mart Assistant se kabhi bhi pooch sakte hain; human support ' + dayPart(data.open_time) + ' ' + data.open_time.slice(0, 5) + ' se ' + dayPart(data.close_time) + ' ' + data.close_time.slice(0, 5) + ' (' + hShort + ').');
         setT('sp-hours-chat', 'RK Mart Assistant chat: kabhi bhi (turant jawab).');
-        setT('sp-hours-daily', '🕒 Roz ' + hShort);
-        setT('sp-hours-chat2', '💬 Chat — kabhi bhi');
+        setT('sp-hours-daily', 'Roz ' + hShort);
+        setT('sp-hours-chat2', 'Chat — kabhi bhi');
         setT('sp-hours-phone', 'Phone aur WhatsApp support: roz ' + hShort + '.');
         const fq = CONFIG.faqs.find((f) => /timing/i.test(f.q));
         if (fq) fq.a = '🕐 Hamare store ke timings:\n' + s.timings + '\n\nOnline order kabhi bhi place kar sakte hain — delivery ' + s.timings.replace(/^Roz: /, '') + ' ke beech hoti hai! 😊';
@@ -843,7 +843,20 @@
     if (role === 'bot') {
       const nameEl = document.createElement('div');
       nameEl.className = 'ananya-sender-name';
-      nameEl.textContent = opts.senderLabel || '🌸 RK Mart Assistant';
+      // Sender naam ke aage ka emoji sirf sajawat hai — screen reader
+      // 'cherry blossom RK Mart Assistant' na padhe, isliye emoji
+      // aria-hidden span mein aur naam alag text mein rakho.
+      const senderLabel = opts.senderLabel || '🌸 RK Mart Assistant';
+      const senderMatch = senderLabel.match(/^(\p{Extended_Pictographic}\uFE0F?)\s+(.*)$/u);
+      if (senderMatch) {
+        const iconEl = document.createElement('span');
+        iconEl.setAttribute('aria-hidden', 'true');
+        iconEl.textContent = senderMatch[1];
+        nameEl.appendChild(iconEl);
+        nameEl.appendChild(document.createTextNode(' ' + senderMatch[2]));
+      } else {
+        nameEl.textContent = senderLabel;
+      }
       msgDiv.appendChild(nameEl);
     }
 
@@ -867,11 +880,17 @@
     if (role === 'user') {
       const ticks = document.createElement('span');
       ticks.className = 'ananya-ticks';
+      ticks.setAttribute('aria-hidden', 'true');
       ticks.textContent = '✓';
       meta.appendChild(ticks);
+      const ticksSr = document.createElement('span');
+      ticksSr.className = 'an-sr-only';
+      ticksSr.textContent = 'Bheja gaya';
+      meta.appendChild(ticksSr);
       setTimeout(() => {
         ticks.textContent = '✓✓';
         ticks.classList.add('seen');
+        ticksSr.textContent = 'Dekha gaya';
       }, 1200);
     }
 
@@ -997,7 +1016,7 @@
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'ananya-retry-btn';
-    btn.textContent = '🔄 Retry';
+    btn.innerHTML = '<span aria-hidden="true">🔄</span> Retry';
     btn.addEventListener('click', () => {
       row.remove();
       if (state.lastFailedText) sendMessage(state.lastFailedText);
@@ -1016,12 +1035,12 @@
     banner.target = '_blank';
     banner.rel = 'noopener noreferrer';
     banner.innerHTML = `
-      <span class="ananya-whatsapp-icon">💬</span>
+      <span class="ananya-whatsapp-icon" aria-hidden="true">💬</span>
       <div class="ananya-whatsapp-text">
         <strong>Human se baat karein?</strong>
         <span>WhatsApp par seedha connect karein</span>
       </div>
-      <span class="ananya-whatsapp-arrow">→</span>`;
+      <span class="ananya-whatsapp-arrow" aria-hidden="true">→</span>`;
     container.appendChild(banner);
     container.scrollTop = container.scrollHeight;
   }
@@ -1051,7 +1070,7 @@
 
     const infoHTML = CONFIG.infoCards.map(c => `
       <div class="ananya-info-card">
-        <div class="ananya-info-card-icon">${esc(c.icon)}</div>
+        <div class="ananya-info-card-icon" aria-hidden="true">${esc(c.icon)}</div>
         <div class="ananya-info-card-body">
           <strong>${esc(c.title)}</strong>
           <p>${esc(c.body).replace(/\n/g, '<br>')}</p>
@@ -1064,35 +1083,35 @@
     widget.setAttribute('aria-label', 'RK Mart Assistant Chat');
     widget.innerHTML = `
       <div class="ananya-header">
-        <div class="ananya-header-avatar">🌸</div>
+        <div class="ananya-header-avatar" aria-hidden="true">🌸</div>
         <div class="ananya-header-info">
           <div class="ananya-header-name">RK Mart Assistant</div>
           <div class="ananya-header-status">Online · Shopping Assistant</div>
         </div>
         <div class="ananya-header-actions">
-          <button class="ananya-header-btn" id="ananya-close-btn" title="Close" aria-label="Close">✕</button>
+          <button class="ananya-header-btn" id="ananya-close-btn" title="Close" aria-label="Close"><span aria-hidden="true">✕</span></button>
         </div>
       </div>
 
       <div class="ananya-tabs" role="tablist">
         <button type="button" class="ananya-tab active" data-tab="chat" role="tab" id="ananya-tab-chat" aria-selected="true" aria-controls="ananya-panel-chat">
-          <span class="tab-icon">💬</span>Chat
+          <span class="tab-icon" aria-hidden="true">💬</span>Chat
         </button>
-        <button type="button" class="ananya-tab" data-tab="faq" role="tab" id="ananya-tab-faq" aria-selected="false" aria-controls="ananya-panel-faq">
-          <span class="tab-icon">❓</span>FAQ
+        <button type="button" class="ananya-tab" data-tab="faq" role="tab" id="ananya-tab-faq" aria-selected="false" aria-controls="ananya-panel-faq" tabindex="-1">
+          <span class="tab-icon" aria-hidden="true">❓</span>FAQ
         </button>
-        <button type="button" class="ananya-tab" data-tab="info" role="tab" id="ananya-tab-info" aria-selected="false" aria-controls="ananya-panel-info">
-          <span class="tab-icon">ℹ️</span>Store Info
+        <button type="button" class="ananya-tab" data-tab="info" role="tab" id="ananya-tab-info" aria-selected="false" aria-controls="ananya-panel-info" tabindex="-1">
+          <span class="tab-icon" aria-hidden="true">ℹ️</span>Store Info
         </button>
       </div>
 
       <div class="ananya-panel active" data-panel="chat" role="tabpanel" id="ananya-panel-chat" aria-labelledby="ananya-tab-chat">
         <div class="ananya-messages" id="ananya-msgs" role="log" aria-live="polite" aria-atomic="false" aria-label="Chat messages"></div>
         <div class="ananya-login-gate" id="ananya-login-gate">
-          <div class="ananya-login-gate-icon">🔒</div>
+          <div class="ananya-login-gate-icon" aria-hidden="true">🔒</div>
           <div class="ananya-login-gate-title">Chat karne ke liye login karein</div>
           <div class="ananya-login-gate-sub">Apne naam aur photo ke saath baat karein — bina login chat available nahi hai.</div>
-          <button type="button" class="ananya-login-gate-btn" id="ananya-login-gate-btn">👤 Login / Signup</button>
+          <button type="button" class="ananya-login-gate-btn" id="ananya-login-gate-btn"><span aria-hidden="true">👤</span> Login / Signup</button>
         </div>
         <div class="ananya-input-area">
           <div class="ananya-input-row">
@@ -1104,7 +1123,7 @@
               aria-label="Message input"
             ></textarea>
             <button class="ananya-send-btn" id="ananya-send-btn" aria-label="Send">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="22" y1="2" x2="11" y2="13"></line>
                 <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
               </svg>
@@ -1123,12 +1142,12 @@
            href="https://wa.me/${CONFIG.whatsappNumber}?text=Namaste! RK Grocery Mart se help chahiye."
            target="_blank" rel="noopener noreferrer"
            style="margin:0 12px 12px; display:flex;">
-          <span class="ananya-whatsapp-icon">💬</span>
+          <span class="ananya-whatsapp-icon" aria-hidden="true">💬</span>
           <div class="ananya-whatsapp-text">
             <strong>WhatsApp Support</strong>
             <span>${fmtPhone(CONFIG.storeInfo.whatsapp || CONFIG.storeInfo.phone)} par connect karein</span>
           </div>
-          <span class="ananya-whatsapp-arrow">→</span>
+          <span class="ananya-whatsapp-arrow" aria-hidden="true">→</span>
         </a>
       </div>`;
 
@@ -1191,6 +1210,24 @@
 
     document.querySelectorAll('.ananya-tab').forEach(tab => {
       tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+    });
+    // A11y: tabs role="tab" hain, isliye keyboard par tabs wala hi
+    // bartav hona chahiye — ArrowLeft/ArrowRight se agla-pichhla tab
+    // (kinare par ghum kar), Home/End se pehla/aakhiri. Focus naye tab
+    // par jaata hai aur wahi select bhi ho jaata hai (click jaisa).
+    // Roving tabindex switchTab mein hai: Tab key se sirf selected tab
+    // par aate hain, teeno par nahi rukna padta.
+    document.querySelector('.ananya-tabs')?.addEventListener('keydown', e => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      const tabs = [...document.querySelectorAll('.ananya-tab')];
+      const i = tabs.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      const next = e.key === 'Home' ? tabs[0]
+        : e.key === 'End' ? tabs[tabs.length - 1]
+        : tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+      switchTab(next.dataset.tab);
+      next.focus();
     });
 
     document.getElementById('ananya-send-btn').addEventListener('click', () => {
@@ -1279,6 +1316,7 @@
       const selected = t.dataset.tab === tabName;
       t.classList.toggle('active', selected);
       t.setAttribute('aria-selected', selected ? 'true' : 'false');
+      t.tabIndex = selected ? 0 : -1;
     });
     document.querySelectorAll('.ananya-panel').forEach(p =>
       p.classList.toggle('active', p.dataset.panel === tabName));

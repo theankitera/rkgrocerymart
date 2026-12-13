@@ -108,16 +108,18 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
               fontSize:16,lineHeight:1,
               color: wished?'var(--tint-red-text)':'var(--gray)',
             }}>
-            {wished?'❤️':'🤍'}
+            {/* Emoji sirf sajawat hai — button ka aria-label + aria-pressed
+                asal matlab batata hai, screen reader 'red heart' na padhe */}
+            <span aria-hidden="true">{wished?'❤️':'🤍'}</span>
           </button>
         )}
         {/* Photo decorative hai — naam neeche button mein padha jaata hai */}
         <ProdImg src={boundImg} alt=""/>
         {!oos&&<span className="absolute bottom-2 left-2 text-[9px] font-bold font-poppins px-1.5 py-1 rounded-md"
-          style={{background:'rgba(255,255,255,0.9)',color:'var(--primary-dark)',backdropFilter:'blur(6px)'}}>⚡ Fast delivery</span>}
+          style={{background:'rgba(255,255,255,0.9)',color:'var(--primary-dark)',backdropFilter:'blur(6px)'}}><span aria-hidden="true">⚡</span> Fast delivery</span>}
         {/* Kharid badge photo par overlay — card ki height/responsive bilkul nahi badalta */}
         {showCost&&<span className="absolute bottom-2 right-2 z-10 text-[9px] font-bold font-poppins px-1.5 py-1 rounded-md whitespace-nowrap"
-          style={{background:'rgba(255,243,205,0.95)',color:'#6d4c00'}}>🔐 Kharid ₹{costPrice}</span>}
+          style={{background:'rgba(255,243,205,0.95)',color:'#6d4c00'}}><span aria-hidden="true">🔐</span> Kharid ₹{costPrice}</span>}
       </div>
       <div className="p-2.5 flex-1 flex flex-col">
         <button type="button" aria-label={`${displayName||'Product'} details dekhein`}

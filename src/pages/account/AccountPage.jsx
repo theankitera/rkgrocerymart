@@ -44,10 +44,10 @@ const fmt      = n => (n==null||n===''||!Number.isFinite(Number(n))) ? '—' : '
 const fmtTime  = d => { const dt=d?new Date(d):null; return (dt&&!Number.isNaN(dt.getTime())) ? dt.toLocaleString('en-IN', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : ''; };
 const memberSince = d => { const dt=d?new Date(d):null; return (dt&&!Number.isNaN(dt.getTime())) ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][dt.getMonth()]+' '+dt.getFullYear() : '—'; };
 const loyaltyLevel = n => {
-  if (n>=50) return { label:'🥇 Gold Member' };
-  if (n>=20) return { label:'🥈 Silver Member' };
-  if (n>=5)  return { label:'🥉 Bronze Member' };
-  return { label:'🌱 New Member' };
+  if (n>=50) return { icon:'🥇', label:'Gold Member' };
+  if (n>=20) return { icon:'🥈', label:'Silver Member' };
+  if (n>=5)  return { icon:'🥉', label:'Bronze Member' };
+  return { icon:'🌱', label:'New Member' };
 };
 const statusLabel = s => ({ pending:'Pending', confirmed:'Confirmed', packed:'Pack ho gaya', out_for_delivery:'Out for Delivery', delivered:'Delivered', cancelled:'Cancelled', returned:'Wapas', pending_payment:'Payment baaki' }[s]||s);
 const notifColor  = t => ({ offer:'var(--tint-pink-bg)', order:'var(--tint-blue-bg)', delivery:'var(--tint-purple-bg)', stock:'var(--tint-neutral-bg)', system:'var(--tint-neutral-bg)' }[t]||'var(--tint-neutral-bg)');
@@ -101,7 +101,7 @@ function Card({ title, icon, action, children, noBody }) {
         <>
           <div className="flex items-center justify-between px-4 md:px-5 py-3.5">
             <div className="flex items-center gap-2 text-sm font-extrabold font-poppins" style={{color:'var(--dark)'}}>
-              {icon && <span className="text-base leading-none">{icon}</span>} {title}
+              {icon && <span className="text-base leading-none" aria-hidden="true">{icon}</span>} {title}
             </div>
             {action}
           </div>
@@ -131,7 +131,7 @@ function CardActionBtn({ onClick, children, disabled, busy, dataAttr }) {
 function EmptyState({ icon, title, sub, cta, onCta, ctaDisabled }) {
   return (
     <div className="text-center py-10 px-5">
-      <div className="text-5xl mb-2.5">{icon}</div>
+      <div className="text-5xl mb-2.5" aria-hidden="true">{icon}</div>
       <div className="text-sm font-bold font-poppins" style={{color:'var(--dark)'}}>{title}</div>
       <div className="text-xs font-poppins mt-1" style={{color:'var(--muted)'}}>{sub}</div>
       {cta && (
@@ -199,7 +199,7 @@ function OverviewTab({ state, switchTab }) {
           ].map(a=>(
             <button type="button" key={a.t} onClick={a.fn} className="rounded-xl p-3.5 cursor-pointer transition-all hover:-translate-y-0.5 text-left w-full"
               style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>
-              <div className="text-2xl mb-1.5">{a.i}</div>
+              <div className="text-2xl mb-1.5" aria-hidden="true">{a.i}</div>
               <div className="text-xs font-extrabold font-poppins" style={{color:'var(--dark)'}}>{a.t}</div>
               <div className="text-[10px] font-poppins mt-0.5" style={{color:'var(--muted)'}}>{a.s}</div>
             </button>
@@ -222,7 +222,7 @@ function OrderRow({ o, onClick, onReorder, ariaLabel }) {
   } : {};
   return (
     <div onClick={onClick} {...keyProps} data-order-row className={`flex gap-3 items-start px-4 md:px-5 py-3.5 transition-colors last:border-b-0 ${onClick?'cursor-pointer':''}`} style={{borderBottom:'1px solid var(--border)'}}>
-      <div className="w-11 h-11 rounded-xl flex items-center justify-center text-xl flex-shrink-0" style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>🛒</div>
+      <div className="w-11 h-11 rounded-xl flex items-center justify-center text-xl flex-shrink-0" style={{background:'var(--light)', border:'1.5px solid var(--border)'}} aria-hidden="true">🛒</div>
       <div className="flex-1 min-w-0">
         <div className="text-[13px] font-extrabold font-poppins" style={{color:'var(--dark)'}}>{o.order_number}</div>
         <div className="text-[11px] font-poppins mt-0.5" style={{color:'var(--muted)'}}>{o.delivery_name||''}{o.delivery_city?` • ${o.delivery_city}`:''}</div>
@@ -233,7 +233,7 @@ function OrderRow({ o, onClick, onReorder, ariaLabel }) {
         <Badge status={o.status}/>
         {o.status==='delivered'&&onReorder&&(
           <button onClick={e=>{e.stopPropagation();onReorder(o.id);}}
-            className="mt-2 text-white text-[10px] font-bold font-poppins rounded-md px-2.5 py-1.5 min-h-8" style={{background:'var(--primary)'}}>🔁 Buy Again</button>
+            className="mt-2 text-white text-[10px] font-bold font-poppins rounded-md px-2.5 py-1.5 min-h-8" style={{background:'var(--primary)'}}><span aria-hidden="true">🔁</span> Buy Again</button>
         )}
       </div>
     </div>
@@ -504,7 +504,7 @@ function OrdersTab({ state, showToast, setState }) {
                 {modal.o.updated_at&&<div className="text-[10px] font-poppins" style={{color:'var(--muted)'}}>Last update: {fmtTime(modal.o.updated_at)}</div>}
               </div>
               {(modal.o.status==='cancelled'||modal.o.status==='returned')
-                ? <div className="rounded-xl p-3.5 mb-5 text-center text-[13px] font-bold font-poppins" style={{background:'var(--tint-red-bg)',color:'var(--tint-red-text)',border:'1.5px solid var(--tint-red-border)'}}>{modal.o.status==='returned'?'↩️ Ye order wapas (return) ho gaya hai.':(modal.o.payment_method==='cod'?'❌ Ye order cancel kar diya gaya hai.':'❌ Ye order cancel kar diya gaya hai. Refund 3-5 working days mein milega.')}</div>
+                ? <div className="rounded-xl p-3.5 mb-5 text-center text-[13px] font-bold font-poppins" style={{background:'var(--tint-red-bg)',color:'var(--tint-red-text)',border:'1.5px solid var(--tint-red-border)'}}>{modal.o.status==='returned'?<><span aria-hidden="true">↩️</span> Ye order wapas (return) ho gaya hai.</>:(modal.o.payment_method==='cod'?<><span aria-hidden="true">❌</span> Ye order cancel kar diya gaya hai.</>:<><span aria-hidden="true">❌</span> Ye order cancel kar diya gaya hai. Refund 3-5 working days mein milega.</>)}</div>
                 : <div className="mb-5">
                 {modal.tlSteps.map((step,i)=>{
                   let cls = i<modal.curIdx?'done':i===modal.curIdx?'active':'waiting';
@@ -514,7 +514,7 @@ function OrdersTab({ state, showToast, setState }) {
                     :{background:'var(--light)',color:'var(--muted)'};
                   return (
                     <div key={i} className="flex gap-3 mb-2.5">
-                      <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm flex-shrink-0" style={dotStyle}>{step.icon}</div>
+                      <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm flex-shrink-0" style={dotStyle} aria-hidden="true">{step.icon}</div>
                       <div className="pt-1">
                         <div className="text-[13px] font-bold font-poppins" style={{color:cls==='waiting'?'var(--muted)':'var(--dark)'}}>{step.label}</div>
                         <div className="text-[11px] font-poppins mt-0.5" style={{color:'var(--muted)'}}>{cls!=='waiting'?step.sub:'Awaited'}</div>
@@ -535,7 +535,7 @@ function OrdersTab({ state, showToast, setState }) {
               {modal.items.map(it=>(
                 <div key={it.id} className="flex items-center justify-between py-2.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
                   <div className="flex gap-2.5 items-center">
-                    <span className="text-2xl">{it.emoji||'🛒'}</span>
+                    <span className="text-2xl" aria-hidden="true">{it.emoji||'🛒'}</span>
                     <div><div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{it.name}</div><div className="text-[11px] font-poppins" style={{color:'var(--muted)'}}>{it.unit} × {it.qty}</div></div>
                   </div>
                   <div className="text-sm font-extrabold font-poppins" style={{color:'var(--dark)'}}>{fmt(it.line_total)}</div>
@@ -546,15 +546,15 @@ function OrdersTab({ state, showToast, setState }) {
               <div className="text-[11px] font-bold font-poppins uppercase tracking-wide mb-2.5" style={{color:'var(--muted)'}}>Delivery To</div>
               <div className="text-[13px] font-poppins leading-relaxed" style={{color:'var(--text)'}}>
                 <b>{modal.o.delivery_name}</b><br/>
-                📞 {modal.o.delivery_phone}<br/>
-                📍 {modal.o.delivery_line1}{modal.o.delivery_line2?', '+modal.o.delivery_line2:''}, {modal.o.delivery_city}{modal.o.delivery_pincode?' - '+modal.o.delivery_pincode:''}
+                <span aria-hidden="true">📞</span> {modal.o.delivery_phone}<br/>
+                <span aria-hidden="true">📍</span> {modal.o.delivery_line1}{modal.o.delivery_line2?', '+modal.o.delivery_line2:''}, {modal.o.delivery_city}{modal.o.delivery_pincode?' - '+modal.o.delivery_pincode:''}
               </div>
 
               <div className="grid grid-cols-2 gap-2.5 mt-5">
                 {modal.o.status==='delivered'
-                  ? <button className="w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm" style={btnPrimaryStyle} onClick={()=>{reorder(modal.o.id);setModal(null);}}>🔁 Reorder</button>
+                  ? <button className="w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm" style={btnPrimaryStyle} onClick={()=>{reorder(modal.o.id);setModal(null);}}><span aria-hidden="true">🔁</span> Reorder</button>
                   : (modal.o.status==='pending'||modal.o.status==='confirmed')
-                    ? <button className={`w-full font-extrabold font-poppins rounded-xl py-3 text-sm ${cancelling?'opacity-60 cursor-not-allowed':''}`} style={btnDangerStyle} aria-disabled={cancelling} aria-busy={cancelling} onClick={e=>{cancelKeyboardRef.current=e.detail===0;cancelOrder(modal.o);}}>{cancelling?'⏳ Cancel ho raha hai...':'❌ Order Cancel Karein'}</button>
+                    ? <button className={`w-full font-extrabold font-poppins rounded-xl py-3 text-sm ${cancelling?'opacity-60 cursor-not-allowed':''}`} style={btnDangerStyle} aria-disabled={cancelling} aria-busy={cancelling} onClick={e=>{cancelKeyboardRef.current=e.detail===0;cancelOrder(modal.o);}}>{cancelling?<><span aria-hidden="true">⏳</span> Cancel ho raha hai...</>:<><span aria-hidden="true">❌</span> Order Cancel Karein</>}</button>
                     : <div/>}
                 <button data-order-modal-close className="w-full font-bold font-poppins rounded-xl py-3 text-sm" style={btnSecondaryStyle} onClick={()=>setModal(null)}>Close</button>
               </div>
@@ -743,7 +743,7 @@ function AddressesTab({ state, setState, showToast }) {
         {state.addresses.length
           ? state.addresses.map((a,idx)=>(
             <div key={a.id} className="flex gap-3 items-start px-4 md:px-5 py-3.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center text-base flex-shrink-0" style={{background:'var(--primary-light)'}}>{addrIcon(a.label)}</div>
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center text-base flex-shrink-0" style={{background:'var(--primary-light)'}} aria-hidden="true">{addrIcon(a.label)}</div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 mb-0.5">
                   <span className="text-[13px] font-extrabold font-poppins" style={{color:'var(--dark)'}}>{a.label}</span>
@@ -751,9 +751,9 @@ function AddressesTab({ state, setState, showToast }) {
                 </div>
                 <div className="text-[11px] font-poppins leading-snug" style={{color:'var(--gray)'}}>{a.line1}{a.line2?', '+a.line2:''}<br/>{a.city}{a.pincode?' - '+a.pincode:''}</div>
                 <div className="flex gap-1.5 mt-2 flex-wrap">
-                  <button data-addr-edit onClick={()=>{ if(!addrBusyRef.current) setForm({...a}); }} aria-disabled={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--tint-blue-bg)',color:'var(--tint-blue-text)'}}>✏️ Edit</button>
-                  <button onClick={e=>deleteAddr(a.id,idx,e)} aria-disabled={addrBusy} aria-busy={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--tint-red-bg)',color:'var(--red)'}}>🗑️ Delete</button>
-                  {!a.is_default&&<button onClick={e=>setDefault(a.id,idx,e)} aria-disabled={addrBusy} aria-busy={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--primary-light)',color:'var(--primary)'}}>✓ Set Default</button>}
+                  <button data-addr-edit onClick={()=>{ if(!addrBusyRef.current) setForm({...a}); }} aria-disabled={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--tint-blue-bg)',color:'var(--tint-blue-text)'}}><span aria-hidden="true">✏️</span> Edit</button>
+                  <button onClick={e=>deleteAddr(a.id,idx,e)} aria-disabled={addrBusy} aria-busy={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--tint-red-bg)',color:'var(--red)'}}><span aria-hidden="true">🗑️</span> Delete</button>
+                  {!a.is_default&&<button onClick={e=>setDefault(a.id,idx,e)} aria-disabled={addrBusy} aria-busy={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--primary-light)',color:'var(--primary)'}}><span aria-hidden="true">✓</span> Set Default</button>}
                 </div>
               </div>
             </div>
@@ -764,7 +764,7 @@ function AddressesTab({ state, setState, showToast }) {
       </Card>
 
       {form!==null && (
-        <Card title={f.id?'✏️ Edit Address':'➕ New Address'}>
+        <Card title={f.id?<><span aria-hidden="true">✏️</span> Edit Address</>:<><span aria-hidden="true">➕</span> New Address</>}>
           <div className="mb-3">
             <label className={labelCls} style={{color:'var(--gray)'}}>Label</label>
             <input className={inputCls} style={inputStyle} name="address-label" aria-label="Address label" autoComplete="off" placeholder="e.g. Home / Office" readOnly={addrBusy} value={f.label||''} onChange={e=>upd({label:e.target.value})}/>
@@ -787,12 +787,12 @@ function AddressesTab({ state, setState, showToast }) {
               <input id="acc-addr-pin" className={inputCls} style={inputStyle} name="postal-code" autoComplete="postal-code" inputMode="numeric" placeholder="6-digit pincode" type="tel" readOnly={addrBusy} value={f.pincode||''} maxLength={6} aria-invalid={addrErrField==='pincode'?true:undefined} aria-describedby={addrErrField==='pincode'?'acc-addr-form-error':undefined} onChange={e=>{upd({pincode:e.target.value.replace(/\D/g,'').slice(0,6)});if(addrErrField==='pincode')setAddrErrField('');}} required/>
             </div>
           </div>
-          {addrErrField&&<div id="acc-addr-form-error" className="text-[11px] font-poppins font-semibold -mt-1 mb-3" style={{color:'var(--red)'}} role="alert">⚠️ {addrErrField==='line1'?'Pura pata zaroori hai':addrErrField==='line2'?'Landmark zaroori hai':addrErrField==='city'?'City zaroori hai':'Sahi 6-digit pincode daalein'}</div>}
+          {addrErrField&&<div id="acc-addr-form-error" className="text-[11px] font-poppins font-semibold -mt-1 mb-3" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> {addrErrField==='line1'?'Pura pata zaroori hai':addrErrField==='line2'?'Landmark zaroori hai':addrErrField==='city'?'City zaroori hai':'Sahi 6-digit pincode daalein'}</div>}
           <div className="flex items-center gap-2.5 mb-4">
             <Toggle on={!!f.is_default} disabled={addrBusy} label="Set as default delivery address" onClick={()=>{ if(!addrBusyRef.current) upd({is_default:!f.is_default}); }}/>
             <span className="text-[13px] font-semibold font-poppins" style={{color:'var(--text)'}}>Set as default delivery address</span>
           </div>
-          <button className={`w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm ${addrBusy?'opacity-60':''}`} style={btnPrimaryStyle} onClick={saveAddr} aria-disabled={addrBusy} aria-busy={addrBusy}>{addrBusy?'⏳ Saving...':'💾 Save Address'}</button>
+          <button className={`w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm ${addrBusy?'opacity-60':''}`} style={btnPrimaryStyle} onClick={saveAddr} aria-disabled={addrBusy} aria-busy={addrBusy}>{addrBusy?<><span aria-hidden="true">⏳</span> Saving...</>:<><span aria-hidden="true">💾</span> Save Address</>}</button>
           <div className="h-2.5"/>
           <button className={`w-full font-bold font-poppins rounded-xl py-3 text-sm ${addrBusy?'opacity-60':''}`} style={btnSecondaryStyle} aria-disabled={addrBusy} onClick={e=>{ if(addrBusyRef.current) return; setForm(null); setAddrErrField(''); if(e.detail===0) focusAddrAfter(null); }}>Cancel</button>
         </Card>
@@ -914,10 +914,10 @@ function ProfileTab({ state, setState, showToast }) {
       <label htmlFor="avatarInput" className="block rounded-2xl">
         <div className={`flex items-center gap-3.5 rounded-2xl p-4 mb-4 transition-colors ${saving?'opacity-60 cursor-not-allowed':'cursor-pointer'}`} style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>
           <div className="w-16 h-16 rounded-full flex items-center justify-center text-3xl overflow-hidden flex-shrink-0" style={{background:'var(--primary-light)', border:'3px solid var(--primary)'}}>
-            {preview ? <img src={preview} alt="" className="w-full h-full object-cover rounded-full"/> : <SafeImg src={p.avatar_url} alt="" className="w-full h-full object-cover rounded-full" fallback={(p.name?p.name[0].toUpperCase():'👤')}/>}
+            {preview ? <img src={preview} alt="" className="w-full h-full object-cover rounded-full"/> : <SafeImg src={p.avatar_url} alt="" className="w-full h-full object-cover rounded-full" fallback={<span aria-hidden="true">{p.name?p.name[0].toUpperCase():'👤'}</span>}/>}
           </div>
           <div>
-            <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>📷 Photo Change Karo</div>
+            <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}><span aria-hidden="true">📷</span> Photo Change Karo</div>
             <div className="text-[11px] font-poppins mt-0.5" style={{color:'var(--muted)'}}>JPG, PNG • Max 2MB</div>
           </div>
         </div>
@@ -926,7 +926,7 @@ function ProfileTab({ state, setState, showToast }) {
       <div className="mb-3">
         <label className={labelCls} htmlFor="acc-profile-name" style={{color:'var(--gray)'}}>Full Name *</label>
         <input id="acc-profile-name" className={inputCls} style={inputStyle} name="name" autoComplete="name" autoCapitalize="words" readOnly={saving} value={name} aria-invalid={errField==='name'?true:undefined} aria-describedby={errField==='name'?'acc-profile-name-error':undefined} onChange={e=>{setName(e.target.value);if(errField==='name')setErrField('');}} placeholder="Aapka naam" required/>
-        {errField==='name'&&<div id="acc-profile-name-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert">⚠️ Naam zaroori hai</div>}
+        {errField==='name'&&<div id="acc-profile-name-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> Naam zaroori hai</div>}
       </div>
       <div className="mb-3">
         <label className={labelCls} style={{color:'var(--gray)'}}>Email</label>
@@ -935,14 +935,14 @@ function ProfileTab({ state, setState, showToast }) {
       <div className="mb-3">
         <label className={labelCls} htmlFor="acc-profile-phone" style={{color:'var(--gray)'}}>Phone Number</label>
         <input id="acc-profile-phone" className={inputCls} style={inputStyle} name="phone" autoComplete="tel-national" inputMode="numeric" readOnly={saving} value={phone} aria-invalid={errField==='phone'?true:undefined} aria-describedby={errField==='phone'?'acc-profile-phone-error':undefined} onChange={e=>{setPhone(phoneInputValue(e.target.value));if(errField==='phone')setErrField('');}} placeholder="10-digit mobile" type="tel" maxLength={15}/>
-        {errField==='phone'&&<div id="acc-profile-phone-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert">⚠️ Sahi 10-digit mobile number daalein (jaise 9876543210)</div>}
+        {errField==='phone'&&<div id="acc-profile-phone-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> Sahi 10-digit mobile number daalein (jaise 9876543210)</div>}
       </div>
       <div className="rounded-xl px-3.5 py-3 text-[12px] font-poppins leading-relaxed mb-3.5" style={{background:'var(--tint-neutral-bg)', border:'1.5px solid var(--tint-neutral-border)', color:'var(--tint-neutral-text)'}}>
-        📅 Member since: <b>{memberSince(p.created_at||state.user?.created_at)}</b>
-        &nbsp;•&nbsp; 🆔 ID: <span className="text-[10px] opacity-60">{state.user?.id?.slice(0,8)}…</span>
+        <span aria-hidden="true">📅</span> Member since: <b>{memberSince(p.created_at||state.user?.created_at)}</b>
+        &nbsp;•&nbsp; <span aria-hidden="true">🆔</span> ID: <span className="text-[10px] opacity-60">{state.user?.id?.slice(0,8)}…</span>
       </div>
       {/* Keyboard se Save dabate hi disabled hone par focus body par gir jaata tha aur save ke baad wapas nahi aata tha. Ab aria-disabled hai — double-save guard savingRef mein pehle se hai, naam/phone inputs readOnly hain taaki beech mein badlav na ho lekin focus bana rahe. */}
-      <button className={`w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm ${saving?'opacity-60':''}`} style={btnPrimaryStyle} onClick={saveProfile} aria-disabled={saving} aria-busy={saving}>{saving?'⏳ Saving...':'💾 Profile Save Karo'}</button>
+      <button className={`w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm ${saving?'opacity-60':''}`} style={btnPrimaryStyle} onClick={saveProfile} aria-disabled={saving} aria-busy={saving}>{saving?<><span aria-hidden="true">⏳</span> Saving...</>:<><span aria-hidden="true">💾</span> Profile Save Karo</>}</button>
     </Card>
   );
 }
@@ -1158,7 +1158,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
   }
   return (
     <Card title={state.loadErrors?.wishlist?'My Wishlist':`My Wishlist (${state.wishlist.length})`} icon="❤️"
-      action={state.wishlist.length>0&&<CardActionBtn onClick={addAll} disabled={addingAll||addingKeys.size>0} busy={addingAll}>{addingAll?'⏳ Add ho raha hai…':'🛒 Add All to Cart'}</CardActionBtn>}
+      action={state.wishlist.length>0&&<CardActionBtn onClick={addAll} disabled={addingAll||addingKeys.size>0} busy={addingAll}>{addingAll?<><span aria-hidden="true">⏳</span> Add ho raha hai…</>:<><span aria-hidden="true">🛒</span> Add All to Cart</>}</CardActionBtn>}
       noBody>
       {state.wishlist.length
         // Multi-pack: wishlist mein bhi har pack ka alag card — fresh product
@@ -1186,23 +1186,23 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
           return (
             <div key={`${w.product_id}::${pack?pack.label:''}`} className="flex gap-3 items-center px-4 md:px-5 py-3.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
               <div className="w-[52px] h-[52px] rounded-xl flex items-center justify-center text-2xl flex-shrink-0 overflow-hidden" style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>
-                {<SafeImg src={dImage} alt={dName} loading="lazy" decoding="async" className="w-full h-full object-contain" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:'3%'}} fallback={<span>{w.emoji||'🛒'}</span>}/>}
+                {<SafeImg src={dImage} alt={dName} loading="lazy" decoding="async" className="w-full h-full object-contain" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:'3%'}} fallback={<span aria-hidden="true">{w.emoji||'🛒'}</span>}/>}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{dName}</div>
                 <div className="text-[11px] font-poppins mt-0.5" style={{color:'var(--muted)'}}>{dUnit}</div>
-                <div className="text-sm font-extrabold font-poppins mt-0.5" style={{color:'var(--primary)'}}>₹{dPrice}{dMrp&&Number(dMrp)>Number(dPrice)&&<span className="text-[11px] font-semibold line-through ml-1.5" style={{color:'var(--muted)'}}>₹{dMrp}</span>}{costPrice!=null&&costPrice!==''&&<span className="text-[10px] font-bold ml-1.5 px-1.5 py-0.5 rounded-md whitespace-nowrap" style={{background:'rgba(255,243,205,0.95)',color:'#6d4c00'}}>🔐 Kharid ₹{costPrice}</span>}</div>
+                <div className="text-sm font-extrabold font-poppins mt-0.5" style={{color:'var(--primary)'}}>₹{dPrice}{dMrp&&Number(dMrp)>Number(dPrice)&&<span className="text-[11px] font-semibold line-through ml-1.5" style={{color:'var(--muted)'}}>₹{dMrp}</span>}{costPrice!=null&&costPrice!==''&&<span className="text-[10px] font-bold ml-1.5 px-1.5 py-0.5 rounded-md whitespace-nowrap" style={{background:'rgba(255,243,205,0.95)',color:'#6d4c00'}}><span aria-hidden="true">🔐</span> Kharid ₹{costPrice}</span>}</div>
                 {(unavailable||oos)&&<div className="text-[11px] font-bold font-poppins mt-0.5" style={{color:'var(--red)'}}>{unavailable?'Ab available nahi hai':'Stock khatm hai'}</div>}
               </div>
               <div className="flex flex-col gap-1.5">
-                <button type="button" data-wish-add onClick={()=>addToCart(w,pack?pack.label:null)} aria-disabled={addingAll||addingKeys.has(`${w.id}::${pack?pack.label:''}`)} aria-busy={addingKeys.has(`${w.id}::${pack?pack.label:''}`)} className={`relative after:absolute after:content-[''] after:-inset-y-[3px] after:inset-x-0 text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 ${(addingAll||addingKeys.has(`${w.id}::${pack?pack.label:''}`))?'opacity-60':''}`} style={{background:'var(--primary)'}}>{addingKeys.has(`${w.id}::${pack?pack.label:''}`)?'⏳ Add…':'🛒 Add'}</button>
+                <button type="button" data-wish-add onClick={()=>addToCart(w,pack?pack.label:null)} aria-disabled={addingAll||addingKeys.has(`${w.id}::${pack?pack.label:''}`)} aria-busy={addingKeys.has(`${w.id}::${pack?pack.label:''}`)} className={`relative after:absolute after:content-[''] after:-inset-y-[3px] after:inset-x-0 text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 ${(addingAll||addingKeys.has(`${w.id}::${pack?pack.label:''}`))?'opacity-60':''}`} style={{background:'var(--primary)'}}>{addingKeys.has(`${w.id}::${pack?pack.label:''}`)?<><span aria-hidden="true">⏳</span> Add…</>:<><span aria-hidden="true">🛒</span> Add</>}</button>
                 <button onClick={()=>toggleAlert(w.product_id)} aria-pressed={!!alerted}
                   title={alerted?'Price alert hatao':'Price drop / back-in-stock alert set karo'}
                   className="relative after:absolute after:content-[''] after:-inset-y-[3px] after:inset-x-0 text-[11px] font-bold font-poppins rounded-md px-2.5 py-1"
                   style={alerted?{background:'var(--tint-yellow-bg)', color:'var(--tint-yellow-text)', border:'1px solid var(--tint-yellow-border)'}:{background:'var(--light)', color:'var(--gray)', border:'1px solid var(--border)'}}>
-                  {alerted?'🔔 On':'🔔 Alert'}
+                  {alerted?<><span aria-hidden="true">🔔</span> On</>:<><span aria-hidden="true">🔔</span> Alert</>}
                 </button>
-                <button type="button" onClick={e=>remove(w,e)} aria-disabled={removingIds.has(w.id)} aria-busy={removingIds.has(w.id)} className={`relative after:absolute after:content-[''] after:-inset-y-[3px] after:inset-x-0 text-[11px] font-bold font-poppins rounded-md px-2.5 py-1 ${removingIds.has(w.id)?'opacity-60':''}`} style={{background:'var(--tint-red-bg)', color:'var(--red)'}}>{removingIds.has(w.id)?'⏳ Hata rahe hain…':'🗑️ Remove'}</button>
+                <button type="button" onClick={e=>remove(w,e)} aria-disabled={removingIds.has(w.id)} aria-busy={removingIds.has(w.id)} className={`relative after:absolute after:content-[''] after:-inset-y-[3px] after:inset-x-0 text-[11px] font-bold font-poppins rounded-md px-2.5 py-1 ${removingIds.has(w.id)?'opacity-60':''}`} style={{background:'var(--tint-red-bg)', color:'var(--red)'}}>{removingIds.has(w.id)?<><span aria-hidden="true">⏳</span> Hata rahe hain…</>:<><span aria-hidden="true">🗑️</span> Remove</>}</button>
               </div>
             </div>
           );
@@ -1278,7 +1278,7 @@ function NotificationsTab({ state, setState, showToast }) {
     <Card
       title={<span className="flex items-center gap-2">Notifications {unread.length>0&&<span className="w-5 h-5 rounded-full text-white text-[10px] font-extrabold flex items-center justify-center" style={{background:'var(--red)'}}>{unread.length}</span>}</span>}
       icon="🔔"
-      action={unread.length>0&&<CardActionBtn onClick={markAll} disabled={markingAll||markingIds.size>0} busy={markingAll}>{markingAll?'⏳ Mark ho raha hai…':'Mark All Read'}</CardActionBtn>}
+      action={unread.length>0&&<CardActionBtn onClick={markAll} disabled={markingAll||markingIds.size>0} busy={markingAll}>{markingAll?<><span aria-hidden="true">⏳</span> Mark ho raha hai…</>:'Mark All Read'}</CardActionBtn>}
       noBody
     >
       {state.notifications.length
@@ -1291,7 +1291,7 @@ function NotificationsTab({ state, setState, showToast }) {
           // hai (markBusyRef/markAllBusyRef), isliye beech mein dobara
           // dabane par bhi doosra update nahi jaata. Dikhna waisa hi.
           <button type="button" key={n.id} data-notif-row onClick={()=>markRead(n)} aria-disabled={markingAll||markingIds.has(n.id)} aria-busy={markingIds.has(n.id)} aria-label={`${n.title||'Notification'}${n.is_read?'':' (unread — read mark karein)'}`} className="flex gap-3 items-start px-4 md:px-5 py-3.5 cursor-pointer last:border-b-0 w-full text-left border-0" style={{borderBottom:'1px solid var(--border)', background:!n.is_read?'var(--primary-light)':'transparent'}}>
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center text-base flex-shrink-0" style={{background:notifColor(n.type)}}>{notifIcon(n.type)}</div>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center text-base flex-shrink-0" style={{background:notifColor(n.type)}} aria-hidden="true">{notifIcon(n.type)}</div>
             <div className="flex-1 min-w-0">
               <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{n.title||'Notification'}</div>
               <div className="text-[11px] font-poppins mt-0.5 leading-relaxed" style={{color:'var(--gray)'}}>{n.message||''}</div>
@@ -1406,7 +1406,7 @@ function RewardsTab({ state, showToast }) {
       {loadFailed&&(
         <div role="alert" className="rounded-2xl p-4 mb-3.5 flex flex-wrap items-center gap-3" style={{background:'var(--tint-red-bg)', border:'1.5px solid var(--tint-red-border)'}}>
           <div className="flex-1 min-w-[200px] text-[13px] font-semibold font-poppins" style={{color:'var(--tint-red-text)'}}>
-            ⚠️ Reward points/referral ki kuch jaankari load nahi hui — dikh rahe numbers adhoore ho sakte hain, iska matlab ye nahi ki points hain hi nahi.
+            <span aria-hidden="true">⚠️</span> Reward points/referral ki kuch jaankari load nahi hui — dikh rahe numbers adhoore ho sakte hain, iska matlab ye nahi ki points hain hi nahi.
           </div>
           <button onClick={()=>setReloadTick(t=>t+1)} className="text-white text-xs font-bold font-poppins rounded-full px-4 py-2 min-h-9" style={{background:'var(--primary)'}}>Dobara try karein</button>
         </div>
@@ -1418,7 +1418,7 @@ function RewardsTab({ state, showToast }) {
         <div className="rounded-full h-[7px] mt-4" style={{background:'rgba(255,255,255,0.15)'}}>
           <div className="h-[7px] rounded-full transition-all duration-1000" style={{width:progress+'%', background:'linear-gradient(90deg,#F06292,#C2185B)'}}/>
         </div>
-        <div className="flex justify-between text-[11px] font-poppins mt-1.5" style={{color:'rgba(255,255,255,0.6)'}}><span>{loyalty.label}</span><span>{deliveredCount}/{nextTarget} orders</span></div>
+        <div className="flex justify-between text-[11px] font-poppins mt-1.5" style={{color:'rgba(255,255,255,0.6)'}}><span><span aria-hidden="true">{loyalty.icon}</span> {loyalty.label}</span><span>{deliveredCount}/{nextTarget} orders</span></div>
         <div className="flex gap-2 mt-4 flex-wrap">
           {[[deliveredCount,'Delivered'],[fmt(savings),'Total Saved'],[pts,'Points']].map(([val,lbl])=>(
             <div key={lbl} className="flex-1 rounded-xl p-3 text-center" style={{minWidth:72, background:'rgba(255,255,255,0.12)', border:'1px solid rgba(255,255,255,0.15)'}}>
@@ -1433,23 +1433,23 @@ function RewardsTab({ state, showToast }) {
         <div className="rounded-2xl p-4 md:p-5 mb-3.5" style={{background:'linear-gradient(135deg,var(--tint-yellow-bg),var(--tint-yellow-border))', border:'1.5px solid var(--tint-yellow-border)'}}>
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-[13px] font-extrabold font-poppins" style={{color:'var(--tint-yellow-text)'}}>⭐ Redeemable Points</div>
+              <div className="text-[13px] font-extrabold font-poppins" style={{color:'var(--tint-yellow-text)'}}><span aria-hidden="true">⭐</span> Redeemable Points</div>
               <div className="text-[11px] font-poppins mt-0.5" style={{color:'var(--tint-yellow-text)'}}>{redeemable} pts = <b>₹{Math.floor(redeemable/10)}</b> discount</div>
             </div>
             <div className="text-2xl font-black font-poppins" style={{color:'var(--tint-yellow-text)'}}>{redeemable}</div>
           </div>
-          <div className="text-[11px] font-poppins mt-2.5" style={{color:'var(--tint-yellow-text)'}}>💡 Ye aapke total points mein se woh hisse hain jo abhi checkout par use ho sakte hain — 100 points = ₹10 OFF (coupon ke saath bhi chalega)</div>
+          <div className="text-[11px] font-poppins mt-2.5" style={{color:'var(--tint-yellow-text)'}}><span aria-hidden="true">💡</span> Ye aapke total points mein se woh hisse hain jo abhi checkout par use ho sakte hain — 100 points = ₹10 OFF (coupon ke saath bhi chalega)</div>
         </div>
       )}
 
       <div className="rounded-2xl p-4 md:p-5 mb-3.5" style={{background:'linear-gradient(135deg,var(--tint-red-bg),var(--tint-red-border))', border:'1.5px solid var(--tint-red-border)'}}>
-        <div className="text-[13px] font-extrabold font-poppins" style={{color:'var(--tint-red-text)'}}>🎁 Dost ko refer karo, dono ko ₹30 cashback!</div>
+        <div className="text-[13px] font-extrabold font-poppins" style={{color:'var(--tint-red-text)'}}><span aria-hidden="true">🎁</span> Dost ko refer karo, dono ko ₹30 cashback!</div>
         <div className="rounded-xl px-3.5 py-2.5 flex items-center justify-between my-3" style={{background:'var(--card-bg)',border:'1.5px dashed var(--tint-red-border)'}}>
           <span className="text-lg font-black font-poppins" style={{color:'var(--dark)', letterSpacing:refCode?'3px':'0'}}>{refCode||(loadFailed?'Code load nahi hua':'Code ban raha hai…')}</span>
           <button onClick={copy} aria-disabled={!refCode} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 flex items-center gap-1 ${!refCode?'opacity-50':''}`} style={{background:'var(--primary)'}}><Copy size={12}/> Copy</button>
         </div>
         <div className="text-[11px] font-poppins mb-1" style={{color:'var(--tint-red-text)'}}>
-          {referredCount>0 ? `🎉 ${referredCount} dost refer kiye — pehla order confirm hote hi ₹30 milega` : loadFailed ? 'Referral jaankari load nahi hui — upar se dobara try karein' : 'Abhi tak koi dost refer nahi hua — link share karo!'}
+          {referredCount>0 ? <><span aria-hidden="true">🎉</span> {referredCount} dost refer kiye — pehla order confirm hote hi ₹30 milega</> : loadFailed ? 'Referral jaankari load nahi hui — upar se dobara try karein' : 'Abhi tak koi dost refer nahi hua — link share karo!'}
         </div>
         <div className="text-[11px] font-poppins mb-2.5" style={{color:'var(--tint-red-text)'}}>Dost signup karte waqt ye code daalein • dono ko pehla order confirm hone par ₹30 (300 pts)</div>
         <button onClick={share} aria-disabled={!refCode} className={`w-full text-white rounded-xl py-3 font-extrabold font-poppins text-sm flex items-center justify-center gap-1.5 ${!refCode?'opacity-50':''}`} style={{background:'linear-gradient(135deg,#D32F2F,#B71C1C)'}}><Share2 size={15}/> WhatsApp Par Share Karo</button>
@@ -1462,7 +1462,7 @@ function RewardsTab({ state, showToast }) {
           {i:'⭐',t:'Redeem Karo', s:'100 points = ₹10 discount — checkout par apply karo', bg:'var(--tint-yellow-bg)'},
         ].map(r=>(
           <div key={r.t} className="flex gap-3 items-center py-2.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center text-base flex-shrink-0" style={{background:r.bg}}>{r.i}</div>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center text-base flex-shrink-0" style={{background:r.bg}} aria-hidden="true">{r.i}</div>
             <div><div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{r.t}</div><div className="text-[11px] font-poppins mt-0.5" style={{color:'var(--muted)'}}>{r.s}</div></div>
           </div>
         ))}
@@ -1531,7 +1531,7 @@ function ChangePasswordModal({ onClose, showToast }) {
       style={{ background:'rgba(0,0,0,0.5)' }}>
       <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-sm max-h-[92vh] overflow-y-auto overscroll-contain p-5" style={{ background:'var(--card-bg)' }} onClick={e=>e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
-          <div className="text-sm font-extrabold font-poppins" style={{ color:'var(--dark)' }}>🔒 Change Password</div>
+          <div className="text-sm font-extrabold font-poppins" style={{ color:'var(--dark)' }}><span aria-hidden="true">🔒</span> Change Password</div>
           <button onClick={onClose} aria-label="Band karein" className="relative w-8 h-8 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{ background:'var(--light)', color:'var(--gray)' }}><X size={16}/></button>
         </div>
         <form onSubmit={submit}>
@@ -1550,7 +1550,7 @@ function ChangePasswordModal({ onClose, showToast }) {
           <label className="flex items-center gap-2 mb-3 cursor-pointer" style={{ fontSize:12, color:'var(--muted)', fontFamily:'Poppins' }}>
             <input type="checkbox" checked={showPw} onChange={e=>setShowPw(e.target.checked)}/> Password dikhayein
           </label>
-          {err && <div id="acc-pw-error" role="alert" className="text-[11px] font-poppins mb-3" style={{ color:'#DC2626' }}>⚠️ {err}</div>}
+          {err && <div id="acc-pw-error" role="alert" className="text-[11px] font-poppins mb-3" style={{ color:'#DC2626' }}><span aria-hidden="true">⚠️</span> {err}</div>}
           <button type="submit" disabled={busy} className="w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm"
             style={{ background:'linear-gradient(135deg,var(--primary),var(--primary-dark))', opacity: busy?0.6:1 }}>
             {busy ? 'Update ho raha hai…' : 'Password Update Karo'}
@@ -1648,7 +1648,7 @@ function SettingsTab({ switchTab, user, showToast }) {
           return (
           <Row key={r.label} {...(r.fn?{type:'button'}:{})} onClick={r.fn||undefined} className={`flex items-center justify-between px-4 md:px-5 py-3.5 last:border-b-0 w-full text-left border-0 bg-transparent ${r.fn?'cursor-pointer':''}`} style={{borderBottom:'1px solid var(--border)'}}>
             <div className="flex items-center gap-3">
-              <div className="w-[38px] h-[38px] rounded-xl flex items-center justify-center text-base flex-shrink-0" style={{background:r.bg}}>{r.icon}</div>
+              <div className="w-[38px] h-[38px] rounded-xl flex items-center justify-center text-base flex-shrink-0" style={{background:r.bg}} aria-hidden="true">{r.icon}</div>
               <div><div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{r.label}</div><div className="text-[11px] font-poppins mt-0.5" style={{color:'var(--muted)'}}>{r.sub}</div></div>
             </div>
             {r.fn&&<ChevronRight size={16} style={{color:'var(--muted)'}}/>}
@@ -1660,7 +1660,7 @@ function SettingsTab({ switchTab, user, showToast }) {
       <Card title="Payment Methods" icon="💳" noBody>
         {[{icon:'💵',bg:'var(--tint-neutral-bg)',name:'Cash on Delivery',sub:'Ghar pe cash dena'},{icon:'💳',bg:'var(--tint-blue-bg)',name:'Online Payment',sub:'Card / UPI / NetBanking'}].map(p=>(
           <div key={p.name} className="flex items-center gap-3 px-4 md:px-5 py-3.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
-            <div className="w-11 h-11 rounded-xl flex items-center justify-center text-xl flex-shrink-0" style={{background:p.bg}}>{p.icon}</div>
+            <div className="w-11 h-11 rounded-xl flex items-center justify-center text-xl flex-shrink-0" style={{background:p.bg}} aria-hidden="true">{p.icon}</div>
             <div className="flex-1"><div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{p.name}</div><div className="text-[11px] font-poppins mt-0.5" style={{color:'var(--muted)'}}>{p.sub}</div></div>
             <span className="text-[10px] font-extrabold font-poppins px-2.5 py-1 rounded-full" style={{background:'var(--primary-light)', color:'var(--primary)'}}>Active</span>
           </div>
@@ -1689,8 +1689,8 @@ function SettingsTab({ switchTab, user, showToast }) {
       </Card>
 
       <div className="text-center text-[11px] leading-relaxed pt-2.5 pb-5" style={{color:'var(--muted)'}}>
-        🛒 RK Grocery Mart{shopSettings.base_city?` • ${shopSettings.base_city}`:''}<br/>
-        {shopSettings.contact?`📞 ${shopSettings.contact} • `:''}v1.0.0
+        <span aria-hidden="true">🛒</span> RK Grocery Mart{shopSettings.base_city?` • ${shopSettings.base_city}`:''}<br/>
+        {shopSettings.contact?<><span aria-hidden="true">📞</span> {shopSettings.contact} • </>:''}v1.0.0
       </div>
 
       {pwModal && <ChangePasswordModal onClose={()=>setPwModal(false)} showToast={showToast}/>}
@@ -1926,18 +1926,18 @@ export default function AccountPage() {
           <div className="flex items-center gap-3.5 md:gap-4 relative z-[1]">
             <div className="relative flex-shrink-0">
               <div className="w-16 h-16 md:w-20 md:h-20 rounded-full flex items-center justify-center text-2xl md:text-3xl font-bold font-poppins overflow-hidden" style={{background:'rgba(255,255,255,0.2)', border:'3px solid rgba(255,255,255,0.5)', boxShadow:'0 4px 16px rgba(0,0,0,0.2)'}}>
-                {<SafeImg src={p?.avatar_url} alt="" className="w-full h-full object-cover" fallback={(p?.name?p.name[0].toUpperCase():'👤')}/>}
+                {<SafeImg src={p?.avatar_url} alt="" className="w-full h-full object-cover" fallback={<span aria-hidden="true">{p?.name?p.name[0].toUpperCase():'👤'}</span>}/>}
               </div>
               <button onClick={()=>switchTab('profile')} aria-label="Change photo" className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{background:'var(--orange)', border:'2px solid rgba(255,255,255,0.9)', boxShadow:'0 2px 6px rgba(0,0,0,0.15)'}}>
                 <Camera size={14} className="text-white"/>
               </button>
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-semibold font-poppins uppercase tracking-wide" style={{color:'rgba(255,255,255,0.65)'}}>👋 Namaste,</div>
+              <div className="text-[11px] font-semibold font-poppins uppercase tracking-wide" style={{color:'rgba(255,255,255,0.65)'}}><span aria-hidden="true">👋</span> Namaste,</div>
               <div className="text-xl md:text-2xl font-black font-poppins text-white truncate" style={{letterSpacing:'-.4px'}}>{p?.name||'User'}</div>
               <div className="text-xs font-poppins truncate mt-0.5" style={{color:'rgba(255,255,255,0.7)'}}>{p?.email||''}</div>
               <div className="inline-flex items-center gap-1 rounded-full px-3 py-1 mt-2" style={{background:'#FFFFFF', border:'1.5px solid rgba(255,255,255,0.9)', boxShadow:'0 2px 8px rgba(0,0,0,0.15)'}}>
-                <span className="text-[11px] font-extrabold font-poppins" style={{color:'#B71C1C'}}>{loyalty.label}</span>
+                <span className="text-[11px] font-extrabold font-poppins" style={{color:'#B71C1C'}}><span aria-hidden="true">{loyalty.icon}</span> {loyalty.label}</span>
               </div>
             </div>
           </div>
@@ -1986,7 +1986,7 @@ export default function AccountPage() {
             {failedSections.length>0&&(
               <div role="alert" className="rounded-2xl p-4 mb-3.5 flex flex-wrap items-center gap-3" style={{background:'var(--tint-red-bg)', border:'1.5px solid var(--tint-red-border)'}}>
                 <div className="flex-1 min-w-[200px] text-[13px] font-semibold font-poppins" style={{color:'var(--tint-red-text)'}}>
-                  ⚠️ Kuch jaankari load nahi hui ({failedSections.join(', ')}) — internet check karke dobara try karein. Khaali list ka matlab ye nahi ki data hai hi nahi.
+                  <span aria-hidden="true">⚠️</span> Kuch jaankari load nahi hui ({failedSections.join(', ')}) — internet check karke dobara try karein. Khaali list ka matlab ye nahi ki data hai hi nahi.
                 </div>
                 <button onClick={()=>window.location.reload()} className="text-white text-xs font-bold font-poppins rounded-full px-4 py-2 min-h-9" style={{background:'var(--primary)'}}>Dobara try karein</button>
               </div>

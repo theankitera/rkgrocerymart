@@ -269,7 +269,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
       :<button ref={el=>{addBtnRefs.current[variant]=el;}} onClick={e=>{queueFocus('stepper',variant,e);addToCart(addPayload);}}
         className={`font-bold font-poppins text-white rounded-xl px-6 py-3.5 flex items-center justify-center gap-2 ${full?'flex-1':''}`}
         style={{background:'linear-gradient(135deg, var(--primary), var(--primary-dark))',color:'var(--on-primary)'}}>
-        🛒 Cart Mein Add Karo
+        <span aria-hidden="true">🛒</span> Cart Mein Add Karo
       </button>
   );
 
@@ -333,7 +333,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
           <div className="hidden md:grid grid-cols-3 gap-3 mt-6">
             {[{i:'⚡',t:'Fast delivery'},{i:'🌿',t:'100% Fresh guarantee'},{i:'↩️',t:'Easy returns'}].map((b,i)=>(
               <div key={i} className="flex flex-col items-center text-center gap-1.5 rounded-xl p-3" style={{background:'var(--card-bg)',border:'1px solid var(--border)'}}>
-                <span className="text-lg">{b.i}</span>
+                <span className="text-lg" aria-hidden="true">{b.i}</span>
                 <p className="text-[11px] font-poppins leading-tight" style={{color:'var(--gray)'}}>{b.t}</p>
               </div>
             ))}
@@ -346,7 +346,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
           <h1 className="text-xl md:text-2xl font-extrabold font-poppins leading-snug" style={{color:'var(--dark)'}}>{(sel&&sel.title)||product.name}</h1>
           <div className="text-xs font-poppins mt-1" style={{color:'var(--gray)'}}>{unitLabel}</div>
           {typeof window!=='undefined'&&window.__rkCanSeeCost&&window.__rkUnitCosts&&window.__rkUnitCosts[`${product.id}::${sel?sel.label:(product.unit_value||'1 pack')}`]!=null&&(
-            <div className="text-xs font-bold font-poppins mt-1" style={{color:'#6d4c00'}}>🔐 Kharid price: ₹{window.__rkUnitCosts[`${product.id}::${sel?sel.label:(product.unit_value||'1 pack')}`]}</div>
+            <div className="text-xs font-bold font-poppins mt-1" style={{color:'#6d4c00'}}><span aria-hidden="true">🔐</span> Kharid price: ₹{window.__rkUnitCosts[`${product.id}::${sel?sel.label:(product.unit_value||'1 pack')}`]}</div>
           )}
 
           {/* Unit selector — multi-unit products ke liye chips */}
@@ -395,8 +395,8 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
 
           <div className="mt-3">
             {oos
-              ?<span className="text-xs font-bold font-poppins" style={{color:'var(--red)'}}>⚠️ Out of Stock</span>
-              :<span className="text-xs font-bold font-poppins" style={{color:'var(--primary)'}}>✓ In Stock ({stockQty} left)</span>
+              ?<span className="text-xs font-bold font-poppins" style={{color:'var(--red)'}}><span aria-hidden="true">⚠️</span> Out of Stock</span>
+              :<span className="text-xs font-bold font-poppins" style={{color:'var(--primary)'}}><span aria-hidden="true">✓</span> In Stock ({stockQty} left)</span>
             }
           </div>
 
@@ -407,7 +407,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
               style={alerted
                 ?{background:'var(--tint-yellow-bg)',color:'var(--tint-yellow-text)',border:'1.5px solid var(--tint-yellow-border)'}
                 :{background:'var(--light)',color:'var(--gray)',border:'1.5px solid var(--border)'}}>
-              {alerted?'🔔 Price alert ON — tap to hatao':'🔔 Price drop par alert pao'}
+              {alerted?<><span aria-hidden="true">🔔</span> Price alert ON — tap to hatao</>:<><span aria-hidden="true">🔔</span> Price drop par alert pao</>}
             </button>
           )}
 
@@ -428,7 +428,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
           {/* ── Customer Reviews ── */}
           <div className="mt-6 pt-6" style={{borderTop:'1px solid var(--border)'}}>
             <p className="text-sm font-bold font-poppins mb-1" style={{color:'var(--dark)'}}>
-              ⭐ Customer Reviews {(!rvLoading&&!rvLoadError||reviews.length>0)&&<span style={{color:'var(--gray)',fontWeight:600}}>({reviews.length})</span>}
+              <span aria-hidden="true">⭐</span> Customer Reviews {(!rvLoading&&!rvLoadError||reviews.length>0)&&<span style={{color:'var(--gray)',fontWeight:600}}>({reviews.length})</span>}
             </p>
 
             {/* Submit form (login required) */}
@@ -462,9 +462,9 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
               <button onClick={submitReview} aria-disabled={rvSending||rvComment.trim().length<3}
                 className={`mt-2.5 text-white text-xs font-bold font-poppins rounded-xl px-4 py-2.5 transition-transform ${rvSending||rvComment.trim().length<3?'opacity-50':'hover:scale-[1.02] active:scale-95'}`}
                 style={{background:'linear-gradient(135deg,var(--primary),var(--primary-dark))',color:'var(--on-primary)'}}>
-                {rvSending?'Bhej rahe hain…':'📨 Review Bhejein'}
+                {rvSending?'Bhej rahe hain…':<><span aria-hidden="true">📨</span> Review Bhejein</>}
               </button>
-              {rvMsg&&<p id="review-submit-msg" role={rvMsg.ok?'status':'alert'} className="text-xs font-poppins font-semibold rounded-xl px-3 py-2.5 mt-2.5" style={rvMsg.ok?{background:'var(--primary-light)',color:'var(--primary-dark)'}:{background:'var(--tint-red-bg)',color:'var(--tint-red-text)'}}>{rvMsg.ok?'✅ ':'⚠️ '}{rvMsg.text}</p>}
+              {rvMsg&&<p id="review-submit-msg" role={rvMsg.ok?'status':'alert'} className="text-xs font-poppins font-semibold rounded-xl px-3 py-2.5 mt-2.5" style={rvMsg.ok?{background:'var(--primary-light)',color:'var(--primary-dark)'}:{background:'var(--tint-red-bg)',color:'var(--tint-red-text)'}}><span aria-hidden="true">{rvMsg.ok?'✅ ':'⚠️ '}</span>{rvMsg.text}</p>}
               <p id="review-comment-hint" className="text-[10px] font-poppins mt-1.5" style={{color:'var(--gray)'}}>
                 {rvComment.trim().length<3?'Kam se kam 3 akshar likhein — phir Review Bhejein button chalega. ':''}Review admin approval ke baad public dikhta hai.
               </p>
@@ -481,7 +481,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                   <p className="text-sm font-poppins leading-relaxed mt-1.5" style={{color:'var(--text)'}}>{r.comment}</p>
                   {r.admin_reply&&(
                     <div className="rounded-xl px-3 py-2.5 mt-2" style={{background:'var(--primary-light)'}}>
-                      <p className="text-[10px] font-bold font-poppins" style={{color:'var(--primary-dark)'}}>🛡️ Store ka reply:</p>
+                      <p className="text-[10px] font-bold font-poppins" style={{color:'var(--primary-dark)'}}><span aria-hidden="true">🛡️</span> Store ka reply:</p>
                       <p className="text-xs font-poppins mt-0.5" style={{color:'var(--text)'}}>{r.admin_reply}</p>
                     </div>
                   )}
@@ -494,7 +494,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                 <p className="text-xs font-poppins" style={{color:'var(--gray)'}}>Reviews load nahi hue — internet check karke dobara try karein.</p>
                 <button type="button" onClick={()=>loadReviews(product.id)} className="mt-2 text-xs font-bold font-poppins rounded-xl px-4 py-2" style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>Dobara try karein</button>
               </div>
-              :<p className="text-xs font-poppins text-center mt-4" style={{color:'var(--gray)'}}>Abhi koi review nahi — pehle aap likhein! ✍️</p>
+              :<p className="text-xs font-poppins text-center mt-4" style={{color:'var(--gray)'}}>Abhi koi review nahi — pehle aap likhein! <span aria-hidden="true">✍️</span></p>
             }
           </div>
         </div>
