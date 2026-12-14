@@ -64,7 +64,7 @@ function CategoryRail({cats,catsLoading,catEmoji,onClick,activeCatId=null,headin
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 md:w-10 md:h-10 rounded-xl flex items-center justify-center flex-shrink-0"
               style={{background:'linear-gradient(135deg,var(--primary),var(--primary-dark))',boxShadow:'0 4px 12px rgba(211,47,47,0.35)'}}>
-              <span className="text-lg md:text-xl">🛍️</span>
+              <span className="text-lg md:text-xl" aria-hidden="true">🛍️</span>
             </div>
             <h2 className="text-base md:text-xl font-extrabold font-poppins truncate leading-tight" style={{color:'var(--dark)'}}>{heading}</h2>
           </div>
@@ -72,14 +72,15 @@ function CategoryRail({cats,catsLoading,catEmoji,onClick,activeCatId=null,headin
             <button onClick={onSeeAll}
               className="flex-shrink-0 text-xs md:text-sm font-bold font-poppins flex items-center gap-1 px-3 md:px-4 py-1.5 md:py-2 rounded-full transition-all hover:scale-105 active:scale-95"
               style={{background:'var(--primary-light)',color:'var(--primary)'}}>
-              View All <span className="text-[10px] md:text-xs">→</span>
+              View All <span className="text-[10px] md:text-xs" aria-hidden="true">→</span>
             </button>
           )}
         </div>
       )}
       <div className="relative">
         {arrow(-1,canLeft,'left-0 md:-ml-3')}
-        <div ref={ref} className="flex flex-nowrap gap-3 md:gap-4 overflow-x-auto pb-1 snap-x scrollbar-hide">
+        <div ref={ref} className="flex flex-nowrap gap-3 md:gap-4 overflow-x-auto pb-1 snap-x scrollbar-hide" aria-busy={catsLoading||undefined}>
+          {catsLoading&&<span className="sr-only" role="status" aria-live="polite">Categories load ho rahi hain…</span>}
           {catsLoading
             ?[...Array(8)].map((_,i)=>(
               <div key={i} aria-hidden="true" className={`flex-shrink-0 ${tileClass} flex flex-col items-center gap-1.5`}>
@@ -95,10 +96,10 @@ function CategoryRail({cats,catsLoading,catEmoji,onClick,activeCatId=null,headin
                   {/* Blinkit-style image-first rounded card */}
                   <div className="relative w-full aspect-square rounded-2xl overflow-hidden transition-all duration-200 group-active:scale-95 group-hover:-translate-y-1 group-hover:shadow-lg"
                     style={{background:'var(--light)',border:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))',boxShadow:active?'0 0 0 2.5px var(--primary), 0 4px 14px rgba(211,47,47,0.25)':'0 2px 10px rgba(0,0,0,0.06)',transition:'box-shadow 0.2s ease, transform 0.2s ease'}}>
-                    <SafeImg src={c.display_image||c.image_url} alt={c.name} width={400} height={400} loading="lazy" decoding="async"
+                    <SafeImg src={c.display_image||c.image_url} alt="" width={400} height={400} loading="lazy" decoding="async"
                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
                            fallback={<div className="w-full h-full flex items-center justify-center text-3xl md:text-4xl group-hover:scale-110 transition-transform duration-300"
-                             style={{background:'var(--primary-light)'}}>{catEmoji(c)}</div>}/>
+                             style={{background:'var(--primary-light)'}} aria-hidden="true">{catEmoji(c)}</div>}/>
                     {/* active ring overlay */}
                     {active&&<div className="absolute inset-0 pointer-events-none" style={{boxShadow:'inset 0 0 0 3px var(--primary)',borderRadius:16}}/>}
                   </div>
@@ -132,9 +133,15 @@ const SORT_OPTIONS=[
 ];
 
 function HeroBanner({banners,bannersLoading,bannerIdx,setBannerIdx,wrapRef,heroRef,handleBannerClick}){
+  // Bahari link_url wala banner nayi tab kholta hai (handleBannerClick) —
+  // screen reader ko button ke naam mein hi ye bata do, warna customer
+  // bina jaane site se bahar chala jaata hai. Apni site/category wala
+  // banner andar hi rehta hai, uspar ye notice nahi lagta.
+  const opensNewTab=b=>{const link=(b?.link_url||'').trim();if(!/^https?:\/\//i.test(link))return false;try{return new URL(link).hostname!==window.location.hostname;}catch(e){return true;}};
   if(!bannersLoading&&banners.length===0)return null;
   return(
-    <div ref={heroRef} className="relative rounded-2xl overflow-hidden h-40 md:h-64">
+    <div ref={heroRef} className="relative rounded-2xl overflow-hidden h-40 md:h-64" aria-busy={bannersLoading||undefined}>
+      {bannersLoading&&<span className="sr-only" role="status" aria-live="polite">Banner load ho rahe hain…</span>}
       <div ref={wrapRef} className="flex h-full overflow-x-auto snap-x snap-mandatory scrollbar-hide">
         {bannersLoading
           ?<SkelBanner/>
@@ -149,7 +156,7 @@ function HeroBanner({banners,bannersLoading,bannerIdx,setBannerIdx,wrapRef,heroR
                   Keyboard/SR ke liye neeche wala button hi ekmatra control hai. */}
               {b.image_url&&<SafeImg src={b.image_url} alt="" width={1200} height={360} loading={bi===0?'eager':'lazy'} decoding="async" className="absolute inset-0 w-full h-full object-cover opacity-70"/>}
               {/* Fix #5 (preserved): decorative emoji only when there's no real banner image */}
-              {!b.image_url&&<div className="absolute right-2 bottom-2 text-6xl opacity-20">🛒</div>}
+              {!b.image_url&&<div className="absolute right-2 bottom-2 text-6xl opacity-20" aria-hidden="true">🛒</div>}
               {/* NOTE: gradient overlay div par max-w-md NAHI lagana — woh inset-0 ke
                   saath conflict karke overlay ko sirf left 448px tak cap kar deta tha,
                   jisse large devices par ek vertical seam ban jaata tha (mobile par
@@ -161,7 +168,7 @@ function HeroBanner({banners,bannersLoading,bannerIdx,setBannerIdx,wrapRef,heroR
                   {(/off|offer|discount|%|sale|deal|free|bachat|chhoot/i.test((b.title||'')+' '+(b.subtitle||'')))&&<span className="inline-block bg-white/20 text-white text-[10px] md:text-xs font-bold font-poppins px-2 py-1 rounded-lg mb-1 w-fit">LIMITED OFFER</span>}
                   <p className="text-white font-bold text-base md:text-3xl font-poppins leading-tight">{b.title}</p>
                   {b.subtitle&&<p className="text-white/80 text-xs md:text-base mt-0.5">{b.subtitle}</p>}
-                  <button type="button" aria-label={`${b.button_text||'Shop Now'}${b.title?': '+b.title:''}`} onClick={e=>{e.stopPropagation();handleBannerClick(b);}}
+                  <button type="button" aria-label={`${b.button_text||'Shop Now'}${b.title?': '+b.title:''}${opensNewTab(b)?' (nayi tab mein khulega)':''}`} onClick={e=>{e.stopPropagation();handleBannerClick(b);}}
                     className="mt-2 md:mt-4 inline-flex w-fit items-center gap-1 bg-white text-charcoal text-xs md:text-sm font-bold font-poppins px-3 py-1.5 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80">
                     {b.button_text||'Shop Now'} →
                   </button>
@@ -362,7 +369,7 @@ function AdStripSection({strip,onAdClick}){
                 tabIndex={clone?-1:0}
                 className="w-full h-full rounded-2xl overflow-hidden group text-left"
                 style={{border:'1.5px solid var(--border)',boxShadow:'0 2px 10px rgba(0,0,0,0.06)'}}>
-                <SafeImg src={img.image_url} alt={strip.title} loading="lazy" decoding="async"
+                <SafeImg src={img.image_url} alt="" loading="lazy" decoding="async"
                   className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                   fallback={<div className="w-full h-full flex items-center justify-center text-2xl" style={{background:'var(--light)'}} aria-hidden="true">🖼️</div>}/>
               </button>
@@ -379,12 +386,12 @@ function AdStripSection({strip,onAdClick}){
           <button type="button" aria-label="Pichli ad" onClick={()=>stepBy(-1)}
             className="hidden md:flex absolute left-1 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full items-center justify-center shadow-md transition-transform hover:scale-110 active:scale-90 after:absolute after:content-[''] after:-inset-1"
             style={{background:'var(--card-bg)',color:'var(--text)',border:'1px solid var(--border)'}}>
-            <ChevronLeft size={18}/>
+            <ChevronLeft aria-hidden="true" size={18}/>
           </button>
           <button type="button" aria-label="Agli ad" onClick={()=>stepBy(1)}
             className="hidden md:flex absolute right-1 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full items-center justify-center shadow-md transition-transform hover:scale-110 active:scale-90 after:absolute after:content-[''] after:-inset-1"
             style={{background:'var(--card-bg)',color:'var(--text)',border:'1px solid var(--border)'}}>
-            <ChevronRight size={18}/>
+            <ChevronRight aria-hidden="true" size={18}/>
           </button>
         </>
       )}
@@ -405,7 +412,7 @@ function TitlePill({children, icon}){
         textShadow:'0 1px 3px rgba(0,0,0,0.22)',
         letterSpacing:'0.01em',
       }}>
-      {icon&&<span className="mr-1.5 align-[-1px]">{icon}</span>}
+      {icon&&<span className="mr-1.5 align-[-1px]" aria-hidden="true">{icon}</span>}
       {children}
       <span className="title-pill-shine" aria-hidden="true"/>
     </span>
@@ -426,9 +433,13 @@ function ProductRail({title,loading,products,onSeeAll,cart,addToCart,updQty,onDe
         {titlePill
           ?<h2><TitlePill icon={titleIcon}>{title}</TitlePill></h2>
           :<h2 className="text-base md:text-xl font-bold font-poppins" style={{color:'var(--dark)'}}>{title}</h2>}
-        <button onClick={onSeeAll} className="text-xs md:text-sm font-semibold font-poppins flex items-center gap-0.5" style={{color:'var(--primary)'}}>See All →</button>
+        <button onClick={onSeeAll} className="text-xs md:text-sm font-semibold font-poppins flex items-center gap-0.5" style={{color:'var(--primary)'}}>See All <span aria-hidden="true">→</span></button>
       </div>
-      <div className="flex gap-3 md:gap-4 overflow-x-auto pb-1 snap-x scrollbar-hide">
+      {/* Skeleton aria-hidden hain — loading mein sr-only status na ho to
+          heading ke baad screen reader ko khaali section milta tha (shop grid
+          par aria-busy pehle se tha, rails reh gaye the) */}
+      <div className="flex gap-3 md:gap-4 overflow-x-auto pb-1 snap-x scrollbar-hide" aria-busy={(loading||!products)||undefined}>
+        {(loading||!products)&&<span className="sr-only" role="status" aria-live="polite">{title} load ho rahe hain…</span>}
         {loading||!products
           ?[...Array(4)].map((_,i)=><div key={i} className="flex-shrink-0 w-36 md:w-44 snap-start"><SkelCard/></div>)
           :cards.map(p=>(
@@ -454,8 +465,8 @@ function DesktopSidebar({allCats,activeCatId,catEmoji,onPick,counts}){
             onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onPick(c.id);}}}
             className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl cursor-pointer text-[13px] font-semibold font-poppins active:scale-[0.97] hover:bg-black/[0.03] transition-colors"
             style={{color:active?'var(--primary)':'var(--dark)',background:active?'var(--primary-light)':'transparent'}}>
-            <SafeImg src={c.display_image||c.image_url} alt={c.name} width={28} height={28} loading="lazy" decoding="async" className="w-7 h-7 rounded-lg object-cover flex-shrink-0"
-              fallback={<div className="w-7 h-7 rounded-lg flex items-center justify-center text-base flex-shrink-0" style={{background:'var(--primary-light)'}}>{catEmoji(c)}</div>}/>
+            <SafeImg src={c.display_image||c.image_url} alt="" width={28} height={28} loading="lazy" decoding="async" className="w-7 h-7 rounded-lg object-cover flex-shrink-0"
+              fallback={<div className="w-7 h-7 rounded-lg flex items-center justify-center text-base flex-shrink-0" style={{background:'var(--primary-light)'}} aria-hidden="true">{catEmoji(c)}</div>}/>
             <span className="truncate flex-1">{c.name}</span>
             {counts&&typeof counts[c.id]==='number'&&(
               <span className="text-[10px] font-bold font-poppins rounded-full px-1.5 py-0.5 flex-shrink-0" style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>{counts[c.id]}</span>
@@ -527,16 +538,16 @@ function Footer({shopSettings,onNav}){
         </div>
       </div>
       <div className="flex items-center justify-center gap-4 flex-wrap" style={{margin:'8px 0'}}>
-        <span className="flex items-center gap-1"><span>⚡</span><span className="text-xs">Fast delivery</span></span>
-        <span className="flex items-center gap-1"><span>🌿</span><span className="text-xs">Aapke mohalle ki dukaan</span></span>
+        <span className="flex items-center gap-1"><span aria-hidden="true">⚡</span><span className="text-xs">Fast delivery</span></span>
+        <span className="flex items-center gap-1"><span aria-hidden="true">🌿</span><span className="text-xs">Aapke mohalle ki dukaan</span></span>
       </div>
-      {s.contact&&<div>📞 Call/WhatsApp: <PhoneLink contact={s.contact}>{s.contact}</PhoneLink></div>}
-      {(fmtT(s.open_time)&&fmtT(s.close_time))&&<div>⏰ {fmtT(s.open_time)} – {fmtT(s.close_time)}</div>}
+      {s.contact&&<div><span aria-hidden="true">📞</span> Call/WhatsApp: <PhoneLink contact={s.contact}>{s.contact}</PhoneLink></div>}
+      {(fmtT(s.open_time)&&fmtT(s.close_time))&&<div><span aria-hidden="true">⏰</span> {fmtT(s.open_time)} – {fmtT(s.close_time)}</div>}
       {socials.length>0&&(
         <div className="flex items-center justify-center gap-3" style={{margin:'6px 0'}}>
           {socials.map(x=>(
-            <a key={x.label} href={x.href} target="_blank" rel="noopener noreferrer" aria-label={x.label}
-              style={{color:'#fff',background:'rgba(255,255,255,0.14)',width:34,height:34,borderRadius:'50%',display:'inline-flex',alignItems:'center',justifyContent:'center',fontSize:'0.95rem'}}>{x.icon}</a>
+            <a key={x.label} href={x.href} target="_blank" rel="noopener noreferrer" aria-label={`${x.label} (nayi tab mein khulega)`}
+              style={{color:'#fff',background:'rgba(255,255,255,0.14)',width:34,height:34,borderRadius:'50%',display:'inline-flex',alignItems:'center',justifyContent:'center',fontSize:'0.95rem'}}><span aria-hidden="true">{x.icon}</span></a>
           ))}
         </div>
       )}
@@ -547,7 +558,7 @@ function Footer({shopSettings,onNav}){
       </div>
       <a href="support.html"
         style={{display:'inline-flex',alignItems:'center',gap:7,color:'#fff',background:'rgba(255,255,255,0.16)',padding:'9px 20px',borderRadius:50,fontWeight:700,fontSize:'.78rem',textDecoration:'none',marginTop:10,transition:'transform .15s'}}>
-        <MessageCircle size={15}/> Help &amp; Support — RK Mart Assistant
+        <MessageCircle aria-hidden="true" size={15}/> Help &amp; Support — RK Mart Assistant
       </a>
       <div style={{marginTop:8,opacity:0.7}}>© {new Date().getFullYear()} {s.shop_name||'RK Grocery Mart'} — {s.footer_text||'Delivery in 5 minutes'}</div>
     </footer>
@@ -582,7 +593,7 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
                       <p className="text-xs font-poppins" style={{color:'var(--gray)'}}>Products load nahi hue — internet check karke dobara try karein</p>
                       <button onClick={onRetrySectionProds} className="text-xs font-bold font-poppins mt-3 px-4 py-2 rounded-xl text-white" style={{background:'var(--primary-dark)'}}>Dobara try karein</button>
                     </>
-                    :<p className="text-xs font-poppins" style={{color:'var(--gray)'}}>Is category ke products jald aa rahe hain 🛒</p>}
+                    :<p className="text-xs font-poppins" style={{color:'var(--gray)'}}>Is category ke products jald aa rahe hain <span aria-hidden="true">🛒</span></p>}
                 </div>
               </div>
             );
@@ -596,11 +607,11 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
         const sectionsMap = {
           hero: <HeroBanner banners={banners} bannersLoading={bannersLoading} bannerIdx={bannerIdx} setBannerIdx={setBannerIdx} wrapRef={bannerWrapRef} heroRef={bannerHeroRef} handleBannerClick={handleBannerClick}/>,
           flash_sale: <FlashSale prods={homeSections.flash} loading={homeLoading} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
-          today_deals: <ProductRail title="🔥 Today's Deals" loading={homeLoading} products={homeSections.deals} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
+          today_deals: <ProductRail title={<><span aria-hidden="true">🔥</span> Today's Deals</>} loading={homeLoading} products={homeSections.deals} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
           categories: <CategoryRail heading="Shop by Category" cats={cats} catsLoading={catsLoading} catEmoji={catEmoji} onClick={onPickCategory} onSeeAll={onSeeAllShop} tileClass="w-20 md:w-24"/>,
-          featured: <ProductRail title="⭐ Featured Products" loading={featLoading} products={featuredProds} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
-          best_sellers: <ProductRail title="🏆 Best Sellers" loading={homeLoading} products={homeSections.bestSellers} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
-          new_arrivals: <ProductRail title="✨ New Arrivals" loading={homeLoading} products={homeSections.newArrivals} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
+          featured: <ProductRail title={<><span aria-hidden="true">⭐</span> Featured Products</>} loading={featLoading} products={featuredProds} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
+          best_sellers: <ProductRail title={<><span aria-hidden="true">🏆</span> Best Sellers</>} loading={homeLoading} products={homeSections.bestSellers} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
+          new_arrivals: <ProductRail title={<><span aria-hidden="true">✨</span> New Arrivals</>} loading={homeLoading} products={homeSections.newArrivals} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
           // Aggregate fallback: sirf wo categories jinka apna Section Order row
           // NAHI hai (nayi categories — admin sync na karne tak yahan dikhti hain).
           category_sections: cats.filter(c=>!ownCatIds.has(c.id)).map(catRail),
@@ -615,7 +626,7 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
               <div className="grid grid-cols-3 gap-3 md:gap-6 mt-4">
                 {[{i:'📱',t:'Open the app',s:'Search what you need'},{i:'🛒',t:'Place an order',s:'Add items to cart & checkout'},{i:'🚴',t:'Get fast delivery',s:'Delivered in 20-55 minutes'}].map((h,i)=>(
                   <div key={i} className="text-center">
-                    <div className="text-2xl md:text-3xl mb-1.5">{h.i}</div>
+                    <div className="text-2xl md:text-3xl mb-1.5" aria-hidden="true">{h.i}</div>
                     <div className="font-bold font-poppins text-xs md:text-sm" style={{color:'var(--dark)'}}>{h.t}</div>
                     <div className="text-[10px] md:text-xs font-poppins mt-0.5" style={{color:'var(--gray)'}}>{h.s}</div>
                   </div>
@@ -699,7 +710,7 @@ function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,sh
             </div>
           </div>
           {isLoading
-            ?<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4" aria-busy="true" aria-label="Products load ho rahe hain">{[...Array(8)].map((_,i)=><SkelCard key={i}/>)}</div>
+            ?<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4" aria-busy="true" aria-label="Products load ho rahe hain"><span className="sr-only" role="status" aria-live="polite">Products load ho rahe hain…</span>{[...Array(8)].map((_,i)=><SkelCard key={i}/>)}</div>
             :prods.length===0
               ?shopError
                 ?<div className="text-center py-16">
@@ -764,7 +775,7 @@ function FlashSale({prods,loading,cart,addToCart,updQty,onDetail,wishlistIds,onW
       style={{background:'linear-gradient(120deg,#7F1D1D,#D32F2F 55%,#B71C1C)',boxShadow:'0 10px 30px rgba(183,28,28,0.35)'}}>
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">
-          <span className="text-xl md:text-2xl animate-pulse">⚡</span>
+          <span className="text-xl md:text-2xl animate-pulse" aria-hidden="true">⚡</span>
           <h2 className="text-white font-extrabold font-poppins text-base md:text-xl">Flash Sale</h2>
           <span className="hidden sm:inline-block text-white/90 text-xs font-poppins">Roz naye deals!</span>
         </div>
@@ -781,7 +792,8 @@ function FlashSale({prods,loading,cart,addToCart,updQty,onDetail,wishlistIds,onW
           ))}
         </div>
       </div>
-      <div className="flex gap-3 md:gap-4 overflow-x-auto pb-1 mt-4 snap-x scrollbar-hide">
+      <div className="flex gap-3 md:gap-4 overflow-x-auto pb-1 mt-4 snap-x scrollbar-hide" aria-busy={loading||undefined}>
+        {loading&&<span className="sr-only" role="status" aria-live="polite">Flash Sale products load ho rahe hain…</span>}
         {loading
           ?[...Array(4)].map((_,i)=><div key={i} className="flex-shrink-0 w-36 md:w-44 snap-start"><SkelCard/></div>)
           :expandPackCards(prods).map(p=>(
@@ -815,7 +827,7 @@ function WhyChooseUs({productCount=0,catCount=0,s}){
             <div key={f.title} className="rounded-2xl p-4 md:p-5 transition-transform hover:-translate-y-1"
               style={{background:'var(--card-bg)',boxShadow:'0 2px 10px rgba(0,0,0,0.06)'}}>
               <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{background:'var(--primary-light)'}}>
-                <Icon size={20} style={{color:'var(--primary)'}}/>
+                <Icon aria-hidden="true" size={20} style={{color:'var(--primary)'}}/>
               </div>
               <div className="mt-2.5 font-bold font-poppins text-xs md:text-sm" style={{color:'var(--dark)'}}>{f.title}</div>
               <div className="mt-0.5 text-[10px] md:text-xs font-poppins leading-snug" style={{color:'var(--gray)'}}>{f.desc}</div>
@@ -843,7 +855,7 @@ function CustomerReviews({reviews=[]}){
           <h2 className="text-base md:text-xl font-bold font-poppins" style={{color:'var(--dark)'}}>Kya Kehte Hain <span style={{color:'var(--primary)'}}>Hamare Customers?</span></h2>
         </div>
         <div className="rounded-2xl p-5 text-center text-sm font-poppins" style={{background:'var(--card-bg)',color:'var(--muted)',boxShadow:'0 2px 10px rgba(0,0,0,0.06)'}}>
-          ⭐ Abhi tak koi review nahi hai — pehla order karein aur apna experience share karein!
+          <span aria-hidden="true">⭐</span> Abhi tak koi review nahi hai — pehla order karein aur apna experience share karein!
         </div>
       </div>
     );
@@ -853,7 +865,7 @@ function CustomerReviews({reviews=[]}){
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-base md:text-xl font-bold font-poppins" style={{color:'var(--dark)'}}>Kya Kehte Hain <span style={{color:'var(--primary)'}}>Hamare Customers?</span></h2>
         {realAvg&&(
-          <span className="flex items-center gap-1 text-[10px] md:text-xs font-bold font-poppins px-2 md:px-3 py-1 md:py-1.5 rounded-full" style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>⭐ {realAvg}/5<span className="hidden sm:inline"> average ({reviews.length} reviews)</span><span className="sm:hidden"> ({reviews.length})</span></span>
+          <span className="flex items-center gap-1 text-[10px] md:text-xs font-bold font-poppins px-2 md:px-3 py-1 md:py-1.5 rounded-full" style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}><span aria-hidden="true">⭐</span> {realAvg}/5<span className="hidden sm:inline"> average ({reviews.length} reviews)</span><span className="sm:hidden"> ({reviews.length})</span></span>
         )}
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
@@ -881,16 +893,16 @@ function DownloadApp({onInstall}){
     <div className="rounded-3xl p-5 md:p-8 flex flex-col md:flex-row items-center gap-5 md:gap-8"
       style={{background:'linear-gradient(135deg,#D32F2F,#B71C1C)'}}>
       <div className="flex-1 text-center md:text-left">
-        <h2 className="text-white font-extrabold font-poppins text-lg md:text-2xl">App Install Karein 📱</h2>
+        <h2 className="text-white font-extrabold font-poppins text-lg md:text-2xl">App Install Karein <span aria-hidden="true">📱</span></h2>
         <p className="text-white/80 text-xs md:text-sm font-poppins mt-1.5 leading-relaxed">Fast loading aur home screen se ek-tap shopping — bilkul free!</p>
         <ul className="mt-3 space-y-1.5 text-left inline-block">
           {['Lightning-fast loading','Weekly app-exclusive offers','1-tap reorder & notifications'].map(t=>(
-            <li key={t} className="flex items-center gap-2 text-white/90 text-xs md:text-[13px] font-poppins"><span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[9px]">✓</span>{t}</li>
+            <li key={t} className="flex items-center gap-2 text-white/90 text-xs md:text-[13px] font-poppins"><span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[9px]" aria-hidden="true">✓</span>{t}</li>
           ))}
         </ul>
         <div className="mt-4 flex flex-wrap gap-2.5 justify-center md:justify-start">
           <button onClick={onInstall} className="flex items-center gap-2 bg-white text-[#B71C1C] font-extrabold font-poppins text-xs md:text-sm px-4 md:px-5 py-2.5 rounded-xl shadow-lg hover:scale-[1.03] active:scale-95 transition-transform">
-            <Download size={16}/> Install App
+            <Download aria-hidden="true" size={16}/> Install App
           </button>
           <span className="text-white/70 text-[10px] md:text-xs font-poppins self-center">Free • Home screen par 1-tap install</span>
         </div>
@@ -933,7 +945,7 @@ function Newsletter({showToast}){
   };
   return(
     <div className="rounded-3xl p-5 md:p-8 text-center" style={{background:'var(--primary-light)'}}>
-      <h2 className="font-extrabold font-poppins text-base md:text-xl" style={{color:'var(--primary-dark)'}}>Weekly Offers &amp; Deals 📬</h2>
+      <h2 className="font-extrabold font-poppins text-base md:text-xl" style={{color:'var(--primary-dark)'}}>Weekly Offers &amp; Deals <span aria-hidden="true">📬</span></h2>
       <p className="text-xs md:text-sm font-poppins mt-1" style={{color:'var(--gray)'}}>Register karein — har hafte naye coupons aur flash sale alerts seedha inbox mein.</p>
       <form onSubmit={submit} noValidate className="mt-4 flex flex-col sm:flex-row gap-2.5 max-w-md mx-auto">
         {/* Subscribe chalte samay input band: dheema insert pura hone par
@@ -950,7 +962,7 @@ function Newsletter({showToast}){
           style={{border:'1.5px solid var(--border)',background:'var(--card-bg)',color:'var(--dark)'}}/>
         <button type="submit" aria-disabled={busy} className={`text-white font-bold font-poppins text-sm rounded-xl px-5 py-3 flex items-center justify-center gap-2 ${busy?'opacity-60 cursor-not-allowed':''}`}
           style={{background:'linear-gradient(135deg,var(--primary),var(--primary-dark))'}}>
-          <Send size={15}/> {busy?'Subscribe ho raha hai…':'Subscribe'}
+          <Send aria-hidden="true" size={15}/> {busy?'Subscribe ho raha hai…':'Subscribe'}
         </button>
       </form>
       {err&&<p id="newsletter-email-error" role="alert" className="text-xs font-bold font-poppins mt-2" style={{color:'var(--red)'}}>{err}</p>}
@@ -962,7 +974,7 @@ function Newsletter({showToast}){
 function IHead({icon:Icon,children}){
   return(
     <h2 className="flex items-center gap-2 font-extrabold font-poppins text-sm md:text-base mt-7 mb-2 first:mt-0" style={{color:'var(--dark)'}}>
-      {Icon&&<span className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0" style={{background:'var(--primary-light)'}}><Icon size={15} style={{color:'var(--primary)'}}/></span>}
+      {Icon&&<span aria-hidden="true" className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0" style={{background:'var(--primary-light)'}}><Icon size={15} style={{color:'var(--primary)'}}/></span>}
       <span>{children}</span>
     </h2>
   );
@@ -975,7 +987,7 @@ function IBullets({items}){
     <ul className="my-2 space-y-1.5">
       {items.map((it,i)=>(
         <li key={i} className="flex gap-2.5 text-[13px] md:text-sm font-poppins leading-relaxed" style={{color:'var(--text)'}}>
-          <span className="mt-1 w-4 h-4 rounded-full flex-shrink-0 flex items-center justify-center text-[9px] font-bold" style={{background:'var(--primary-dark)',color:'#fff'}}>✓</span>
+          <span aria-hidden="true" className="mt-1 w-4 h-4 rounded-full flex-shrink-0 flex items-center justify-center text-[9px] font-bold" style={{background:'var(--primary-dark)',color:'#fff'}}>✓</span>
           <span dangerouslySetInnerHTML={{__html:it}}/>
         </li>
       ))}
@@ -987,7 +999,7 @@ function IFeatures({items}){
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-4">
       {items.map(x=>(
         <div key={x.t} className="rounded-2xl p-4" style={{background:'var(--page-bg)',border:'1px solid var(--border)'}}>
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg mb-2" style={{background:'var(--primary-light)'}}>{x.e}</div>
+          <div aria-hidden="true" className="w-9 h-9 rounded-xl flex items-center justify-center text-lg mb-2" style={{background:'var(--primary-light)'}}>{x.e}</div>
           <div className="font-bold font-poppins text-[13px] md:text-sm" style={{color:'var(--dark)'}}>{x.t}</div>
           <div className="font-poppins text-[11px] md:text-xs leading-snug mt-0.5" style={{color:'var(--gray)'}}>{x.d}</div>
         </div>
@@ -1024,7 +1036,7 @@ function ITable({head,rows}){
 function ICall({title,children,icon:Icon=HelpCircle}){
   return(
     <div className="rounded-2xl p-4 mt-4 flex gap-3" style={{background:'var(--primary-light)',border:'1px solid var(--border)'}}>
-      <span className="w-8 h-8 rounded-xl flex-shrink-0 flex items-center justify-center" style={{background:'var(--primary-dark)'}}><Icon size={16} color="#fff"/></span>
+      <span aria-hidden="true" className="w-8 h-8 rounded-xl flex-shrink-0 flex items-center justify-center" style={{background:'var(--primary-dark)'}}><Icon size={16} color="#fff"/></span>
       <div>
         <div className="font-bold font-poppins text-xs md:text-sm" style={{color:'var(--primary-dark)'}}>{title}</div>
         <div className="font-poppins text-[12px] md:text-[13px] leading-relaxed mt-0.5" style={{color:'var(--text)'}}>{children}</div>
@@ -1077,7 +1089,7 @@ function AboutBody({s,pc,cc}){
       ]}/>
 
       <ICall title="Humse Baat Karein" icon={MessageCircle}>
-        Koi sawaal, feedback ya suggestion? Hamari team ko aapse sunna achha lagega. {s?.contact?<>📞 <PhoneLink contact={s.contact}><strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong></PhoneLink> · </>:null}📧 <EmailLink><strong>support@rkgrocerymart.com</strong></EmailLink> · ya RK Mart Assistant se seedha chat karein <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>Help &amp; Support</a> page par.
+        Koi sawaal, feedback ya suggestion? Hamari team ko aapse sunna achha lagega. {s?.contact?<><span aria-hidden="true">📞</span> <PhoneLink contact={s.contact}><strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong></PhoneLink> · </>:null}<span aria-hidden="true">📧</span> <EmailLink><strong>support@rkgrocerymart.com</strong></EmailLink> · ya RK Mart Assistant se seedha chat karein <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>Help &amp; Support</a> page par.
       </ICall>
     </div>
   );
@@ -1143,7 +1155,7 @@ function PrivacyBody({s}){
       <IP>Hum samay-samay par ye policy update kar sakte hain. Bade badlavon ke liye hum site par saaf notice ya SMS se aapko batayenge. Service use karte rehne ka matlab hai ki aap updated policy se sehmat hain.</IP>
 
       <ICall title="Privacy Ko Lekar Sawaal" icon={Mail}>
-        Apne data ko dekhna, sahi karwana ya delete karwana hai? 📧 Humein email karein <EmailLink><strong>support@rkgrocerymart.com</strong></EmailLink>{s?.contact?<> ya call karein 📞 <PhoneLink contact={s.contact}><strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong></PhoneLink></>:null}. Hum aapki request ka jawab 7 working days ke andar denge.
+        Apne data ko dekhna, sahi karwana ya delete karwana hai? <span aria-hidden="true">📧</span> Humein email karein <EmailLink><strong>support@rkgrocerymart.com</strong></EmailLink>{s?.contact?<> ya call karein <span aria-hidden="true">📞</span> <PhoneLink contact={s.contact}><strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong></PhoneLink></>:null}. Hum aapki request ka jawab 7 working days ke andar denge.
       </ICall>
     </div>
   );
@@ -1232,7 +1244,7 @@ function TermsBody({s}){
       <IP>Hum in Terms ko kabhi bhi update kar sakte hain. Naye badlaav site par publish hote hi lagu ho jaate hain. "Last updated" date dekhkar aap hamesha latest version check kar sakte hain. Site ka istemal jaari rakhne ka matlab hai ki aap updated Terms se sehmat hain.</IP>
 
       <ICall title="In Terms Ke Baare Mein Sawaal Hai?" icon={HelpCircle}>
-        Koi sawaal ho to order karne se pehle pooch lein — humein samjhane mein khushi hogi. {s?.contact?<>📞 <PhoneLink contact={s.contact}><strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong></PhoneLink> · </>:null}📧 <EmailLink><strong>support@rkgrocerymart.com</strong></EmailLink> · ya hamare <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>Help &amp; Support</a> page par.
+        Koi sawaal ho to order karne se pehle pooch lein — humein samjhane mein khushi hogi. {s?.contact?<><span aria-hidden="true">📞</span> <PhoneLink contact={s.contact}><strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong></PhoneLink> · </>:null}<span aria-hidden="true">📧</span> <EmailLink><strong>support@rkgrocerymart.com</strong></EmailLink> · ya hamare <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>Help &amp; Support</a> page par.
       </ICall>
     </div>
   );
@@ -1247,10 +1259,10 @@ function ShippingBody({s}){
       <ITable
         head={['Service','Details','Charges']}
         rows={[
-          ['⏱️ Standard Delivery',(fmtT(s?.open_time)&&fmtT(s?.close_time))?`20–55 minute (avg.), ${fmtT(s.open_time)} – ${fmtT(s.close_time)}`:'20–55 minute (avg.)',deliveryChargeText(s)],
-          ['🛒 Minimum order',s?.min_order?`₹${s.min_order} se kam ka order nahi liya jaata`:'Minimum order checkout par dikh jaayega',s?.min_order?`₹${s.min_order}`:'—'],
-          ['📍 Delivery area',Number(s?.delivery_radius)>0?`Dukaan se ${s.delivery_radius} km ke andar`:'Delivery area checkout par pata chalega','Distance ke hisaab se'],
-          ['⏰ Delivery time','Order karne ke baad aam taur par 20–55 minute','Same-day delivery'],
+          [<><span aria-hidden="true">⏱️</span> Standard Delivery</>,(fmtT(s?.open_time)&&fmtT(s?.close_time))?`20–55 minute (avg.), ${fmtT(s.open_time)} – ${fmtT(s.close_time)}`:'20–55 minute (avg.)',deliveryChargeText(s)],
+          [<><span aria-hidden="true">🛒</span> Minimum order</>,s?.min_order?`₹${s.min_order} se kam ka order nahi liya jaata`:'Minimum order checkout par dikh jaayega',s?.min_order?`₹${s.min_order}`:'—'],
+          [<><span aria-hidden="true">📍</span> Delivery area</>,Number(s?.delivery_radius)>0?`Dukaan se ${s.delivery_radius} km ke andar`:'Delivery area checkout par pata chalega','Distance ke hisaab se'],
+          [<><span aria-hidden="true">⏰</span> Delivery time</>,'Order karne ke baad aam taur par 20–55 minute','Same-day delivery'],
         ]}
       />
       <p className="text-[11px] font-poppins" style={{color:'var(--gray)'}}>Note: Charges aapke area, order value aur chal rahe offers par nirbhar kar sakte hain. Final amount checkout par saaf dikh jaata hai — koi chhupa charge nahi.</p>
@@ -1312,7 +1324,7 @@ function ShippingBody({s}){
       ]}/>
 
       <ICall title="Delivery Mein Madad Chahiye?" icon={Truck}>
-        Order status, address badlaav — kuch bhi. {s?.contact?<>📞 <PhoneLink contact={s.contact}><strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong></PhoneLink> · </>:null}📧 <EmailLink><strong>support@rkgrocerymart.com</strong></EmailLink> · ya kuch bhi poochhein{hoursRange(s)?' ('+hoursRange(s)+')':''} <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>RK Mart Assistant chat</a> par.
+        Order status, address badlaav — kuch bhi. {s?.contact?<><span aria-hidden="true">📞</span> <PhoneLink contact={s.contact}><strong>+91 {String(s.contact).replace(/(\d{5})(\d{5})/,'$1 $2')}</strong></PhoneLink> · </>:null}<span aria-hidden="true">📧</span> <EmailLink><strong>support@rkgrocerymart.com</strong></EmailLink> · ya kuch bhi poochhein{hoursRange(s)?' ('+hoursRange(s)+')':''} <a href="support.html" style={{color:'var(--primary)',fontWeight:700,textDecoration:'underline'}}>RK Mart Assistant chat</a> par.
       </ICall>
     </div>
   );
@@ -1328,7 +1340,7 @@ function InfoPage({title,subtitle,body,fallback,onNav,activeKey,children}){
       <button onClick={()=>onNav&&onNav('home')} aria-label="Back to home"
         className="inline-flex items-center gap-1.5 mb-4 text-xs md:text-sm font-poppins font-bold rounded-xl px-3.5 py-2 transition-transform active:scale-95"
         style={{background:'var(--card-bg)',color:'var(--primary-dark)',border:'1px solid var(--border)'}}>
-        <ChevronLeft size={15}/> Back to Home
+        <ChevronLeft aria-hidden="true" size={15}/> Back to Home
       </button>
 
       {/* Legal tabs — in pages ke beech quick switching */}
@@ -2480,7 +2492,7 @@ export default function App(){
             <div className="hidden md:block flex-1 max-w-xl mx-auto">
               <div className="search-box w-full flex items-center gap-3 rounded-2xl p-2.5"
                 style={{background:'var(--light)',border:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))',opacity:searchDisabled?0.5:1}}>
-                <Search size={18} style={{color:'var(--gray)'}} className="flex-shrink-0"/>
+                <Search aria-hidden="true" size={18} style={{color:'var(--gray)'}} className="flex-shrink-0"/>
                 <input ref={desktopSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
                   spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
                   onClick={()=>{if(searchDisabled)showToast('Pehle yeh kaam poora karein 🙏');}}
@@ -2497,14 +2509,14 @@ export default function App(){
                 <button onClick={()=>openAppDownload(showToast)}
                   className="relative hidden md:flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold font-poppins whitespace-nowrap after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0"
                   style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>
-                  <Download size={14}/> Get App
+                  <Download aria-hidden="true" size={14}/> Get App
                 </button>
               )}
 
-              <button onClick={()=>setCartOpen(true)} aria-label={count?`Cart, ${count} items, ₹${total}`:'Cart is empty'}
+              <button onClick={()=>setCartOpen(true)} aria-haspopup="dialog" aria-expanded={cartOpen} aria-label={count?`Cart, ${count} items, ₹${total}`:'Cart is empty'}
                 className="relative flex items-center gap-1.5 px-3 h-9 rounded-xl text-white font-poppins font-bold text-sm after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0"
                 style={{background:`linear-gradient(135deg, var(--primary), var(--primary-dark))`, boxShadow:'0 4px 12px rgba(211,47,47,0.3)',color:'var(--on-primary)'}}>
-                <ShoppingCart size={17}/>
+                <ShoppingCart aria-hidden="true" size={17}/>
                 <span className="hidden md:inline">Cart</span>
                 {count>0&&<span className="hidden lg:inline text-[10px] font-semibold opacity-90 border-l border-white/25 pl-1.5">₹{total}</span>}
                 {count>0&&<span className="absolute -top-1.5 -right-1.5 w-4 h-4 text-[9px] font-bold rounded-full flex items-center justify-center font-poppins" style={{background:'var(--accent-pink)',color:'#fff'}}>{count>9?'9+':count}</span>}
@@ -2514,11 +2526,11 @@ export default function App(){
                 <button onClick={()=>window.location.href='account.html'} aria-label="Account"
                   className="relative flex items-center gap-1.5 h-9 px-2.5 rounded-xl font-poppins font-bold text-xs after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0"
                   style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>
-                  <User size={16}/> <span className="max-w-[64px] truncate">{user.name.split(' ')[0]}</span>
+                  <User aria-hidden="true" size={16}/> <span className="max-w-[64px] truncate">{user.name.split(' ')[0]}</span>
                 </button>
-                :<button onClick={openLogin} className="relative flex items-center gap-1.5 h-9 px-3 rounded-xl font-poppins font-bold text-xs text-white after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0"
+                :<button onClick={openLogin} aria-haspopup="dialog" aria-expanded={!!authModal} className="relative flex items-center gap-1.5 h-9 px-3 rounded-xl font-poppins font-bold text-xs text-white after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0"
                   style={{background:'var(--primary-dark)'}}>
-                  <User size={16}/> Login
+                  <User aria-hidden="true" size={16}/> Login
                 </button>
               }
             </div>
@@ -2528,7 +2540,7 @@ export default function App(){
           <div className="md:hidden w-full mt-3">
             <div className="search-box w-full flex items-center gap-3 rounded-2xl p-3"
               style={{background:'var(--light)',border:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))',opacity:searchDisabled?0.5:1}}>
-              <Search size={16} style={{color:'var(--gray)'}} className="flex-shrink-0"/>
+              <Search aria-hidden="true" size={16} style={{color:'var(--gray)'}} className="flex-shrink-0"/>
               <input ref={mobileSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
                 spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
                 onClick={()=>{if(searchDisabled)showToast('Pehle yeh kaam poora karein 🙏');}}
@@ -2565,7 +2577,7 @@ export default function App(){
         <div className="max-w-site mx-auto px-2 md:px-8 py-2 flex items-center justify-center gap-x-2 md:gap-x-7 flex-nowrap text-[9px] md:text-[11px] font-semibold font-poppins" style={{color:'var(--gray)'}}>
           <span className="flex items-center gap-1.5 whitespace-nowrap"><span aria-hidden="true">⚡</span> Fast local delivery</span>
           <span className="flex items-center gap-1.5 whitespace-nowrap"><span aria-hidden="true">🥬</span> Freshness checked</span>
-          <span className="flex items-center gap-1.5 whitespace-nowrap"><ShieldCheck size={13} style={{color:'var(--primary)'}}/> Secure payments</span>
+          <span className="flex items-center gap-1.5 whitespace-nowrap"><ShieldCheck aria-hidden="true" size={13} style={{color:'var(--primary)'}}/> Secure payments</span>
         </div>
       </div>
 
@@ -2646,14 +2658,14 @@ export default function App(){
                     </div>
                     <div className="text-[11px] font-poppins truncate" style={{color:'var(--gray)'}}>{allCats.find(c=>c.id===activeCatId)?.name||'All'}{search?` • "${search}"`:''}</div>
                   </div>
-                  <button onClick={()=>setFilterDrawerOpen(true)}
+                  <button onClick={()=>setFilterDrawerOpen(true)} aria-haspopup="dialog" aria-expanded={filterDrawerOpen}
                     className="flex-shrink-0 flex items-center gap-1.5 text-xs font-bold font-poppins rounded-xl px-3 py-2"
                     style={{border:'1.5px solid var(--border)',background:(sortBy!=='default'||inStockOnly)?'var(--primary-light)':'transparent',color:(sortBy!=='default'||inStockOnly)?'var(--primary-dark)':'var(--dark)'}}>
-                    <SlidersHorizontal size={14}/> Filters
+                    <SlidersHorizontal aria-hidden="true" size={14}/> Filters
                   </button>
                 </div>
                 {shopIsLoading
-                  ?<div className="grid grid-cols-2 gap-2.5" aria-busy="true" aria-label="Products load ho rahe hain">{[...Array(6)].map((_,i)=><SkelCard key={i}/>)}</div>
+                  ?<div className="grid grid-cols-2 gap-2.5" aria-busy="true" aria-label="Products load ho rahe hain"><span className="sr-only" role="status" aria-live="polite">Products load ho rahe hain…</span>{[...Array(6)].map((_,i)=><SkelCard key={i}/>)}</div>
                   :<>
                     {visibleShopProds.length>0
                       ?<div className="grid grid-cols-2 gap-2.5">
@@ -2689,14 +2701,19 @@ export default function App(){
             </div>
             <style>{`.d-view{display:none}.m-view{display:block}@media(min-width:768px){.d-view{display:block}.m-view{display:none}}`}</style>
 
-            {/* Mobile filter/sort bottom sheet (Module 4) */}
+            {/* Mobile filter/sort bottom sheet (Module 4).
+                Dialog kholne wale button (Filters, header/bottom-nav/checkout
+                Cart) par aria-haspopup="dialog" + aria-expanded hai — pehle
+                screen reader sirf "Filters/Cart button" bolta tha, ye nahi ki
+                dabane par dialog khulega; assistant FAQ par aria-expanded
+                pattern pehle se tha, ye trigger reh gaye the. */}
             {filterDrawerOpen&&(
               <div ref={filterSheetRef} className="fixed inset-0 z-[1010] flex items-end md:hidden" role="dialog" aria-modal="true" aria-label="Filters aur sort" onClick={()=>setFilterDrawerOpen(false)}>
                 <div className="absolute inset-0" style={{background:'rgba(0,0,0,0.4)'}}/>
                 <div className="relative w-full rounded-t-2xl p-4 overscroll-contain" style={{background:'var(--card-bg)',maxHeight:'80vh',overflowY:'auto'}} onClick={e=>e.stopPropagation()}>
                   <div className="flex items-center justify-between mb-4">
                     <div className="text-sm font-bold font-poppins" style={{color:'var(--dark)'}}>Filters &amp; Sort</div>
-                    <button ref={filterCloseRef} onClick={()=>setFilterDrawerOpen(false)} aria-label="Band karein" className="relative w-9 h-9 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1"><X size={20} style={{color:'var(--gray)'}}/></button>
+                    <button ref={filterCloseRef} onClick={()=>setFilterDrawerOpen(false)} aria-label="Band karein" className="relative w-9 h-9 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1"><X aria-hidden="true" size={20} style={{color:'var(--gray)'}}/></button>
                   </div>
                   <div className="mb-5">
                     <div className="text-xs font-bold font-poppins mb-2 uppercase tracking-wide" style={{color:'var(--gray)'}}>Sort by</div>
@@ -2732,7 +2749,7 @@ export default function App(){
         {/* ── CHECKOUT ── */}
         {page==='checkout'&&(
           <div className="checkout-page">
-            <button className="pdp-back" style={{marginBottom:6}} onClick={()=>setCartOpen(true)}><span aria-hidden="true">🛒</span> Cart Dekhein</button>
+            <button className="pdp-back" style={{marginBottom:6}} onClick={()=>setCartOpen(true)} aria-haspopup="dialog" aria-expanded={cartOpen}><span aria-hidden="true">🛒</span> Cart Dekhein</button>
             <h2><span aria-hidden="true">🚚</span> Checkout</h2>
             <CheckoutForm cart={cart} total={total} showToast={showToast} user={user}
               onSuccess={(id,pay,adminReview)=>{setSuccess({id,pay,adminReview:!!adminReview});setPage('success');}}/>
@@ -2798,7 +2815,7 @@ export default function App(){
                   const atMax=typeof knownStock==='number'&&i.qty>=knownStock;
                   return(
                     <div key={i.k||i.id} className="flex items-center gap-3 py-2.5" style={{borderBottom:'1px solid var(--border)'}}>
-                      <SafeImg src={i.image} alt={i.name} width={44} height={44} loading="lazy" decoding="async" className="w-11 h-11 rounded-xl object-contain flex-shrink-0" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:2}}
+                      <SafeImg src={i.image} alt="" width={44} height={44} loading="lazy" decoding="async" className="w-11 h-11 rounded-xl object-contain flex-shrink-0" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:2}}
                         fallback={<div className="w-11 h-11 rounded-xl flex items-center justify-center text-2xl flex-shrink-0" style={{background:'var(--light)'}} aria-hidden="true">🛒</div>}/>
                       <div className="min-w-0 flex-1">
                         <div className="text-[13px] font-bold font-poppins truncate" style={{color:'var(--dark)'}}>{i.name} <span className="font-normal" style={{color:'var(--gray)',fontSize:'0.7rem'}}>({i.unit})</span></div>
@@ -2842,12 +2859,12 @@ export default function App(){
                     uspar pahunch hi nahi paata tha aur wajah bhi nahi milti
                     thi. Guard wahi hai — kam par checkout nahi khulta,
                     sirf wajah ka toast dikhta hai. */}
-                <button aria-disabled={shopSettings.min_order!=null && total < shopSettings.min_order}
+                <button aria-haspopup={!user?'dialog':undefined} aria-expanded={!user?!!authModal:undefined} aria-disabled={shopSettings.min_order!=null && total < shopSettings.min_order}
                   aria-describedby={(shopSettings.min_order!=null && total < shopSettings.min_order)?'cart-min-order-note':undefined}
                   onClick={()=>{if(shopSettings.min_order!=null && total < shopSettings.min_order){showToast(`Minimum order ₹${shopSettings.min_order} hai — ₹${(shopSettings.min_order-total).toFixed(0)} aur add karein 🙏`);return;}goToCheckout();}}
                   className={`w-full text-white font-extrabold font-poppins rounded-2xl py-3.5 text-sm ${(shopSettings.min_order!=null && total < shopSettings.min_order)?'cursor-not-allowed':''}`}
                   style={{background:'linear-gradient(135deg, var(--primary), var(--primary-dark))',boxShadow:'0 6px 16px rgba(211,47,47,0.35)',color:'var(--on-primary)',opacity:(shopSettings.min_order!=null && total < shopSettings.min_order)?0.55:1}}>
-                  {user?`Checkout — ₹${total.toFixed(0)} →`:'Login & Checkout →'}
+                  {user?<>Checkout — ₹{total.toFixed(0)} <span aria-hidden="true">→</span></>:<>Login &amp; Checkout <span aria-hidden="true">→</span></>}
                 </button>
               </div>
             )}
@@ -2872,7 +2889,7 @@ export default function App(){
             <div key={n.id} role="button" tabIndex={0} aria-label={n.l} aria-current={active?'page':undefined} className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5"
               onClick={()=>setPage(n.id)}
               onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setPage(n.id);}}}>
-              <Icon size={21} strokeWidth={active?2.5:1.8} style={{color:active?'var(--primary)':'var(--gray)'}}/>
+              <Icon aria-hidden="true" size={21} strokeWidth={active?2.5:1.8} style={{color:active?'var(--primary)':'var(--gray)'}}/>
               <span className="text-[10px] font-medium font-poppins" style={{color:active?'var(--primary)':'var(--gray)'}}>{n.l}</span>
             </div>
           );
@@ -2880,26 +2897,26 @@ export default function App(){
         <div className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" role="button" tabIndex={0} aria-label="Help"
           onClick={()=>window.location.href='support.html'}
           onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();window.location.href='support.html';}}}>
-          <Headphones size={21} strokeWidth={1.8} style={{color:'var(--gray)'}}/>
+          <Headphones aria-hidden="true" size={21} strokeWidth={1.8} style={{color:'var(--gray)'}}/>
           <span className="text-[10px] font-medium font-poppins" style={{color:'var(--gray)'}}>Help</span>
         </div>
         {!isPWA&&(
           <div className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" role="button" tabIndex={0} aria-label="Get App" onClick={()=>openAppDownload(showToast)}
             onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openAppDownload(showToast);}}}>
-            <Download size={21} strokeWidth={1.8} style={{color:'var(--primary)'}}/>
+            <Download aria-hidden="true" size={21} strokeWidth={1.8} style={{color:'var(--primary)'}}/>
             <span className="text-[10px] font-bold font-poppins" style={{color:'var(--primary)'}}>Get App</span>
           </div>
         )}
-        <div className="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" role="button" tabIndex={0} aria-label={count?`Cart, ${count} items, ₹${total}`:'Cart is empty'} onClick={()=>setCartOpen(true)}
+        <div className="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" role="button" tabIndex={0} aria-haspopup="dialog" aria-expanded={cartOpen} aria-label={count?`Cart, ${count} items, ₹${total}`:'Cart is empty'} onClick={()=>setCartOpen(true)}
           onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setCartOpen(true);}}}>
           {count>0&&<span className="absolute top-1 right-1/4 w-4 h-4 text-[9px] font-bold rounded-full flex items-center justify-center font-poppins" style={{background:'var(--accent-pink)',color:'#fff'}}>{count>9?'9+':count}</span>}
-          <ShoppingCart size={21} strokeWidth={cartOpen?2.5:1.8} style={{color:cartOpen?'var(--primary)':'var(--gray)'}}/>
+          <ShoppingCart aria-hidden="true" size={21} strokeWidth={cartOpen?2.5:1.8} style={{color:cartOpen?'var(--primary)':'var(--gray)'}}/>
           <span className="text-[10px] font-medium font-poppins" style={{color:cartOpen?'var(--primary)':'var(--gray)'}}>Cart</span>
         </div>
-        <div className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" role="button" tabIndex={0} aria-label={user?'Account':'Login'}
+        <div className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" role="button" tabIndex={0} aria-haspopup={!user?'dialog':undefined} aria-expanded={!user?!!authModal:undefined} aria-label={user?'Account':'Login'}
           onClick={()=>{if(user)window.location.href='account.html';else openLogin();}}
           onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(user)window.location.href='account.html';else openLogin();}}}>
-          <User size={21} strokeWidth={1.8} style={{color:'var(--gray)'}}/>
+          <User aria-hidden="true" size={21} strokeWidth={1.8} style={{color:'var(--gray)'}}/>
           <span className="text-[10px] font-medium font-poppins" style={{color:'var(--gray)'}}>{user?'Account':'Login'}</span>
         </div>
       </nav>

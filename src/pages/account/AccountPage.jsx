@@ -186,7 +186,7 @@ function OverviewTab({ state, switchTab }) {
           ? recentOrders.map(o=><OrderRow key={o.id} o={o} onClick={()=>switchTab('orders')} ariaLabel={`Order ${o.order_number} — orders mein dekhein`}/>)
           : state.loadErrors?.orders
             ? <LoadErrorState title="Orders load nahi hue"/>
-            : <EmptyState icon="🛒" title="Koi order nahi abhi tak" sub="Apna pehla order place karo!" cta="Shop Now →" onCta={()=>window.location.href='index.html'}/>}
+            : <EmptyState icon="🛒" title="Koi order nahi abhi tak" sub="Apna pehla order place karo!" cta={<>Shop Now <span aria-hidden="true">→</span></>} onCta={()=>window.location.href='index.html'}/>}
       </Card>
 
       <Card title="Quick Actions" icon="⚡">
@@ -210,13 +210,17 @@ function OverviewTab({ state, switchTab }) {
   );
 }
 
-function OrderRow({ o, onClick, onReorder, ariaLabel }) {
+function OrderRow({ o, onClick, onReorder, ariaLabel, dialogExpanded }) {
   // A11y: row click se order khulta hai, isliye keyboard (Enter/Space) se bhi
   // khule. Andar "Buy Again" button hai, isliye asli <button> nahi ban sakta
   // (button ke andar button invalid) — role="button" + key handler. Key event
   // sirf row par hi lage, Buy Again par nahi (target check).
+  // A11y: Orders tab mein row order-detail dialog kholti hai, isliye wahan
+  // aria-haspopup/aria-expanded bhi (App.jsx ke Filters/Cart trigger jaisa);
+  // overview mein row sirf tab badalti hai, wahan dialogExpanded nahi aata.
   const keyProps = onClick ? {
     role:'button', tabIndex:0,
+    ...(dialogExpanded!==undefined?{'aria-haspopup':'dialog','aria-expanded':dialogExpanded}:{}),
     'aria-label': ariaLabel || `Order ${o.order_number} details dekhein`,
     onKeyDown:e=>{ if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); onClick(); } },
   } : {};
@@ -467,17 +471,17 @@ function OrdersTab({ state, showToast, setState }) {
     <>
       <Card title={state.loadErrors?.orders&&state.orderStats?.total==null?'My Orders':`My Orders (${state.orderStats?.total ?? state.orders.length})`} icon="📦" noBody>
         {state.orders.length
-          ? <div ref={ordersListRef}>{state.orders.map(o=><OrderRow key={o.id} o={o} onClick={()=>viewOrder(o)} onReorder={reorder}/>)}</div>
+          ? <div ref={ordersListRef}>{state.orders.map(o=><OrderRow key={o.id} o={o} onClick={()=>viewOrder(o)} onReorder={reorder} dialogExpanded={modal?.o.id===o.id}/>)}</div>
           : state.loadErrors?.orders
             ? <LoadErrorState title="Orders load nahi hue"/>
-            : <EmptyState icon="📦" title="Koi order nahi mila" sub="Pehla order place karo!" cta="Shop Now →" onCta={()=>window.location.href='index.html'}/>}
+            : <EmptyState icon="📦" title="Koi order nahi mila" sub="Pehla order place karo!" cta={<>Shop Now <span aria-hidden="true">→</span></>} onCta={()=>window.location.href='index.html'}/>}
       </Card>
       {state.orders.length>=orderLimit&&(state.orderStats?.total==null||state.orders.length<state.orderStats.total)&&(
         <div className="text-center mt-3">
           <button onClick={loadMoreOrders} aria-disabled={loadingMore} aria-busy={loadingMore}
             className="text-[13px] font-bold font-poppins px-5 py-2.5 rounded-xl min-h-10"
             style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>
-            {loadingMore?'⏳ Load ho raha hai...':'⬇️ Aur orders dikhayein'}
+            {loadingMore?<><span aria-hidden="true">⏳</span> Load ho raha hai...</>:<><span aria-hidden="true">⬇️</span> Aur orders dikhayein</>}
           </button>
         </div>
       )}
@@ -488,7 +492,7 @@ function OrdersTab({ state, showToast, setState }) {
           <div onClick={e=>e.stopPropagation()} className="relative w-full md:w-[520px] max-h-[88vh] overflow-y-auto overscroll-contain rounded-t-2xl md:rounded-2xl" style={{background:'var(--card-bg)'}}>
             <div className="flex items-center justify-between px-5 py-4 sticky top-0 z-10" style={{background:'var(--card-bg)', borderBottom:'1px solid var(--border)'}}>
               <div className="text-sm font-extrabold font-poppins" style={{color:'var(--dark)'}}>Order {modal.o.order_number}</div>
-              <button onClick={()=>setModal(null)} aria-label="Band karein" className="relative w-8 h-8 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{background:'var(--light)', color:'var(--gray)'}}><X size={16}/></button>
+              <button onClick={()=>setModal(null)} aria-label="Band karein" className="relative w-8 h-8 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{background:'var(--light)', color:'var(--gray)'}}><X aria-hidden="true" size={16}/></button>
             </div>
             <div className="p-5">
               <div className="flex justify-between items-center mb-4">
@@ -1186,7 +1190,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
           return (
             <div key={`${w.product_id}::${pack?pack.label:''}`} className="flex gap-3 items-center px-4 md:px-5 py-3.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
               <div className="w-[52px] h-[52px] rounded-xl flex items-center justify-center text-2xl flex-shrink-0 overflow-hidden" style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>
-                {<SafeImg src={dImage} alt={dName} loading="lazy" decoding="async" className="w-full h-full object-contain" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:'3%'}} fallback={<span aria-hidden="true">{w.emoji||'🛒'}</span>}/>}
+                {<SafeImg src={dImage} alt="" loading="lazy" decoding="async" className="w-full h-full object-contain" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:'3%'}} fallback={<span aria-hidden="true">{w.emoji||'🛒'}</span>}/>}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{dName}</div>
@@ -1209,7 +1213,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
         })
         : state.loadErrors?.wishlist
           ? <LoadErrorState title="Wishlist load nahi hui"/>
-          : <EmptyState icon="❤️" title="Wishlist khali hai" sub="Products par ❤️ tap karo" cta="Browse Products →" onCta={()=>window.location.href='index.html'}/>}
+          : <EmptyState icon="❤️" title="Wishlist khali hai" sub="Products par ❤️ tap karo" cta={<>Browse Products <span aria-hidden="true">→</span></>} onCta={()=>window.location.href='index.html'}/>}
     </Card>
   );
 }
@@ -1415,8 +1419,8 @@ function RewardsTab({ state, showToast }) {
         <div className="text-[11px] font-bold font-poppins uppercase tracking-wide mb-1" style={{color:'rgba(255,255,255,0.6)'}}>Your Points</div>
         <div className="text-4xl font-black font-poppins text-white" style={{letterSpacing:'-1px'}}>{pts}</div>
         <div className="text-xs font-semibold font-poppins mt-0.5" style={{color:'rgba(255,255,255,0.65)'}}>Total Reward Points</div>
-        <div className="rounded-full h-[7px] mt-4" style={{background:'rgba(255,255,255,0.15)'}}>
-          <div className="h-[7px] rounded-full transition-all duration-1000" style={{width:progress+'%', background:'linear-gradient(90deg,#F06292,#C2185B)'}}/>
+        <div className="rounded-full h-[7px] mt-4" style={{background:'rgba(255,255,255,0.15)'}} role="progressbar" aria-label={`${loyalty.label} level progress`} aria-valuemin={0} aria-valuemax={nextTarget} aria-valuenow={Math.min(deliveredCount,nextTarget)} aria-valuetext={`${deliveredCount} of ${nextTarget} orders`}>
+          <div aria-hidden="true" className="h-[7px] rounded-full transition-all duration-1000" style={{width:progress+'%', background:'linear-gradient(90deg,#F06292,#C2185B)'}}/>
         </div>
         <div className="flex justify-between text-[11px] font-poppins mt-1.5" style={{color:'rgba(255,255,255,0.6)'}}><span><span aria-hidden="true">{loyalty.icon}</span> {loyalty.label}</span><span>{deliveredCount}/{nextTarget} orders</span></div>
         <div className="flex gap-2 mt-4 flex-wrap">
@@ -1446,13 +1450,13 @@ function RewardsTab({ state, showToast }) {
         <div className="text-[13px] font-extrabold font-poppins" style={{color:'var(--tint-red-text)'}}><span aria-hidden="true">🎁</span> Dost ko refer karo, dono ko ₹30 cashback!</div>
         <div className="rounded-xl px-3.5 py-2.5 flex items-center justify-between my-3" style={{background:'var(--card-bg)',border:'1.5px dashed var(--tint-red-border)'}}>
           <span className="text-lg font-black font-poppins" style={{color:'var(--dark)', letterSpacing:refCode?'3px':'0'}}>{refCode||(loadFailed?'Code load nahi hua':'Code ban raha hai…')}</span>
-          <button onClick={copy} aria-disabled={!refCode} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 flex items-center gap-1 ${!refCode?'opacity-50':''}`} style={{background:'var(--primary)'}}><Copy size={12}/> Copy</button>
+          <button onClick={copy} aria-disabled={!refCode} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 flex items-center gap-1 ${!refCode?'opacity-50':''}`} style={{background:'var(--primary)'}}><Copy aria-hidden="true" size={12}/> Copy</button>
         </div>
         <div className="text-[11px] font-poppins mb-1" style={{color:'var(--tint-red-text)'}}>
           {referredCount>0 ? <><span aria-hidden="true">🎉</span> {referredCount} dost refer kiye — pehla order confirm hote hi ₹30 milega</> : loadFailed ? 'Referral jaankari load nahi hui — upar se dobara try karein' : 'Abhi tak koi dost refer nahi hua — link share karo!'}
         </div>
         <div className="text-[11px] font-poppins mb-2.5" style={{color:'var(--tint-red-text)'}}>Dost signup karte waqt ye code daalein • dono ko pehla order confirm hone par ₹30 (300 pts)</div>
-        <button onClick={share} aria-disabled={!refCode} className={`w-full text-white rounded-xl py-3 font-extrabold font-poppins text-sm flex items-center justify-center gap-1.5 ${!refCode?'opacity-50':''}`} style={{background:'linear-gradient(135deg,#D32F2F,#B71C1C)'}}><Share2 size={15}/> WhatsApp Par Share Karo</button>
+        <button onClick={share} aria-disabled={!refCode} className={`w-full text-white rounded-xl py-3 font-extrabold font-poppins text-sm flex items-center justify-center gap-1.5 ${!refCode?'opacity-50':''}`} style={{background:'linear-gradient(135deg,#D32F2F,#B71C1C)'}}><Share2 aria-hidden="true" size={15}/> WhatsApp Par Share Karo</button>
       </div>
 
       <Card title="Points Kaise Milenge?" icon="ℹ️">
@@ -1532,7 +1536,7 @@ function ChangePasswordModal({ onClose, showToast }) {
       <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-sm max-h-[92vh] overflow-y-auto overscroll-contain p-5" style={{ background:'var(--card-bg)' }} onClick={e=>e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <div className="text-sm font-extrabold font-poppins" style={{ color:'var(--dark)' }}><span aria-hidden="true">🔒</span> Change Password</div>
-          <button onClick={onClose} aria-label="Band karein" className="relative w-8 h-8 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{ background:'var(--light)', color:'var(--gray)' }}><X size={16}/></button>
+          <button onClick={onClose} aria-label="Band karein" className="relative w-8 h-8 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{ background:'var(--light)', color:'var(--gray)' }}><X aria-hidden="true" size={16}/></button>
         </div>
         <form onSubmit={submit}>
           <div className="mb-3">
@@ -1628,7 +1632,7 @@ function SettingsTab({ switchTab, user, showToast }) {
   }
 
   const rows = [
-    {icon:'🔒',bg:'var(--tint-blue-bg)',label:'Change Password',   sub:'Password update karo',          fn:()=>setPwModal(true)},
+    {icon:'🔒',bg:'var(--tint-blue-bg)',label:'Change Password',   sub:'Password update karo',          fn:()=>setPwModal(true), dialog:true},
     {icon:'🔔',bg:'var(--tint-pink-bg)',label:'Notifications',     sub:'Offers aur updates manage karo', fn:()=>switchTab('notifications')},
     {icon:'👤',bg:'var(--tint-neutral-bg)',label:'Edit Profile',      sub:'Name, phone update karo',        fn:()=>switchTab('profile')},
     {icon:'📍',bg:'var(--tint-purple-bg)',label:'Manage Addresses',  sub:'Delivery addresses',             fn:()=>switchTab('addresses')},
@@ -1646,12 +1650,12 @@ function SettingsTab({ switchTab, user, showToast }) {
           // action wali (App Version) plain div hi rahe.
           const Row = r.fn ? 'button' : 'div';
           return (
-          <Row key={r.label} {...(r.fn?{type:'button'}:{})} onClick={r.fn||undefined} className={`flex items-center justify-between px-4 md:px-5 py-3.5 last:border-b-0 w-full text-left border-0 bg-transparent ${r.fn?'cursor-pointer':''}`} style={{borderBottom:'1px solid var(--border)'}}>
+          <Row key={r.label} {...(r.fn?{type:'button'}:{})} {...(r.dialog?{'aria-haspopup':'dialog','aria-expanded':pwModal}:{})} onClick={r.fn||undefined} className={`flex items-center justify-between px-4 md:px-5 py-3.5 last:border-b-0 w-full text-left border-0 bg-transparent ${r.fn?'cursor-pointer':''}`} style={{borderBottom:'1px solid var(--border)'}}>
             <div className="flex items-center gap-3">
               <div className="w-[38px] h-[38px] rounded-xl flex items-center justify-center text-base flex-shrink-0" style={{background:r.bg}} aria-hidden="true">{r.icon}</div>
               <div><div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{r.label}</div><div className="text-[11px] font-poppins mt-0.5" style={{color:'var(--muted)'}}>{r.sub}</div></div>
             </div>
-            {r.fn&&<ChevronRight size={16} style={{color:'var(--muted)'}}/>}
+            {r.fn&&<ChevronRight aria-hidden="true" size={16} style={{color:'var(--muted)'}}/>}
           </Row>
           );
         })}
@@ -1670,7 +1674,7 @@ function SettingsTab({ switchTab, user, showToast }) {
       <Card title="Appearance" icon="🌗">
         <div className="flex items-center gap-2.5">
           <Toggle on={dark} label="Dark mode" onClick={toggleTheme}/>
-          <span className="text-[13px] font-semibold font-poppins flex items-center gap-1.5" style={{color:'var(--text)'}}>{dark?<Moon size={14}/>:<Sun size={14}/>} Dark Mode</span>
+          <span className="text-[13px] font-semibold font-poppins flex items-center gap-1.5" style={{color:'var(--text)'}}>{dark?<Moon aria-hidden="true" size={14}/>:<Sun aria-hidden="true" size={14}/>} Dark Mode</span>
         </div>
       </Card>
 
@@ -1685,7 +1689,7 @@ function SettingsTab({ switchTab, user, showToast }) {
       </Card>
 
       <Card>
-        <button className="w-full font-extrabold font-poppins rounded-xl py-3 text-sm flex items-center justify-center gap-1.5" style={btnDangerStyle} onClick={logout}><LogOut size={15}/> Logout</button>
+        <button className="w-full font-extrabold font-poppins rounded-xl py-3 text-sm flex items-center justify-center gap-1.5" style={btnDangerStyle} onClick={logout}><LogOut aria-hidden="true" size={15}/> Logout</button>
       </Card>
 
       <div className="text-center text-[11px] leading-relaxed pt-2.5 pb-5" style={{color:'var(--muted)'}}>
@@ -1837,8 +1841,12 @@ export default function AccountPage() {
   },[]);
 
   if (loading) return (
-    <div className="flex flex-col items-center justify-center gap-3.5" style={{minHeight:'100vh', background:'var(--page-bg)'}}>
-      <div className="w-12 h-12 rounded-full animate-spin" style={{border:'4px solid var(--primary-light)', borderTopColor:'var(--primary)'}}/>
+    /* role=status: pehle screen-reader customer ko account khulte hi
+       khaali page sunta tha — loading text announce hi nahi hota tha
+       (load-fail par role=alert pehle se tha, loading reh gaya tha).
+       Spinner sajawati hai, aria-hidden. */
+    <div className="flex flex-col items-center justify-center gap-3.5" style={{minHeight:'100vh', background:'var(--page-bg)'}} role="status" aria-live="polite">
+      <div className="w-12 h-12 rounded-full animate-spin" style={{border:'4px solid var(--primary-light)', borderTopColor:'var(--primary)'}} aria-hidden="true"/>
       <div className="text-sm font-semibold font-poppins" style={{color:'var(--muted)'}}>Loading your account…</div>
     </div>
   );
@@ -1910,7 +1918,7 @@ export default function AccountPage() {
       {/* Topnav */}
       <div className="sticky top-0 z-[200] flex items-center gap-2.5 px-4 h-[58px] backdrop-blur-md" style={{background:'var(--card-bg)', borderBottom:'1px solid var(--border)', opacity:0.98}}>
         <button onClick={()=>window.location.href='index.html'} aria-label="Back" className="relative w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 after:absolute after:content-[''] after:-inset-1" style={{background:'var(--light)', border:'1.5px solid var(--border)', color:'var(--gray)'}}>
-          <ChevronLeft size={18}/>
+          <ChevronLeft aria-hidden="true" size={18}/>
         </button>
         <span className="text-sm font-extrabold font-poppins flex-1" style={{color:'var(--dark)'}}>My Account</span>
         <a href="index.html" className="flex items-center gap-2 text-lg font-black font-poppins" style={{color:'var(--primary)'}}>
@@ -1929,7 +1937,7 @@ export default function AccountPage() {
                 {<SafeImg src={p?.avatar_url} alt="" className="w-full h-full object-cover" fallback={<span aria-hidden="true">{p?.name?p.name[0].toUpperCase():'👤'}</span>}/>}
               </div>
               <button onClick={()=>switchTab('profile')} aria-label="Change photo" className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{background:'var(--orange)', border:'2px solid rgba(255,255,255,0.9)', boxShadow:'0 2px 6px rgba(0,0,0,0.15)'}}>
-                <Camera size={14} className="text-white"/>
+                <Camera aria-hidden="true" size={14} className="text-white"/>
               </button>
             </div>
             <div className="min-w-0 flex-1">
@@ -2007,10 +2015,10 @@ export default function AccountPage() {
           does querySelector('.bottom-nav') to position the chat widget). */}
       <nav className="bottom-nav md:hidden" style={{background:'var(--card-bg)'}}>
         {/* Fix: index.html#shop / #cart ab App.jsx hash-routing se kaam karte hain (pehle dead links the) */}
-        <a href="index.html" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}><Home size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Home</span></a>
-        <a href="index.html#shop" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}><Package size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Shop</span></a>
-        <a href="index.html#cart" aria-label={state.cartCount?`Cart, ${state.cartCount} items, ₹${state.cartTotal}`:'Cart is empty'} className="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}>{state.cartCount>0&&<span aria-hidden="true" className="absolute top-1 right-1/4 w-4 h-4 text-[9px] font-bold rounded-full flex items-center justify-center font-poppins" style={{background:'var(--accent-pink)',color:'#fff'}}>{state.cartCount>9?'9+':state.cartCount}</span>}<ShoppingCart size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Cart</span></a>
-        <a href="account.html" aria-current="page" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--primary)'}}><User size={20} strokeWidth={2.5}/><span className="text-[10px] font-bold font-poppins">Account</span></a>
+        <a href="index.html" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}><Home aria-hidden="true" size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Home</span></a>
+        <a href="index.html#shop" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}><Package aria-hidden="true" size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Shop</span></a>
+        <a href="index.html#cart" aria-label={state.cartCount?`Cart, ${state.cartCount} items, ₹${state.cartTotal}`:'Cart is empty'} className="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}>{state.cartCount>0&&<span aria-hidden="true" className="absolute top-1 right-1/4 w-4 h-4 text-[9px] font-bold rounded-full flex items-center justify-center font-poppins" style={{background:'var(--accent-pink)',color:'#fff'}}>{state.cartCount>9?'9+':state.cartCount}</span>}<ShoppingCart aria-hidden="true" size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Cart</span></a>
+        <a href="account.html" aria-current="page" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--primary)'}}><User aria-hidden="true" size={20} strokeWidth={2.5}/><span className="text-[10px] font-bold font-poppins">Account</span></a>
       </nav>
 
       {/* Toast — KEEPS id="toastEl" (checkout-location.js / account-location-patch.js

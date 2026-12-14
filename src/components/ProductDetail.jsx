@@ -252,7 +252,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
       ?<div className={`flex items-center rounded-xl overflow-hidden flex-shrink-0 ${full?'flex-1':''}`} style={{border:'2px solid var(--primary)'}}>
         <button ref={el=>{minusBtnRefs.current[variant]=el;}} aria-label={`${product.name} ki quantity kam karein`} onClick={e=>{if(inC.qty<=1)queueFocus('add',variant,e);updQty(product.id,-1,null,lineKey);}}
           className="w-11 h-11 flex items-center justify-center text-white flex-shrink-0" style={{background:'var(--primary-dark)'}}>
-          <Minus size={17}/>
+          <Minus aria-hidden="true" size={17}/>
         </button>
         {/* aria-live: +/- par nayi quantity screen reader ko sunai de
             (PCard/cart drawer jaisa hi). Desktop/mobile dono stepper
@@ -263,7 +263,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
             keyboard focus body par gir jaata tha. Click guard waisa hi. */}
         <button ref={el=>{plusBtnRefs.current[variant]=el;}} aria-label={`${product.name} ki quantity badhayein`} aria-disabled={!!atMax} onClick={()=>!atMax&&updQty(product.id,1,stockQty,lineKey)}
           className={`w-11 h-11 flex items-center justify-center text-white flex-shrink-0 ${atMax?'opacity-40':''}`} style={{background:'var(--primary-dark)'}}>
-          <Plus size={17}/>
+          <Plus aria-hidden="true" size={17}/>
         </button>
       </div>
       :<button ref={el=>{addBtnRefs.current[variant]=el;}} onClick={e=>{queueFocus('stepper',variant,e);addToCart(addPayload);}}
@@ -279,7 +279,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
     // Desktop (md): normal pb-8 — wahan sticky bar hidden hai.
     <div className="max-w-site mx-auto px-2 md:px-8 pt-4 pb-32 md:pb-8">
       <button onClick={onBack} className="relative flex items-center gap-1 text-sm font-poppins font-semibold mb-3 after:absolute after:content-[''] after:-inset-y-2.5 after:-inset-x-1" style={{color:'var(--gray)'}}>
-        <ChevronLeft size={16}/> Wapas Jao
+        <ChevronLeft aria-hidden="true" size={16}/> Wapas Jao
       </button>
 
       <div className="grid md:grid-cols-2 gap-6 md:gap-10">
@@ -308,10 +308,10 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                   Click guard waisa hi, dikhna bhi waisa hi (opacity-25). */}
               <button aria-label="Pichli image" aria-disabled={selImg<=0} onClick={()=>{if(selImg>0)setSelImg(s=>Math.max(0,s-1));}}
                 className={`absolute top-1/2 left-2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-white after:absolute after:content-[''] after:-inset-1 ${selImg<=0?'opacity-25':''}`}
-                style={{background:'rgba(0,0,0,0.45)'}}><ChevronLeft size={18}/></button>
+                style={{background:'rgba(0,0,0,0.45)'}}><ChevronLeft aria-hidden="true" size={18}/></button>
               <button aria-label="Agli image" aria-disabled={selImg>=images.length-1} onClick={()=>{if(selImg<images.length-1)setSelImg(s=>Math.min(images.length-1,s+1));}}
                 className={`absolute top-1/2 right-2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-white after:absolute after:content-[''] after:-inset-1 ${selImg>=images.length-1?'opacity-25':''}`}
-                style={{background:'rgba(0,0,0,0.45)'}}><ChevronRight size={18}/></button>
+                style={{background:'rgba(0,0,0,0.45)'}}><ChevronRight aria-hidden="true" size={18}/></button>
             </>)}
           </div>
 
@@ -323,7 +323,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                   style={{border:`2px solid ${selImg===i?'var(--primary)':'var(--border)'}`}}>
                   {/* thumbnails: fixed h-14 + overflow-hidden — portrait images yahan bhi
                       container ko nahi kheench sakti */}
-                  <div className="w-full h-full"><ProdImg src={img.image_url} alt={`${product.name} ${i+1}`}/></div>
+                  <div className="w-full h-full"><ProdImg src={img.image_url} alt=""/></div>
                 </button>
               ))}
             </div>
@@ -438,7 +438,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                 {[1,2,3,4,5].map(s=>(
                   <button key={s} type="button" aria-disabled={rvSending} onClick={()=>{if(!rvSending)setRvRating(s);}} aria-label={`${s} star rating`} aria-pressed={s===rvRating}
                     className={`p-1 transition-transform ${rvSending?'opacity-60 cursor-not-allowed':'hover:scale-125 active:scale-90'}`}>
-                    <Star size={20} style={{color:s<=rvRating?'#B45309':'var(--border)',fill:s<=rvRating?'#B45309':'transparent'}}/>
+                    <Star aria-hidden="true" size={20} style={{color:s<=rvRating?'#B45309':'var(--border)',fill:s<=rvRating?'#B45309':'transparent'}}/>
                   </button>
                 ))}
                 <span className="text-xs font-poppins ml-2" style={{color:'var(--gray)'}}>{rvRating}/5</span>
@@ -488,7 +488,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                 </div>
               ))
               :rvLoading
-              ?<p className="text-xs font-poppins text-center mt-4" style={{color:'var(--gray)'}}>Reviews load ho rahe hain…</p>
+              ?<p className="text-xs font-poppins text-center mt-4" style={{color:'var(--gray)'}} role="status" aria-live="polite">Reviews load ho rahe hain…</p>
               :rvLoadError
               ?<div className="text-center mt-4">
                 <p className="text-xs font-poppins" style={{color:'var(--gray)'}}>Reviews load nahi hue — internet check karke dobara try karein.</p>
@@ -510,7 +510,8 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
         <div className="mt-10 pt-6" style={{borderTop:'1px solid var(--border)'}}>
           <p className="text-base font-bold font-poppins mb-4" style={{color:'var(--dark)'}}>Aapko Ye Bhi Pasand Aa Sakta Hai</p>
           {relatedLoading
-            ?<div className="flex gap-3 md:gap-4 overflow-x-auto pb-1 snap-x scrollbar-hide">
+            ?<div className="flex gap-3 md:gap-4 overflow-x-auto pb-1 snap-x scrollbar-hide" aria-busy="true">
+              <span className="sr-only" role="status" aria-live="polite">Related products load ho rahe hain…</span>
               {[...Array(4)].map((_,i)=><div key={i} className="flex-shrink-0 w-36 md:w-44 snap-start"><SkelCard/></div>)}
             </div>
             :related.length>0

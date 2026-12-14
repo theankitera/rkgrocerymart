@@ -29,6 +29,24 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   const [addrLoadError,setAddrLoadError]=useState(false);
   const [addrReload,setAddrReload]=useState(0);
   const [selectedAddrId,setSelectedAddrId]=useState(null);
+  // Radio group (saved address / payment) ka keyboard bartav native radio
+  // jaisa: Tab group mein ek baar (roving tabindex neeche), Arrow/Home/End
+  // se agla-pichhla option select hokar focus wahi jaata hai. Select wahi
+  // purana onClick chalata hai, isliye address/payment logic bilkul waisa hi.
+  const radioArrowKeys=e=>{
+    const keys=['ArrowDown','ArrowRight','ArrowUp','ArrowLeft','Home','End'];
+    if(!keys.includes(e.key))return false;
+    const group=e.currentTarget.closest('[role="radiogroup"]');
+    const radios=group?[...group.querySelectorAll('[role="radio"]')]:[];
+    const idx=radios.indexOf(e.currentTarget);
+    if(idx<0||radios.length<2)return false;
+    e.preventDefault();
+    const next=e.key==='Home'?0:e.key==='End'?radios.length-1
+      :(idx+((e.key==='ArrowDown'||e.key==='ArrowRight')?1:-1)+radios.length)%radios.length;
+    radios[next].focus();
+    radios[next].click();
+    return true;
+  };
   const [showNewForm,setShowNewForm]=useState(false);
   const [newAddr,setNewAddr]=useState({label:'Home',line1:'',line2:'',city:'',pincode:'',is_default:false});
   const [savingAddr,setSavingAddr]=useState(false);
@@ -518,7 +536,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
           // summary mein alag pehchane jaayein.
           <div key={i.k||i.id} className="osi flex justify-between items-center gap-2 text-xs font-poppins py-1" style={{color:'var(--dark)'}}>
             <span className="flex items-center gap-2 min-w-0">
-              <SafeImg src={i.image} alt={i.name} width={32} height={32} loading="lazy" decoding="async" className="w-8 h-8 rounded-lg object-contain flex-shrink-0" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:2}}
+              <SafeImg src={i.image} alt="" width={32} height={32} loading="lazy" decoding="async" className="w-8 h-8 rounded-lg object-contain flex-shrink-0" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:2}}
                 fallback={<div className="w-8 h-8 rounded-lg flex items-center justify-center text-base flex-shrink-0" style={{background:'var(--light)'}} aria-hidden="true">🛒</div>}/>
               <span className="truncate">{i.name}{i.unit?<span style={{color:'var(--gray)'}}> ({i.unit})</span>:null} ×{i.qty}</span>
             </span>
@@ -598,6 +616,14 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
 
       <div className={`co-card ${cardCls}`} style={cardStyle}>
         <div className="co-card-title font-extrabold font-poppins text-sm mb-2.5" style={{color:'var(--dark)'}}><span aria-hidden="true">📍</span> Delivery Address</div>
+        {/* Location ka result (charge/distance/ETA ya range se bahar) card
+            mein chup-chaap aa jaata tha — screen-reader customer ko pata
+            hi nahi chalta tha, sirf button ka naam badalta tha. Ye
+            hamesha-mounted sr-only live region wahi summary announce
+            karta hai; card par role=status lagana kaafi nahi hota kyunki
+            content ke saath DOM mein aane wala live region aksar
+            announce hi nahi hota (toast wala sabak). */}
+        <span className="sr-only" role="status" aria-live="polite">{deliveryInfo?`Location detect hua. ${deliveryInfo.label}. ${deliveryInfo.available?`Delivery charge ${deliveryInfo.charge===0?'FREE':'₹'+deliveryInfo.charge}. Distance ${deliveryInfo.distanceKm<1?Math.round(deliveryInfo.distanceKm*1000)+' meter':deliveryInfo.distanceKm.toFixed(1)+' km'}. ETA ${deliveryInfo.eta}.`:'Hum is location par deliver nahi karte.'}`:locState==='denied'?'Location access nahi mila — address manually bharein.':locState==='error'?'Location detect nahi hua — address manually bharein ya dobara try karein.':''}</span>
         {(selectedAddrId||showNewForm)&&(
           <div className="mb-2.5">
             <button type="button" aria-disabled={locState==='loading'} aria-busy={locState==='loading'} onClick={handleUseLocation}
@@ -646,7 +672,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
             )}
           </div>
         )}
-        {loadingAddrs?<div className="text-xs font-poppins py-2" style={{color:'var(--gray)'}}>Addresses load ho rahe hain…</div>
+        {loadingAddrs?<div className="text-xs font-poppins py-2" style={{color:'var(--gray)'}} role="status" aria-live="polite">Addresses load ho rahe hain…</div>
           :<>
             {addrLoadError&&(
               <div className="rounded-xl p-3 mb-2" role="alert" style={{border:'1.5px solid var(--red)',background:'var(--primary-light)'}}>
@@ -655,8 +681,8 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
               </div>
             )}
             {addresses.length>0&&<div role="radiogroup" aria-label="Saved address chunein">
-            {addresses.map(a=>(
-              <div key={a.id} onClick={()=>{setSelectedAddrId(a.id);setShowNewForm(false);}} role="radio" aria-checked={selectedAddrId===a.id} tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelectedAddrId(a.id);setShowNewForm(false);}}}
+            {addresses.map((a,i)=>(
+              <div key={a.id} onClick={()=>{setSelectedAddrId(a.id);setShowNewForm(false);}} role="radio" aria-checked={selectedAddrId===a.id} tabIndex={selectedAddrId===a.id||(!addresses.some(x=>x.id===selectedAddrId)&&i===0)?0:-1} onKeyDown={e=>{if(radioArrowKeys(e))return;if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelectedAddrId(a.id);setShowNewForm(false);}}}
                 className="addr-card rounded-xl p-3 mb-2 cursor-pointer"
                 style={{border:`1.5px solid ${selectedAddrId===a.id?'var(--primary)':'var(--border)'}`,background:selectedAddrId===a.id?'var(--primary-light)':'transparent'}}>
                 <div className="flex items-center gap-2">
@@ -701,13 +727,13 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
       <div className={`co-card ${cardCls}`} style={cardStyle}>
         <div className="co-card-title font-extrabold font-poppins text-sm mb-2.5" style={{color:'var(--dark)'}}><span aria-hidden="true">💳</span> Payment Method</div>
         <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Payment method">
-          <div onClick={()=>setPay('razorpay')} role="radio" aria-checked={pay==='razorpay'} tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setPay('razorpay');}}} className="rounded-xl p-3 text-center cursor-pointer"
+          <div onClick={()=>setPay('razorpay')} role="radio" aria-checked={pay==='razorpay'} tabIndex={pay==='cod'?-1:0} onKeyDown={e=>{if(radioArrowKeys(e))return;if(e.key==='Enter'||e.key===' '){e.preventDefault();setPay('razorpay');}}} className="rounded-xl p-3 text-center cursor-pointer"
             style={{border:`1.5px solid ${pay==='razorpay'?'var(--primary)':'var(--border)'}`,background:pay==='razorpay'?'var(--primary-light)':'transparent'}}>
             <div className="text-2xl" aria-hidden="true">💳</div>
             <div className="text-xs font-bold font-poppins mt-1" style={{color:'var(--dark)'}}>Online Payment</div>
             <div className="text-[10px] font-poppins" style={{color:'var(--gray)'}}>Card / UPI / NetBanking</div>
           </div>
-          <div onClick={()=>setPay('cod')} role="radio" aria-checked={pay==='cod'} tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setPay('cod');}}} className="rounded-xl p-3 text-center cursor-pointer"
+          <div onClick={()=>setPay('cod')} role="radio" aria-checked={pay==='cod'} tabIndex={pay==='cod'?0:-1} onKeyDown={e=>{if(radioArrowKeys(e))return;if(e.key==='Enter'||e.key===' '){e.preventDefault();setPay('cod');}}} className="rounded-xl p-3 text-center cursor-pointer"
             style={{border:`1.5px solid ${pay==='cod'?'var(--primary)':'var(--border)'}`,background:pay==='cod'?'var(--primary-light)':'transparent'}}>
             <div className="text-2xl" aria-hidden="true">💵</div>
             <div className="text-xs font-bold font-poppins mt-1" style={{color:'var(--dark)'}}>Cash on Delivery</div>

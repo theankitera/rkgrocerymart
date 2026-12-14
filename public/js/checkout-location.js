@@ -115,7 +115,7 @@
   function _fallbackBadge(info) {
     const dist = info.distanceKm.toFixed(1);
     return `<div class="rk-ds-fallback">
-      ${info.emoji} <strong>${info.label}</strong> — ${dist} km
+      <span aria-hidden="true">${info.emoji}</span> <strong>${info.label}</strong> — ${dist} km
       ${info.available ? ` | Delivery: ${info.charge === 0 ? 'FREE' : '₹' + info.charge}` : ''}
       ${info.eta ? ` | ETA: ${info.eta}` : ''}
     </div>`;
@@ -217,7 +217,7 @@
         statusWrap.innerHTML = `
           <div class="dr-status-card dr-status-card--warn">
             <div class="dr-status-header">
-              <span class="dr-status-emoji">⚠️</span>
+              <span class="dr-status-emoji" aria-hidden="true">⚠️</span>
               <div class="dr-status-text">
                 <div class="dr-status-label">Location Access Failed</div>
                 <div class="dr-status-sub dr-status-sub--warn">${err.message || 'GPS permission required.'}</div>

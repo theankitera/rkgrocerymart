@@ -231,7 +231,7 @@
       return `
       <div class="dr-status-card ${info.badgeClass}">
         <div class="dr-status-header">
-          <span class="dr-status-emoji">${info.emoji}</span>
+          <span class="dr-status-emoji" aria-hidden="true">${info.emoji}</span>
           <div class="dr-status-text">
             <div class="dr-status-label">${info.label}</div>
             ${info.available
@@ -246,7 +246,7 @@
         </div>
         <div class="dr-meta-row">
           <div class="dr-meta-item">
-            <span class="dr-meta-icon">📍</span>
+            <span class="dr-meta-icon" aria-hidden="true">📍</span>
             <div>
               <div class="dr-meta-label">Distance</div>
               <div class="dr-meta-val">${distLabel}</div>
@@ -254,14 +254,14 @@
           </div>
           ${info.available ? `
           <div class="dr-meta-item">
-            <span class="dr-meta-icon">💰</span>
+            <span class="dr-meta-icon" aria-hidden="true">💰</span>
             <div>
               <div class="dr-meta-label">Delivery</div>
               <div class="dr-meta-val">${info.charge === 0 ? 'FREE' : '₹' + info.charge}</div>
             </div>
           </div>
           <div class="dr-meta-item">
-            <span class="dr-meta-icon">⏱️</span>
+            <span class="dr-meta-icon" aria-hidden="true">⏱️</span>
             <div>
               <div class="dr-meta-label">ETA</div>
               <div class="dr-meta-val">${info.eta}</div>
@@ -270,7 +270,7 @@
         </div>
         ${!info.available ? `
         <div class="dr-unavail-msg">
-          ❌ Sorry, aapka location hamari ${TIERS.find(t => t.id === 'paid').maxKm} km delivery range se bahar hai.
+          <span aria-hidden="true">❌</span> Sorry, aapka location hamari ${TIERS.find(t => t.id === 'paid').maxKm} km delivery range se bahar hai.
           <br/>${DeliveryRadius._baseCity ? `Abhi hum sirf ${DeliveryRadius._baseCity} aur aas-paas ke areas mein deliver karte hain.` : 'Abhi hum sirf apne delivery area mein deliver karte hain.'}
         </div>` : ''}
       </div>`;

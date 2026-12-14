@@ -1038,7 +1038,7 @@
       <span class="ananya-whatsapp-icon" aria-hidden="true">💬</span>
       <div class="ananya-whatsapp-text">
         <strong>Human se baat karein?</strong>
-        <span>WhatsApp par seedha connect karein</span>
+        <span>WhatsApp par seedha connect karein <span class="an-sr-only">(nayi tab mein khulega)</span></span>
       </div>
       <span class="ananya-whatsapp-arrow" aria-hidden="true">→</span>`;
     container.appendChild(banner);
@@ -1145,7 +1145,7 @@
           <span class="ananya-whatsapp-icon" aria-hidden="true">💬</span>
           <div class="ananya-whatsapp-text">
             <strong>WhatsApp Support</strong>
-            <span>${fmtPhone(CONFIG.storeInfo.whatsapp || CONFIG.storeInfo.phone)} par connect karein</span>
+            <span>${fmtPhone(CONFIG.storeInfo.whatsapp || CONFIG.storeInfo.phone)} par connect karein <span class="an-sr-only">(nayi tab mein khulega)</span></span>
           </div>
           <span class="ananya-whatsapp-arrow" aria-hidden="true">→</span>
         </a>
