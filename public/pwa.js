@@ -49,15 +49,47 @@
     } catch (e) {}
   }
 
+  // Update/install banner achanak DOM mein aa jaate the, koi live region
+  // nahi tha — screen-reader customer ko pata hi nahi chalta tha ki naya
+  // version ya install option aaya hai. Banner par hi role=status lagana
+  // kaafi nahi (content ke saath DOM mein aane wala live region aksar
+  // announce nahi hota), isliye pehle se khaali sr-only live region rakho
+  // aur uska text baad mein badlo. Banner modal nahi hain, isliye focus
+  // bilkul nahi chheen-te.
+  function announce(message) {
+    var region = document.getElementById("rkPwaAnnouncer");
+    if (!region) {
+      region = el("div", "");
+      region.id = "rkPwaAnnouncer";
+      region.setAttribute("role", "status");
+      region.setAttribute("aria-live", "polite");
+      region.style.cssText =
+        "position:absolute;width:1px;height:1px;overflow:hidden;" +
+        "clip:rect(0 0 0 0);white-space:nowrap;";
+      document.body.appendChild(region);
+    }
+    region.textContent = "";
+    setTimeout(function () {
+      region.textContent = message;
+    }, 50);
+  }
+
   /* ========== SERVICE WORKER REGISTRATION ========== */
   var waitingWorker = null;
+  // Reload sirf tab jab customer ne ISI tab mein "Refresh Karein" dabaya
+  // ho. Pehle har controllerchange par page reload ho jaata tha: pehli
+  // baar site khulne par service worker ke clients.claim() se bhi, aur
+  // dusri tab mein Refresh dabane par is tab mein bhi — checkout par
+  // address/coupon bharte customer ka page bina bole reload hokar form
+  // saaf kar deta tha, "Baad mein" dabane ke baad bhi.
+  var updateRequested = false;
 
   function showUpdateBanner() {
     if (document.getElementById("rkPwaUpdateBanner")) return;
     var banner = el(
       "div",
       "rk-pwa-update-banner",
-      '<span>🔄 Naya version available hai</span>' +
+      '<span><span aria-hidden="true">🔄</span> Naya version available hai</span>' +
         '<button class="rk-pwa-btn" id="rkPwaUpdateBtn">Refresh Karein</button>' +
         '<button class="rk-pwa-btn-ghost" id="rkPwaDismissBtn" aria-label="Baad mein">✕</button>'
     );
@@ -67,11 +99,15 @@
       banner.classList.add("rk-pwa-show");
     });
     document.getElementById("rkPwaUpdateBtn").addEventListener("click", function () {
-      if (waitingWorker) waitingWorker.postMessage("SKIP_WAITING");
+      if (waitingWorker) {
+        updateRequested = true;
+        waitingWorker.postMessage("SKIP_WAITING");
+      }
     });
     document.getElementById("rkPwaDismissBtn").addEventListener("click", function () {
       banner.remove();
     });
+    announce("Naya version available hai. Refresh Karein button se update karein.");
   }
 
   function registerSW() {
@@ -122,11 +158,14 @@
         console.warn("[RKPWA] Service worker register failed:", err);
       });
 
-    // When the new worker takes control, reload once so the page picks up
-    // the fresh assets.
+    // Jab naya worker control le, page ek baar reload karo taaki fresh
+    // assets aayein — lekin sirf tab jab customer ne isi tab mein
+    // Refresh dabaya ho (upar updateRequested wala note). Dusri tab ka
+    // update ya pehla install is tab ko reload nahi karega; naya version
+    // agle navigation/refresh par apne aap aa jaayega.
     var reloaded = false;
     navigator.serviceWorker.addEventListener("controllerchange", function () {
-      if (reloaded) return;
+      if (!updateRequested || reloaded) return;
       reloaded = true;
       window.location.reload();
     });
@@ -142,7 +181,7 @@
     var banner = el(
       "div",
       "rk-pwa-install-banner",
-      '<div class="rk-pwa-install-icon">🛒</div>' +
+      '<div class="rk-pwa-install-icon" aria-hidden="true">🛒</div>' +
         '<div class="rk-pwa-install-text">' +
         '<p class="rk-pwa-install-title">RK Grocery Mart App Install Karein</p>' +
         '<p class="rk-pwa-install-sub">Fast loading, offline access, home screen icon</p>' +
@@ -188,6 +227,7 @@
         if (shown && shown.catch) shown.catch(function () {});
       } catch (e) { /* consumed prompt — chup-chaap chhodo */ }
     });
+    announce("RK Grocery Mart App Install Karein. Install ya Baad Mein button chunein.");
   }
 
   function hideInstallBanner() {
@@ -201,12 +241,21 @@
 
   function showIOSSheet() {
     if (document.getElementById("rkPwaIosSheet")) return;
+    // Sheet poori screen par modal jaisi khulti thi lekin role=dialog,
+    // Escape, backdrop-click aur focus ka kuch nahi tha — keyboard/
+    // screen-reader customer ko na dialog ka pata chalta tha, na band
+    // karne ka aasan tareeka, aur Tab peeche ke page mein ghumta rehta
+    // tha. Ab dialog semantics + Escape/backdrop se band + focus andar
+    // (ek hi button hai, Tab wahi rukta hai) aur band hone par focus
+    // wapas usi jagah jahan se sheet khuli thi.
+    var previouslyFocused = document.activeElement;
     var sheet = el(
       "div",
       "rk-pwa-ios-sheet",
-      '<div class="rk-pwa-ios-card">' +
-        "<h3>Home Screen Par Add Karein</h3>" +
-        "<p>Safari ke Share button <strong>⬆️</strong> par tap karein, phir " +
+      '<div class="rk-pwa-ios-card" role="dialog" aria-modal="true" ' +
+        'aria-labelledby="rkPwaIosTitle">' +
+        '<h3 id="rkPwaIosTitle">Home Screen Par Add Karein</h3>' +
+        '<p>Safari ke Share button <strong aria-hidden="true">⬆️</strong> par tap karein, phir ' +
         '<strong>"Add to Home Screen"</strong> chunein.</p>' +
         '<button class="rk-pwa-btn rk-pwa-btn-primary" id="rkPwaIosClose">Samajh Gaya</button>' +
         "</div>"
@@ -216,13 +265,32 @@
     requestAnimationFrame(function () {
       sheet.classList.add("rk-pwa-show");
     });
-    document.getElementById("rkPwaIosClose").addEventListener("click", function () {
+    var closeBtn = document.getElementById("rkPwaIosClose");
+    function closeSheet() {
+      document.removeEventListener("keydown", onKeydown, true);
       sheet.classList.remove("rk-pwa-show");
       setTimeout(function () {
         sheet.remove();
       }, 250);
       dismissForDays(DISMISS_DAYS);
+      if (previouslyFocused && previouslyFocused.focus) previouslyFocused.focus();
+    }
+    function onKeydown(e) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeSheet();
+      } else if (e.key === "Tab") {
+        // Ek hi focusable button hai — Tab ko dialog ke andar hi rakho.
+        e.preventDefault();
+        closeBtn.focus();
+      }
+    }
+    document.addEventListener("keydown", onKeydown, true);
+    sheet.addEventListener("click", function (e) {
+      if (e.target === sheet) closeSheet();
     });
+    closeBtn.addEventListener("click", closeSheet);
+    closeBtn.focus();
   }
 
   window.addEventListener("beforeinstallprompt", function (e) {

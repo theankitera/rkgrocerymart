@@ -624,7 +624,9 @@ function AddressesTab({ state, setState, showToast }) {
     const line2 = form.line2?.trim();
     const city  = form.city?.trim();
     const pin   = form.pincode?.trim();
-    const badField = !line1?'line1':!line2?'line2':!city?'city':!/^\d{6}$/.test(pin)?'pincode':'';
+    // Bharatiya PIN 0 se shuru nahi hota (pehla ank 1-9) — checkout jaisa
+    // hi niyam: 000000/012345 jaisa galat pincode address mein save nahi hoga.
+    const badField = !line1?'line1':!line2?'line2':!city?'city':!/^[1-9]\d{5}$/.test(pin)?'pincode':'';
     if (badField) { addrBusyRef.current = false; setAddrErrField(badField); showToast('Address, landmark, city aur 6-digit pincode zaroori hai!'); document.getElementById({line1:'acc-addr-line1',line2:'acc-addr-line2',city:'acc-addr-city',pincode:'acc-addr-pin'}[badField])?.focus(); return; }
     setAddrErrField('');
     const payload = { label:form.label||'Home', line1, line2, city, pincode:pin, is_default:!!form.is_default, id:form.id||undefined };

@@ -1120,6 +1120,7 @@
               class="ananya-input"
               placeholder="Message..."
               rows="1"
+              maxlength="800"
               aria-label="Message input"
             ></textarea>
             <button class="ananya-send-btn" id="ananya-send-btn" aria-label="Send">
@@ -1235,7 +1236,18 @@
     });
 
     document.getElementById('ananya-input').addEventListener('keydown', e => {
-      if (e.key === 'Enter' && !e.shiftKey) {
+      // Hindi/IME keyboard par shabd chunte samay (composition) Enter dabane
+      // se pehle aadha-bana message hi bhej jaata tha — woh Enter shabd pakka
+      // karne ke liye tha, bhejne ke liye nahi. Composition ke dauraan Enter
+      // ko keyboard ke liye chhod do; composition khatm hone ke baad wala
+      // Enter pehle ki tarah bhejega. (keyCode 229 kuch purane browser/IME
+      // ka composition sanket hai.) Upar textarea par maxlength=800 bhi hai:
+      // backend ki seema 800 akshar hai aur sendMessage usse lamba message
+      // chup-chaap kaat deta tha — bacha hua hissa input saaf hone par
+      // hamesha ke liye gayab ho jaata tha, customer ko pata hi nahi chalta
+      // tha ki poora message gaya hi nahi. Ab 800 se aage type/paste hi
+      // nahi hota, jo dikhta hai wahi jaata hai.
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
         e.preventDefault();
         sendMessage(e.target.value);
       }

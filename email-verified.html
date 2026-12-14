@@ -56,7 +56,7 @@ window.__RK_CONFIG__={
       </svg>
       Homepage Par Jayein
     </a>
-    <div class="countdown-wrap">
+    <div class="countdown-wrap" id="countdown-wrap">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
       </svg>
@@ -67,6 +67,7 @@ window.__RK_CONFIG__={
   <script>
     (function(){
       const el=document.getElementById('countdown-num');
+      const wrap=document.getElementById('countdown-wrap');
       let count=5;
       const tick=setInterval(function(){
         count--;
@@ -76,6 +77,23 @@ window.__RK_CONFIG__={
         el.textContent=count;
         if(count<=0){clearInterval(tick);window.location.href='/login.html';}
       },1000);
+      // Customer kuch kar raha ho (Homepage/Login ki taraf Tab, tap ya
+      // key) to 5-second wala auto-redirect beech mein page kheench
+      // leta tha — Homepage dabane ja raha customer bhi login par
+      // pahunch jaata tha. Pehli interaction par countdown ruk jaata
+      // hai; chunav customer ka rehta hai. Bina interaction ke purana
+      // 5-second redirect bilkul waisa hi chalta hai.
+      let stopped=false;
+      function stopAutoRedirect(){
+        if(stopped)return;
+        stopped=true;
+        clearInterval(tick);
+        wrap.setAttribute('role','status');
+        wrap.textContent='Auto-redirect rok diya — jab chahein Login ya Homepage chunein.';
+      }
+      document.addEventListener('pointerdown',stopAutoRedirect,{once:true});
+      document.addEventListener('keydown',stopAutoRedirect,{once:true});
+      document.addEventListener('focusin',stopAutoRedirect,{once:true});
     })();
   </script>
   <script src="/pwa.js?v=1"></script>

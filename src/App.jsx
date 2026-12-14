@@ -753,10 +753,17 @@ function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,sh
 // All standalone (stable component types, like CategoryRail) so their
 // internal timers/state never remount when App re-renders.
 
+// Countdown dukaan ke din (Asia/Kolkata) ki aadhi raat tak — pehle device
+// ke timezone ki aadhi raat tak ginta tha, isliye device UTC ya kisi aur
+// timezone par ho (ya ghadi galat set ho) to "Aaj raat 12 baje tak" ke
+// neeche galat bacha samay dikhta tha, jabki coupon expiry jaisi baaki
+// taareekh-jaanch pehle se IST par hai. IST mein DST nahi hota, isliye
+// UTC+5:30 ka seedha hisaab sahi hai; IST device par samay bilkul waisa hi.
+const msToIstMidnight=()=>{const DAY=864e5,ist=Date.now()+198e5;return DAY-(ist%DAY);};
 function useCountdownToMidnight(){
-  const [left,setLeft]=useState(()=>{const n=new Date();const e=new Date(n);e.setHours(24,0,0,0);return Math.max(0,e-n);});
+  const [left,setLeft]=useState(msToIstMidnight);
   useEffect(()=>{
-    const tick=()=>{const n=new Date();const e=new Date(n);e.setHours(24,0,0,0);setLeft(Math.max(0,e-n));};
+    const tick=()=>setLeft(msToIstMidnight());
     const t=setInterval(tick,1000);
     return()=>clearInterval(t);
   },[]);
@@ -926,7 +933,15 @@ function Newsletter({showToast}){
     // "a@x.com" dobara subscribe hokar duplicate row bana sakta tha
     // aur offers do baar jaate the. Ek hi roop se duplicate pakda jaata hai.
     const em=email.trim().toLowerCase();
-    if(!em||!/\S+@\S+\.\S+/.test(em)){setErr('Sahi email daalein 🙏');document.getElementById('newsletter-email')?.focus();return;}
+    // Regex poori string par anchored rakho: pehle /\S+@\S+\.\S+/ bina
+    // anchor ke tha, isliye "mera email a@b.com hai" ya "a b@c.com"
+    // jaisi entry bhi beech ke hisse par match karke pass ho jaati thi
+    // aur poori galat string newsletter_subscribers mein save ho jaati
+    // thi — offers kabhi pahunchte hi nahi the, customer ko success
+    // toast mil jaata tha. Ab shuru-aakhir bandha hai, dohra @/dohra
+    // dot/aakhir mein comma ya dot bhi reject hota hai; sahi email
+    // (first.last+tag@gmail.com, a@b.co.in) waisa hi pass hota hai.
+    if(!em||!/^[^\s@.]+(\.[^\s@.]+)*@[^\s@.]+(\.[^\s@.]+)*\.[A-Za-z]{2,}$/.test(em)){setErr('Sahi email daalein 🙏');document.getElementById('newsletter-email')?.focus();return;}
     // Guard click ke saath hi lagao: sirf busy state par bharosa karne se
     // tez doosra submit (Enter + click) render se pehle purana false dekh
     // kar doosra insert bhej deta tha — ek safal, doosra unique-error par

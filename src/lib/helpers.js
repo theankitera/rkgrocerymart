@@ -128,7 +128,16 @@ export const catEmoji=c=>(c&&c.icon_emoji)?c.icon_emoji:'🛒';
 // 10-digit number banta hai; save/order mein wahi jaata hai.
 export const normalizePhone=(v)=>{
   let d=String(v||'').replace(/\D/g,'');
-  if(d.length===12&&d.startsWith('91'))d=d.slice(2);
+  // 91 prefix 11 ank par bhi hatao: checkout/profile input controlled hai,
+  // isliye 91 haath se type karne par 10 ank pure hote hi number kat jaata
+  // tha (9198765432) aur aage ke ank ghuste hi nahi the — galat number
+  // validation pass karke order/profile mein chala jaata tha. Paste par
+  // 12 ank ek saath aate the isliye woh raasta pehle se theek tha; type
+  // karne par 11va ank hi batata hai ki shuru ke 91 prefix hain (10 ank
+  // wala asal 91-se-shuru mobile waisa hi rehta hai). 091 wala 13-ank
+  // paste bhi yahi parivaar hai.
+  if(d.length===13&&d.startsWith('091'))d=d.slice(3);
+  else if((d.length===12||d.length===11)&&d.startsWith('91'))d=d.slice(2);
   else if(d.length===11&&d.startsWith('0'))d=d.slice(1);
   return d;
 };

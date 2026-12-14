@@ -282,7 +282,11 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     // tha aur naya address duplicate insert ho jaata tha (saveAddress
     // bina id ke hamesha insert karta hai, dedupe nahi hai).
     if(savingAddrRef.current)return;
-    const badField=!newAddr.line1.trim()?'line1':!newAddr.line2.trim()?'line2':!newAddr.city.trim()?'city':!/^\d{6}$/.test(newAddr.pincode.trim())?'pincode':'';
+    // Bharatiya PIN 0 se shuru nahi hota (pehla ank 1-9) — pehle 000000/
+    // 012345 jaisa galat pincode bhi 6-ank jaanch pass karke address mein
+    // save ho jaata tha aur order ke saath chala jaata tha. Mobile par
+    // [6-9] wali jaanch pehle se hai, pincode par ye reh gayi thi.
+    const badField=!newAddr.line1.trim()?'line1':!newAddr.line2.trim()?'line2':!newAddr.city.trim()?'city':!/^[1-9]\d{5}$/.test(newAddr.pincode.trim())?'pincode':'';
     if(badField){setAddrErrField(badField);showToast('Address, landmark, city aur 6-digit pincode zaroori hai!');document.getElementById({line1:'addr-line1',line2:'addr-line2',city:'addr-city',pincode:'addr-pin'}[badField])?.focus();return;}
     setAddrErrField('');
     if(!window.RKProfile||!user){showToast('Login zaroori hai!');return;}
