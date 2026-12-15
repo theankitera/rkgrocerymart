@@ -19,8 +19,17 @@ export default function LoginPage() {
   // Honest marketing: "150+ products" hardcode nahi — real active product count
   // se chip banati hai (fail hone par bina number ke label dikhta hai).
   useEffect(() => {
-    supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_active', true)
-      .then(({ count }) => setProductCount(count));
+    // Ginti mein admin-only product na aaye (customer ko woh dikhte hi
+    // nahi) — column abhi na ho to purani count query par gir jao.
+    supabase.from('products').select('id,admin_only').eq('is_active', true).limit(1000)
+      .then(({ data, error }) => {
+        if (!error && Array.isArray(data)) {
+          setProductCount(data.filter(p => p.admin_only !== true).length);
+          return;
+        }
+        supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_active', true)
+          .then(({ count }) => setProductCount(count));
+      });
   }, []);
 
   // V4.1: support page redirects here with ?next=support.html so the user lands

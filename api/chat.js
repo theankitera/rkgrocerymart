@@ -545,9 +545,18 @@ async function searchProducts(message, priceCeiling) {
     // har keyword se match karo. Server-side ilike se nahi hota — "aalu"
     // (normalized "alu") DB ke "Aloo" se ilike mein kabhi match nahi karta,
     // kyunki DB side normalize nahi hota. ~153 products — ek query, halka hai.
-    const path = `products?select=name,selling_price,original_price,is_active,stock_quantity,unit_value,units,categories(name)&is_active=eq.true&order=created_at.desc&limit=500`;
-    const data = await supabaseSelect(path, { signal: controller.signal });
-    const list = Array.isArray(data) ? data : [];
+    // Admin-only product Assistant ko kabhi na mile: anon key par RLS
+    // pehle se rokta hai, ye filter dusri parat hai. Column abhi DB mein
+    // na ho to purani query par gir jao — Assistant band na ho.
+    const basePath = `products?select=name,selling_price,original_price,is_active,stock_quantity,unit_value,units,admin_only,categories(name)&is_active=eq.true&order=created_at.desc&limit=500`;
+    let data;
+    try {
+      data = await supabaseSelect(basePath, { signal: controller.signal });
+    } catch (e) {
+      if (controller.signal.aborted) throw e;
+      data = await supabaseSelect(basePath.replace(',admin_only', ''), { signal: controller.signal });
+    }
+    const list = (Array.isArray(data) ? data : []).filter(p => p.admin_only !== true);
     const perSegmentCap = segments.length > 1 ? 3 : 8;
     const seen = new Set();
     const hits = [];

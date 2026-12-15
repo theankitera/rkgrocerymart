@@ -122,6 +122,12 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
         <ProdImg src={boundImg} alt=""/>
         {!oos&&<span className="absolute bottom-2 left-2 text-[9px] font-bold font-poppins px-1.5 py-1 rounded-md"
           style={{background:'rgba(255,255,255,0.9)',color:'var(--primary-dark)',backdropFilter:'blur(6px)'}}><span aria-hidden="true">⚡</span> Fast delivery</span>}
+        {/* Sirf Admin badge photo par overlay (kharid badge jaisa pattern) —
+            card ki height/responsive bilkul nahi badalta; OFF badge ho to
+            uske neeche, warna upar-left. Ye card sirf role wale ko dikhta
+            hai (customer ko product hi nahi milta), badge pehchan ke liye. */}
+        {p.admin_only===true&&<span className={`absolute ${disc&&!oos?'top-9':'top-2'} left-2 z-10 text-[9px] font-bold font-poppins px-1.5 py-1 rounded-md whitespace-nowrap`}
+          style={{background:'rgba(16,32,39,0.92)',color:'#fff'}}><span aria-hidden="true">🔒</span> Sirf Admin</span>}
         {/* Kharid badge photo par overlay — card ki height/responsive bilkul nahi badalta */}
         {showCost&&<span className="absolute bottom-2 right-2 z-10 text-[9px] font-bold font-poppins px-1.5 py-1 rounded-md whitespace-nowrap"
           style={{background:'rgba(255,243,205,0.95)',color:'#6d4c00'}}><span aria-hidden="true">🔐</span> Kharid ₹{costPrice}</span>}

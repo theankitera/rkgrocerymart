@@ -3,6 +3,7 @@ import { Search, ShoppingCart, User, Download, Home, ShoppingBag, SlidersHorizon
 import { supabase } from './lib/supabaseClient';
 import { TICKER, calcDiscount, catEmoji, cardDisplayStock, cardDisplayPrice, cardDisplayUnit, expandPackCards, packImageUrl, ariaPackName } from './lib/helpers';
 import { openAppDownload } from './lib/appDownload';
+import { ADMIN_ONLY_ROLES, canSeeAdminOnly, setAdminOnlyAccess, onAdminAccessChange, visibleProducts, isAdminOnlyProduct } from './lib/adminAccess';
 import { useCategories, useBanners, useProducts, useSearch, useHomeSections, useHomepageConfig, useReviews, useAdStrips, useShopSettings, DEFAULT_HOMEPAGE_SECTIONS } from './hooks/dataHooks';
 import { SkelCard, SkelBanner } from './components/Skeletons';
 import { PCard } from './components/PCard';
@@ -1782,8 +1783,8 @@ export default function App(){
           .eq('id',img.link_value).eq('is_active',true).maybeSingle();
         if(seq!==adClickSeqRef.current||pageRef.current!==fromPage)return;
         if(error)showToast('Product khul nahi paya — dobara try karein 🙏');
-        else if(!data)showToast('Ye product ab available nahi hai 🙏');
-        if(data){
+        else if(!data||(isAdminOnlyProduct(data)&&!canSeeAdminOnly()))showToast('Ye product ab available nahi hai 🙏');
+        if(data&&!(isAdminOnlyProduct(data)&&!canSeeAdminOnly())){
           const imgs=(data.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);
           // Ad strip home par hai — back bhi home par hi jaye (openDetail jaisa)
           if(page!=='detail'){const from=(page==='home'||page==='shop')?page:'shop';setDetailFrom(from);detailScrollRef.current={page:from,y:window.scrollY};}
@@ -1810,6 +1811,8 @@ export default function App(){
   // load-error + Dobara try dikhega (useProducts/useSearch jaisa niyam).
   const [sectionProdsError,setSectionProdsError]=useState(false);
   const [sectionRetryTick,setSectionRetryTick]=useState(0);
+  const [adminAccessTick,setAdminAccessTick]=useState(0);
+  useEffect(()=>onAdminAccessChange(()=>setAdminAccessTick(t=>t+1)),[]);
   const sectionLoadedRef=useRef(false);
   useEffect(()=>{
     if(!cats.length)return;
@@ -1843,7 +1846,8 @@ export default function App(){
       }
       if(cancelled)return;
       const map={};
-      for(const pr of (data||[])){
+      // Category rails + sidebar counts: admin_only customer ko nahi.
+      for(const pr of visibleProducts(data||[])){
         // BUG FIX: images sorted by sort_order; primary_image = admin ka ⭐ DEFAULT
         // (is_default flag) — dataHooks.js jaisa hi shape. Default nahi hai to
         // pehli sorted image fallback.
@@ -1866,8 +1870,43 @@ export default function App(){
     };
     load(0);
     return()=>{cancelled=true;clearTimeout(retryTimer);};
-  },[cats,sectionRetryTick]);
+  },[cats,sectionRetryTick,adminAccessTick]);
   const retrySectionProds=()=>{setSectionProdsError(false);setSectionProdsReady(false);setSectionRetryTick(t=>t+1);};
+
+  // Access jaate hi (logout/customer login) khula admin-only detail band
+  // karo aur cart ki chhupi lines hatao — snapshot naam/daam screen par
+  // na bane rahe. Flag wali line turant, bina-flag wali (DB cart) product
+  // jaanch se: customer ko RLS se woh row milegi hi nahi, isliye na mili
+  // line bhi unavailable hi hai.
+  const hadAdminAccessRef=useRef(false);
+  useEffect(()=>{
+    // Sirf access JAANE par purge karo — page khulte samay session/role
+    // check abhi chala hi nahi hota, tab admin ke cart ki chhupi line
+    // galti se hat jaati.
+    if(canSeeAdminOnly()){hadAdminAccessRef.current=true;return;}
+    if(!hadAdminAccessRef.current)return;
+    hadAdminAccessRef.current=false;
+    if(detailProduct&&isAdminOnlyProduct(detailProduct)){setDetailProduct(null);setPage(detailFrom);}
+    const lines=window.RKCart?window.RKCart.getCart():[];
+    if(!lines.length)return;
+    let cancelled=false;
+    (async()=>{
+      const flagged=lines.filter(i=>i.admin_only);
+      for(const i of flagged){ if(window.RKCart)await window.RKCart.removeFromCart(i.id,i.k||i.id); }
+      const rest=lines.filter(i=>!i.admin_only);
+      if(!rest.length||cancelled)return;
+      try{
+        const ids=[...new Set(rest.map(i=>i.id))];
+        const {data,error}=await supabase.from('products').select('*').in('id',ids);
+        if(error||cancelled)return;
+        const visibleIds=new Set(visibleProducts(data||[]).map(p=>String(p.id)));
+        for(const i of rest){
+          if(!visibleIds.has(String(i.id))&&window.RKCart)await window.RKCart.removeFromCart(i.id,i.k||i.id);
+        }
+      }catch(_){/* network fail par cart waisa hi — checkout server rokega */}
+    })();
+    return()=>{cancelled=true;};
+  },[adminAccessTick]);
 
   // Desktop sidebar category counts — sectionProds (home ke liye pehle se ek
   // hi query me loaded) se derived, koi EXTRA query nahi. Sirf ACTIVE products
@@ -2001,18 +2040,33 @@ export default function App(){
 
   useEffect(()=>{
     if(window.RKCart)window.RKCart.init();
-    // Kharid price sirf admin/manager (authorize role) ko dikhe, customer ko nahi
+    // Kharid price + admin-only product sirf super_admin/admin/manager ko
+    // dikhe, customer ko nahi. Seq guard: account tez badle to purane
+    // admin ka dheema check naye customer login par access na de de.
+    let accessSeq=0;
+    let accessUid=null;
     const checkCostAccess=async(authUser)=>{
-      window.__rkCanSeeCost=false;
+      const seq=++accessSeq;
+      // Token refresh par wahi user dobara aata hai — access band karke
+      // cart purge/detail band mat karo. Sirf account badle par band karo;
+      // role hat gaya ho to neeche allowed=false par band ho jayega.
+      if(accessUid!==authUser.id){
+        accessUid=authUser.id;
+        window.__rkCanSeeCost=false;
+        setAdminOnlyAccess(false);
+      }
       try{
         const metaRole=authUser.app_metadata?.role;
-        let allowed=['super_admin','admin','manager'].includes(metaRole);
+        let allowed=ADMIN_ONLY_ROLES.includes(metaRole);
         if(!allowed){
           const {data}=await supabase.from('admin_team').select('role,is_active').eq('user_id',authUser.id).maybeSingle();
-          allowed=!!(data&&data.is_active&&['super_admin','admin','manager'].includes(data.role));
+          allowed=!!(data&&data.is_active&&ADMIN_ONLY_ROLES.includes(data.role));
         }
+        if(seq!==accessSeq)return;
+        if(!allowed){window.__rkCanSeeCost=false;setAdminOnlyAccess(false);}
         if(allowed){
           window.__rkCanSeeCost=true;
+          setAdminOnlyAccess(true);
           // Kharid price admin-only table se (RLS: sirf manager/admin)
           const {data:costs}=await supabase.from('product_unit_costs').select('product_id,unit_label,cost_price');
           window.__rkUnitCosts=Object.fromEntries((costs||[]).map(c=>[`${c.product_id}::${c.unit_label}`,c.cost_price]));
@@ -2037,7 +2091,7 @@ export default function App(){
         setUser(u);
         if(window.RKCart)window.RKCart.setUser(u);
         checkCostAccess(session.user);
-      } else {setUser(null);window.__rkCanSeeCost=false;if(window.RKCart)window.RKCart.setUser(null);}
+      } else {accessSeq++;accessUid=null;setUser(null);window.__rkCanSeeCost=false;setAdminOnlyAccess(false);if(window.RKCart)window.RKCart.setUser(null);}
     });
     return()=>subscription.unsubscribe();
   },[]);
@@ -2068,11 +2122,14 @@ export default function App(){
   },[shopProds,featuredProds,sectionProds]);
 
   const addToCart=p=>{
+    // Admin-only product customer ke cart mein kabhi na jaye (purana
+    // card/cache pada ho tab bhi) — role wala login hi add kar sakta hai.
+    if(isAdminOnlyProduct(p)&&!canSeeAdminOnly()){showToast('Ye product ab available nahi hai 🙏');return;}
     // Multi-unit (2026-08): PDP unit-selector se aane par p._variant + p.selling_price/
     // p.unit_value us selected variant ke hote hain. k = line key (variant ke saath).
     const variant=p._variant||null;
     const k=variant?`${p.id}::${variant}`:p.id;
-    if(window.RKCart)window.RKCart.addToCart({id:p.id,k,name:p.name,price:p.selling_price,unit:p.unit_value,image:p.primary_image,e:p.emoji||null,cat:p.categories?.name||null,old:p.original_price||null,variant});
+    if(window.RKCart)window.RKCart.addToCart({id:p.id,k,name:p.name,price:p.selling_price,unit:p.unit_value,image:p.primary_image,e:p.emoji||null,cat:p.categories?.name||null,old:p.original_price||null,variant,admin_only:isAdminOnlyProduct(p)||undefined});
     else setCart(prev=>{const ex=prev.find(i=>(i.k||i.id)===k);return ex?prev.map(i=>(i.k||i.id)===k?{...i,qty:i.qty+1,name:p.name,price:p.selling_price,unit:p.unit_value,image:p.primary_image||i.image,e:p.emoji||i.e,cat:p.categories?.name||i.cat,old:p.original_price||null}:i):[...prev,{id:p.id,k,name:p.name,price:p.selling_price,unit:p.unit_value,image:p.primary_image,e:p.emoji||null,cat:p.categories?.name||null,old:p.original_price||null,variant,qty:1}];});
     showToast(`${p.name} cart mein add hua! 🛒`);
   };
@@ -2160,8 +2217,8 @@ export default function App(){
           // raasta guest items dikha deta hai aur localStorage bana rehta
           // hai, taaki agle login par merge dobara try ho.
           let prods=null;
-          try{({data:prods}=await supabase.from('products').select('id,name,selling_price,unit_value,units,categories(name),product_images(image_url,is_default,sort_order)').in('id',fresh));}catch{prods=null;}
-          const toInsert=(prods||[]).map(p=>{
+          try{({data:prods}=await supabase.from('products').select('*,categories(name),product_images(image_url,is_default,sort_order)').in('id',fresh));}catch{prods=null;}
+          const toInsert=visibleProducts(prods||[]).map(p=>{
             const pack=cardDisplayUnit(p);
             const imgs=(p.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);
             const primary=(imgs.find(i=>i.is_default)||imgs[0])?.image_url||null;
@@ -2407,8 +2464,11 @@ export default function App(){
     else setCart(prev=>prev.map(i=>(i.k||i.id)===key?{...i,qty:i.qty+d}:i).filter(i=>i.qty>0));
   };
 
-  const total=cart.reduce((s,i)=>s+(i.price||0)*(i.qty||1),0);
-  const count=cart.reduce((s,i)=>s+(i.qty||1),0);
+  // Flag wali chhupi cart line customer ko drawer/checkout/ginti kahin
+  // na dikhe (purana guest cart pada ho tab bhi); role wale ko sab dikhe.
+  const visibleCart=canSeeAdminOnly()?cart:cart.filter(i=>!i.admin_only);
+  const total=visibleCart.reduce((s,i)=>s+(i.price||0)*(i.qty||1),0);
+  const count=visibleCart.reduce((s,i)=>s+(i.qty||1),0);
 
   // Module 7: auth is now an in-place modal instead of a full navigation to
   // login.html/signup.html. `rk_redirect` sessionStorage + the existing
@@ -2422,6 +2482,7 @@ export default function App(){
   const goToCheckout=()=>{setCartOpen(false);if(user)setPage('checkout');else openLoginForCheckout();};
 
   const openDetail=p=>{
+    if(isAdminOnlyProduct(p)&&!canSeeAdminOnly()){showToast('Ye product ab available nahi hai 🙏');return;}
     // Sirf pehli baar origin yaad karo — detail ke andar related product
     // kholne par origin/scroll wahi purani list ka rahe.
     if(page!=='detail'){const from=(page==='home'||page==='shop')?page:'shop';setDetailFrom(from);detailScrollRef.current={page:from,y:window.scrollY};}
@@ -2777,7 +2838,7 @@ export default function App(){
           <div className="checkout-page">
             <button className="pdp-back" style={{marginBottom:6}} onClick={()=>setCartOpen(true)} aria-haspopup="dialog" aria-expanded={cartOpen}><span aria-hidden="true">🛒</span> Cart Dekhein</button>
             <h2><span aria-hidden="true">🚚</span> Checkout</h2>
-            <CheckoutForm cart={cart} total={total} showToast={showToast} user={user}
+            <CheckoutForm cart={visibleCart} total={total} showToast={showToast} user={user}
               onSuccess={(id,pay,adminReview)=>{setSuccess({id,pay,adminReview:!!adminReview});setPage('success');}}/>
           </div>
         )}
@@ -2821,12 +2882,12 @@ export default function App(){
                 className="relative w-9 h-9 rounded-full flex items-center justify-center text-lg after:absolute after:content-[''] after:-inset-1" style={{color:'var(--gray)'}}>✕</button>
             </div>
             <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-3">
-              {cart.length===0
+              {visibleCart.length===0
                 ?<div className="text-center py-10">
                   <div className="text-5xl animate-bounce" aria-hidden="true">🛒</div>
                   <p className="mt-3 text-sm font-bold font-poppins" style={{color:'var(--gray)'}}>Cart khali hai!</p>
                 </div>
-                :cart.map((i,idx)=>{
+                :visibleCart.map((i,idx)=>{
                   // Bug fix #1 (preserved): resolve a known stock_quantity for this cart
                   // line so the '+' button here respects the same stock ceiling as the
                   // product card / PDP.
@@ -2844,7 +2905,7 @@ export default function App(){
                       <SafeImg src={i.image} alt="" width={44} height={44} loading="lazy" decoding="async" className="w-11 h-11 rounded-xl object-contain flex-shrink-0" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:2}}
                         fallback={<div className="w-11 h-11 rounded-xl flex items-center justify-center text-2xl flex-shrink-0" style={{background:'var(--light)'}} aria-hidden="true">🛒</div>}/>
                       <div className="min-w-0 flex-1">
-                        <div className="text-[13px] font-bold font-poppins truncate" style={{color:'var(--dark)'}}>{i.name} <span className="font-normal" style={{color:'var(--gray)',fontSize:'0.7rem'}}>({i.unit})</span></div>
+                        <div className="text-[13px] font-bold font-poppins truncate" style={{color:'var(--dark)'}}>{i.name} <span className="font-normal" style={{color:'var(--gray)',fontSize:'0.7rem'}}>({i.unit})</span>{i.admin_only&&<span className="ml-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded-md align-middle" style={{background:'rgba(16,32,39,0.92)',color:'#fff'}}><span aria-hidden="true">🔒</span> Sirf Admin</span>}</div>
                         <div className="text-xs font-poppins font-semibold mt-0.5" style={{color:'var(--primary)'}}>₹{i.price} × {i.qty} = <b>₹{(i.price*i.qty).toFixed(0)}</b></div>
                         {atMax&&<div className="text-[10px] font-poppins font-semibold mt-0.5" style={{color:'var(--red)'}}>Sirf {knownStock} stock mein hai</div>}
                         <button onClick={e=>{queueCartFocus(i.k||i.id,idx,e);saveForLater(i);}} aria-label={`${ariaPackName(i.name,i.unit)} baad ke liye save karein`} className="relative text-[10px] font-semibold font-poppins mt-1 flex items-center gap-0.5 rounded-md px-2 py-1 transition-colors after:absolute after:content-[''] after:-inset-y-1.5 after:inset-x-0" style={{color:'var(--gray)',background:'var(--light)',border:'1px solid var(--border)'}}><span aria-hidden="true">🔖</span> Save for Later</button>

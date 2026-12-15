@@ -4,6 +4,7 @@ import { useShopSettings } from '../../hooks/dataHooks';
 import { uploadToCloudinary } from '../../lib/cloudinary';
 import { cardDisplayUnit, cardDisplayStock, expandPackCards, packImageUrl, normalizePhone, phoneInputValue, isValidPersonName, isValidPlaceText } from '../../lib/helpers';
 import { SafeImg } from '../../components/ProdImg';
+import { ADMIN_ONLY_ROLES, canSeeAdminOnly, isAdminOnlyProduct } from '../../lib/adminAccess';
 
 // Web push VAPID public key (browser-safe) — push.js ise read karta hai.
 // Public key hi yahan aata hai; private key sirf server-side (Vercel env) hoti hai.
@@ -983,10 +984,10 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
       try{
         const authUser=state.user;
         if(!authUser)return;
-        let allowed=['super_admin','admin','manager'].includes(authUser.app_metadata?.role);
+        let allowed=ADMIN_ONLY_ROLES.includes(authUser.app_metadata?.role);
         if(!allowed){
           const {data}=await supabase.from('admin_team').select('role,is_active').eq('user_id',authUser.id).maybeSingle();
-          allowed=!!(data&&data.is_active&&['super_admin','admin','manager'].includes(data.role));
+          allowed=!!(data&&data.is_active&&ADMIN_ONLY_ROLES.includes(data.role));
         }
         if(!allowed||!alive)return;
         const {data:costRows}=await supabase.from('product_unit_costs').select('product_id,unit_label,cost_price');
@@ -1021,7 +1022,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     // kuch mit-ta nahi.
     const load=async(attempt=0)=>{
       try{
-        const {data,error}=await supabase.from('products').select('id,name,selling_price,original_price,unit_value,is_active,stock_quantity,units,product_images(image_url,is_default,sort_order)').in('id',wishKey.split(','));
+        const {data,error}=await supabase.from('products').select('*,product_images(image_url,is_default,sort_order)').in('id',wishKey.split(','));
         if(error||!data)throw error||new Error('fresh wishlist load fail');
         if(!alive)return;
         const m={}; data.forEach(p=>{m[p.id]=p;});
@@ -1062,7 +1063,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     // product ki do alag cart line ban jaati thi.
     let data;
     try {
-      const res=await supabase.from('products').select('name,is_active,stock_quantity,product_images(image_url,is_default,sort_order),units,unit_value,selling_price').eq('id',w.product_id).maybeSingle();
+      const res=await supabase.from('products').select('*,product_images(image_url,is_default,sort_order)').eq('id',w.product_id).maybeSingle();
       // Fetch fail (network) ko product band mat bolo — pehle error check hi
       // nahi hota tha, data null mankar sahi product par bhi jhootha
       // "ab available nahi hai" aata tha (Add All mein ye fix pehle se hai).
@@ -1071,7 +1072,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     } catch {
       showToast('Product add nahi hua — internet check karke dobara try karein'); return;
     }
-    if(!data||!data.is_active){ showToast('Ye product ab available nahi hai'); return; }
+    if(!data||!data.is_active||(isAdminOnlyProduct(data)&&!canSeeAdminOnly())){ showToast('Ye product ab available nahi hai'); return; }
     const pack=cardDisplayUnit({...data,_searchUnit:packLabel});
     // Chuna pack product se hat chuka ho to chup-chaap dusra pack mat bhejo.
     if(packLabel&&(!pack||pack.label!==packLabel)){ showToast('Ye pack ab available nahi hai'); return; }
@@ -1089,7 +1090,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     const price=pack?(pack.price??data.selling_price):(data.selling_price??w.price);
     const image=packImageUrl({primary_image:primaryImgOf(data)},pack)||w.image;
     const name=(pack&&pack.title)||data.name||w.name;
-    await window.RKCart.addToCart({id:w.product_id,k:variant?`${w.product_id}::${variant}`:w.product_id,name,unit,price,e:w.emoji,cat:w.category,image,variant});
+    await window.RKCart.addToCart({id:w.product_id,k:variant?`${w.product_id}::${variant}`:w.product_id,name,unit,price,e:w.emoji,cat:w.category,image,variant,admin_only:isAdminOnlyProduct(data)||undefined});
     showToast(`${name} cart mein add! 🛒`);
   }
   async function addAll() {
@@ -1111,7 +1112,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     // product_images + units bhi le lo taaki cart me pack ki bandhi/default
     // image bhi jaye (drawer me dikhe). Add All har pack-card ko add karta
     // hai — wishlist me jo pack-cards dikh rahe hain, wahi saare.
-    const {data:prods,error}=await supabase.from('products').select('id,name,selling_price,unit_value,is_active,stock_quantity,units,product_images(image_url,is_default,sort_order)').in('id',ids);
+    const {data:prods,error}=await supabase.from('products').select('*,product_images(image_url,is_default,sort_order)').in('id',ids);
     // Fetch fail (network) ko stock-khatm mat bolo — pehle error check hi
     // nahi hota tha, saare item skipped ginkar jhootha "stock mein nahi
     // hain" message aata tha jabki asal mein data aaya hi nahi tha.
@@ -1120,7 +1121,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
     let skipped=0;
     for (const w of state.wishlist) {
       const f=fresh[w.product_id];
-      if(!f||!f.is_active){ skipped++; continue; }
+      if(!f||!f.is_active||(isAdminOnlyProduct(f)&&!canSeeAdminOnly())){ skipped++; continue; }
       for (const card of expandPackCards([f])) {
         const pack=cardDisplayUnit(card);
         const key=pack?`${f.id}::${pack.label}`:w.product_id;
@@ -1129,7 +1130,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
         // jaata tha aur kharidne layak pack chhoot jaata tha.
         if(cardDisplayStock(card)<=0){ skipped++; continue; }
         const variant=pack?pack.label:null;
-        await window.RKCart.addToCart({id:w.product_id,k:key,name:(pack&&pack.title)||f.name||w.name,unit:pack?pack.label:(f.unit_value||w.unit),price:pack?(pack.price??f.selling_price):(f.selling_price??w.price),e:w.emoji,cat:w.category,image:packImageUrl({primary_image:primaryImgOf(f)},pack),variant});
+        await window.RKCart.addToCart({id:w.product_id,k:key,name:(pack&&pack.title)||f.name||w.name,unit:pack?pack.label:(f.unit_value||w.unit),price:pack?(pack.price??f.selling_price):(f.selling_price??w.price),e:w.emoji,cat:w.category,image:packImageUrl({primary_image:primaryImgOf(f)},pack),variant,admin_only:isAdminOnlyProduct(f)||undefined});
         added++;
       }
     }
@@ -1180,19 +1181,23 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
         // fresh load ke baad product na mile = hata diya gaya/band.
         ? state.wishlist.flatMap(w=>{
           const f=fresh[w.product_id];
+          // Admin-only product role bina snapshot se bhi na dikhe —
+          // fresh load ke baad naam/daam/photo sab chhupao, sirf
+          // unavailable row rahe (Remove ke liye).
+          if(f&&isAdminOnlyProduct(f)&&!canSeeAdminOnly())return [{w,f:null,card:null,hiddenAdmin:true}];
           if(f&&f.is_active)return expandPackCards([f]).map(card=>({w,f,card}));
           return [{w,f,card:null}];
-        }).map(({w,f,card})=>{
+        }).map(({w,f,card,hiddenAdmin})=>{
           const alerted=(priceAlerts||[]).includes(w.product_id);
           const pack=card?cardDisplayUnit(card):null;
-          const dName=(pack&&pack.title)||f?.name||w.name;
-          const dUnit=pack?pack.label:(f?(f.unit_value||''):(w.unit||''));
-          const dPrice=pack?(pack.price??f.selling_price):(f?f.selling_price:w.price);
+          const dName=hiddenAdmin?'Ye product ab available nahi hai':((pack&&pack.title)||f?.name||w.name);
+          const dUnit=hiddenAdmin?'':(pack?pack.label:(f?(f.unit_value||''):(w.unit||'')));
+          const dPrice=hiddenAdmin?0:(pack?(pack.price??f.selling_price):(f?f.selling_price:w.price));
           const dMrp=pack?pack.mrp:f?.original_price;
           // Pack ki bandhi photo, warna product ki default/main photo —
           // snapshot photo dusre pack ki ho sakti hai, fresh row par nahi.
-          const dImage=card?packImageUrl({primary_image:primaryImgOf(f)},pack):((f?primaryImgOf(f):null)||w.image);
-          const unavailable=freshLoadedKey===wishKey&&wishKey!==''&&(!f||!f.is_active);
+          const dImage=hiddenAdmin?null:(card?packImageUrl({primary_image:primaryImgOf(f)},pack):((f?primaryImgOf(f):null)||w.image));
+          const unavailable=hiddenAdmin||(freshLoadedKey===wishKey&&wishKey!==''&&(!f||!f.is_active));
           const oos=!unavailable&&card&&cardDisplayStock(card)<=0;
           const costPrice=unitCosts?unitCosts[`${w.product_id}::${pack?pack.label:(f?.unit_value||w.unit||'1 pack')}`]:undefined;
           return (
@@ -1201,9 +1206,9 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
                 {<SafeImg src={dImage} alt="" loading="lazy" decoding="async" className="w-full h-full object-contain" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:'3%'}} fallback={<span aria-hidden="true">{w.emoji||'🛒'}</span>}/>}
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{dName}</div>
+                <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{dName}{f&&isAdminOnlyProduct(f)&&<span className="ml-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded-md align-middle" style={{background:'rgba(16,32,39,0.92)',color:'#fff'}}><span aria-hidden="true">🔒</span> Sirf Admin</span>}</div>
                 <div className="text-[11px] font-poppins mt-0.5" style={{color:'var(--muted)'}}>{dUnit}</div>
-                <div className="text-sm font-extrabold font-poppins mt-0.5" style={{color:'var(--primary)'}}>₹{dPrice}{dMrp&&Number(dMrp)>Number(dPrice)&&<span className="text-[11px] font-semibold line-through ml-1.5" style={{color:'var(--muted)'}}>₹{dMrp}</span>}{costPrice!=null&&costPrice!==''&&<span className="text-[10px] font-bold ml-1.5 px-1.5 py-0.5 rounded-md whitespace-nowrap" style={{background:'rgba(255,243,205,0.95)',color:'#6d4c00'}}><span aria-hidden="true">🔐</span> Kharid ₹{costPrice}</span>}</div>
+                {!hiddenAdmin&&<div className="text-sm font-extrabold font-poppins mt-0.5" style={{color:'var(--primary)'}}>₹{dPrice}{dMrp&&Number(dMrp)>Number(dPrice)&&<span className="text-[11px] font-semibold line-through ml-1.5" style={{color:'var(--muted)'}}>₹{dMrp}</span>}{costPrice!=null&&costPrice!==''&&<span className="text-[10px] font-bold ml-1.5 px-1.5 py-0.5 rounded-md whitespace-nowrap" style={{background:'rgba(255,243,205,0.95)',color:'#6d4c00'}}><span aria-hidden="true">🔐</span> Kharid ₹{costPrice}</span>}</div>}
                 {(unavailable||oos)&&<div className="text-[11px] font-bold font-poppins mt-0.5" style={{color:'var(--red)'}}>{unavailable?'Ab available nahi hai':'Stock khatm hai'}</div>}
               </div>
               <div className="flex flex-col gap-1.5">

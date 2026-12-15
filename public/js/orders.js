@@ -279,7 +279,7 @@
       try {
         ({ data: freshProducts, error: freshError } = await getDB()
           .from('products')
-          .select('id,name,selling_price,original_price,unit_value,is_active,stock_quantity,units,product_images(image_url,is_default,sort_order)')
+          .select('*,product_images(image_url,is_default,sort_order)')
           .in('id', productIds));
       } catch (e) { freshError = e; }
       // Fresh fetch fail par har item unavailable mankar jhootha stock
@@ -326,8 +326,10 @@
         cat  : i.category,
         image: (unitMatch && unitMatch.image_url) || img,
         qty  : i.qty || 1,
-        // Deleted/inactive/OOS product = unavailable (checkout create_order reject karega)
-        _unavailable: !fresh || !fresh.is_active || stock <= 0,
+        admin_only: !!(fresh && fresh.admin_only === true) || undefined,
+        // Deleted/inactive/OOS/admin-only (role bina) = unavailable
+        _unavailable: !fresh || !fresh.is_active || stock <= 0 ||
+          (fresh.admin_only === true && window.__rkCanSeeAdminOnly !== true),
         _stock: stock,
       };
     });

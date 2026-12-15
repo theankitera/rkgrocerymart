@@ -349,6 +349,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
         <div className="min-w-0">
           {product.categories&&<div className="text-[11px] font-bold font-poppins uppercase tracking-wide mb-1.5" style={{color:'var(--primary)'}}>{product.categories.name}</div>}
           <h1 className="text-xl md:text-2xl font-extrabold font-poppins leading-snug" style={{color:'var(--dark)'}}>{(sel&&sel.title)||product.name}</h1>
+          {product.admin_only===true&&<div className="mt-1.5"><span className="inline-block text-[10px] font-bold font-poppins px-2 py-1 rounded-md" style={{background:'rgba(16,32,39,0.92)',color:'#fff'}}><span aria-hidden="true">🔒</span> Sirf Admin — customer ko nahi dikhta</span></div>}
           <div className="text-xs font-poppins mt-1" style={{color:'var(--gray)'}}>{unitLabel}</div>
           {typeof window!=='undefined'&&window.__rkCanSeeCost&&window.__rkUnitCosts&&window.__rkUnitCosts[`${product.id}::${sel?sel.label:(product.unit_value||'1 pack')}`]!=null&&(
             <div className="text-xs font-bold font-poppins mt-1" style={{color:'#6d4c00'}}><span aria-hidden="true">🔐</span> Kharid price: ₹{window.__rkUnitCosts[`${product.id}::${sel?sel.label:(product.unit_value||'1 pack')}`]}</div>

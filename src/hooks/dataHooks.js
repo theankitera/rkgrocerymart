@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { calcDiscount, cardDisplayStock, cardDisplayDiscount, cardDisplayPrice, expandPackCards } from '../lib/helpers';
+import { visibleProducts, onAdminAccessChange } from '../lib/adminAccess';
 
 // ── Data Hooks ────────────────────────────────────────────
 export function useCategories(){
@@ -98,11 +99,15 @@ export function useProducts(options={}){
   // (dheema) response naye response ko overwrite nahi karega (admin Products.jsx
   // jaisa hi pattern).
   const loadId=useRef(0);
+  // Admin-only access badle (login/logout) to list taaza — role wale ko
+  // chhupe product aayein, customer ko turant hatein.
+  const [accessTick,setAccessTick]=useState(0);
+  useEffect(()=>onAdminAccessChange(()=>setAccessTick(t=>t+1)),[]);
   // Aakhri safal fetch ke params — error par faisla isi se hota hai (neeche).
   const lastOkKey=useRef(null);
   const fetch=useCallback(async()=>{
     const fid=++loadId.current;
-    const key=JSON.stringify([categoryId||null,!!featured,search||'',page,pageSize,sort||'',!!inStockOnly]);
+    const key=JSON.stringify([categoryId||null,!!featured,search||'',page,pageSize,sort||'',!!inStockOnly,accessTick]);
     setLoading(true);
     let q=supabase.from('products')
       .select('*,categories(id,name,slug),product_images(id,image_url,is_default,sort_order)',{count:'exact'})
@@ -152,7 +157,11 @@ export function useProducts(options={}){
       setError(true);setLoading(false);return;
     }
     lastOkKey.current=key;setError(false);
-    const enrichedAll=(data||[]).map(p=>({
+    // RLS ke upar client filter: admin_only product customer ko kahin na
+    // dikhe (category/featured/related sab yahi hook use karte hain).
+    const visibleData=visibleProducts(data||[]);
+    const hiddenRemoved=(data||[]).length-visibleData.length;
+    const enrichedAll=visibleData.map(p=>({
       ...p,
       discount:cardDisplayDiscount(p),
       images:(p.product_images||[]).sort((a,b)=>a.sort_order-b.sort_order),
@@ -178,10 +187,10 @@ export function useProducts(options={}){
       setProducts(list.slice(from,from+pageSize));
       setTotal(list.length);
     }else{
-      setProducts(enrichedAll);setTotal(count||0);
+      setProducts(enrichedAll);setTotal(Math.max(0,(count||0)-hiddenRemoved));
     }
     setLoading(false);
-  },[categoryId,featured,search,page,pageSize,sort,inStockOnly]);
+  },[categoryId,featured,search,page,pageSize,sort,inStockOnly,accessTick]);
   useEffect(()=>{
     fetch();
    const ch=supabase.channel(`prods-rt-${instanceId}`)
@@ -380,6 +389,8 @@ export function useHomeSections(){
   const [sections,setSections]=useState({flash:[],deals:[],bestSellers:[],newArrivals:[]});
   const [loading,setLoading]=useState(true);
   const retryTimer=useRef(null);
+  const [accessTick,setAccessTick]=useState(0);
+  useEffect(()=>onAdminAccessChange(()=>setAccessTick(t=>t+1)),[]);
   const fetch=useCallback(async(attempt=0)=>{
     // Is hook mein realtime bhi nahi hai — pehla fetch fail ho to Flash
     // Sale/Deals/Best Sellers poore session khaali rehte the, chahe
@@ -398,7 +409,8 @@ export function useHomeSections(){
         .limit(300);
       if(error)throw error;
       clearTimeout(retryTimer.current);
-      const enriched=(data||[]).map(p=>{
+      // Flash Sale/Deals/Best Sellers/New Arrivals — admin_only customer ko nahi.
+      const enriched=visibleProducts(data||[]).map(p=>{
         const imgs=(p.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);
         return{
           ...p,
@@ -438,7 +450,7 @@ export function useHomeSections(){
       }else setLoading(false);
     }
   },[]);
-  useEffect(()=>{fetch();return()=>clearTimeout(retryTimer.current);},[fetch]);
+  useEffect(()=>{fetch();return()=>clearTimeout(retryTimer.current);},[fetch,accessTick]);
   return{sections,loading};
 }
 
@@ -550,7 +562,9 @@ export function useReviews(){
         .limit(12);
       if(error)throw error;
       clearTimeout(retryTimer.current);
-      setReviews(data||[]);
+      // Admin-only (ya band) product ka review customer ko na dikhe —
+      // RLS se products join null aata hai, wahi pehchan hai.
+      setReviews((data||[]).filter(r=>r.products?.name));
     }catch{
       const delays=[2000,5000,15000];
       if(tryNo<delays.length){
@@ -836,7 +850,7 @@ function getSearchIndex(){
       .eq('is_active',true).order('created_at',{ascending:false}).limit(500)
       .then(({data,error})=>{
         if(error) throw error;
-        const index=(data||[]).map(p=>({...enrichSearchProduct(p),_hay:normalizeSearchText(`${p.name||''} ${p.description||''} ${p.categories?.name||''} ${productPackTokens(p)} ${productPriceTokens(p)} ${(Array.isArray(p.units)?p.units.map(u=>u&&u.title||'').join(' '):'')}`)}));
+        const index=visibleProducts(data||[]).map(p=>({...enrichSearchProduct(p),_hay:normalizeSearchText(`${p.name||''} ${p.description||''} ${p.categories?.name||''} ${productPackTokens(p)} ${productPriceTokens(p)} ${(Array.isArray(p.units)?p.units.map(u=>u&&u.title||'').join(' '):'')}`)}));
         // Fetch chalte waqt realtime change aaya ho to purana response cache
         // mat karo; refresh wala naya search fresh index layega.
         if(generation===searchIndexGeneration){
@@ -873,12 +887,15 @@ export function useSearch(query,active){
       invalidateSearchIndex();
       setRefreshTick(t=>t+1);
     };
+    // Access badle to cache purana hai (customer cache mein chhupe product
+    // nahi, admin cache mein hain) — invalidate karke dobara search chalao.
+    const offAccess=onAdminAccessChange(refresh);
     const ch=supabase.channel(`search-index-rt-${instanceId}`)
       .on('postgres_changes',{event:'*',schema:'public',table:'products'},refresh)
       .on('postgres_changes',{event:'*',schema:'public',table:'product_images'},refresh)
       .on('postgres_changes',{event:'*',schema:'public',table:'categories'},refresh)
       .subscribe();
-    return()=>supabase.removeChannel(ch);
+    return()=>{offAccess();supabase.removeChannel(ch);};
   },[instanceId]);
 
   useEffect(()=>{
@@ -958,7 +975,8 @@ export function useSearch(query,active){
           }
         }
       }
-      hits=hits.slice(0,40);
+      // Access beech mein gaya ho to purane index ke chhupe product bhi hatein.
+      hits=visibleProducts(hits).slice(0,40);
       // Search par saare unit alag-alag card bankar aayein, har card apne
       // unit se bind photo/price ke saath — wahi shared expandPackCards
       // jo baaki har listing surface use karti hai.
