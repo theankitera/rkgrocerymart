@@ -11,7 +11,14 @@ export const ProdImg=({src,alt,style,className='',eager=false})=>{
   // eager sirf product-detail ki main photo ke liye: wo page ki sabse badi
   // dikhai dene wali image hai, lazy rakhne se photo der se aati thi.
   // Cards/thumbnails lazy hi rehte hain taaki list tez khule.
-  return <img src={src} alt={alt||''} width={600} height={600} loading={eager?'eager':'lazy'} fetchPriority={eager?'high':undefined} decoding="async" style={{boxSizing:'border-box',padding:'3%',background:'var(--photo-bg,#FFFFFF)',...style}} className={`w-full h-full object-contain ${className}`} onError={()=>setErrSrc(src)}/>;
+  // draggable={false}: desktop par detail gallery ka mouse drag-swipe
+  // (ProductDetail ke onMouseDown/onMouseUp) native image-drag se mar
+  // jaata tha — photo pakadkar kheenchne par browser ghost image utha
+  // leta tha, mouseup container ko milta hi nahi tha, isliye swipe se
+  // photo kabhi badalti hi nahi thi (arrow/thumbnail hi chalte the).
+  // Card photo par bhi wahi ghost click-drag mein aata tha. Photo
+  // kheenchkar kahin le jaana dukaan mein koi kaam ka nahi.
+  return <img src={src} alt={alt||''} width={600} height={600} draggable={false} loading={eager?'eager':'lazy'} fetchPriority={eager?'high':undefined} decoding="async" style={{boxSizing:'border-box',padding:'3%',background:'var(--photo-bg,#FFFFFF)',...style}} className={`w-full h-full object-contain ${className}`} onError={()=>setErrSrc(src)}/>;
 };
 
 // Product photo ke alawa wali images (category/banner/ad/logo/cart thumb)

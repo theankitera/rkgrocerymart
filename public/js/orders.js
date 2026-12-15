@@ -97,7 +97,10 @@
           phone   : address.phone,
           line1   : address.line1,
           line2   : address.line2 || '',
-          city    : address.city || 'Prayagraj',
+          // City kabhi hardcoded mat bharo — pehle khaali city par 'Prayagraj'
+          // chala jaata tha (galat sheher order par). Checkout adhoora
+          // address pehle hi rokta hai; yahan jo aaya wahi jaayega.
+          city    : address.city || '',
           pincode : address.pincode || '',
         },
         p_payment_method : paymentMethod,
@@ -180,7 +183,10 @@
           phone   : address.phone,
           line1   : address.line1,
           line2   : address.line2 || '',
-          city    : address.city || 'Prayagraj',
+          // City kabhi hardcoded mat bharo — pehle khaali city par 'Prayagraj'
+          // chala jaata tha (galat sheher order par). Checkout adhoora
+          // address pehle hi rokta hai; yahan jo aaya wahi jaayega.
+          city    : address.city || '',
           pincode : address.pincode || '',
         },
         p_payment_method : paymentMethod,

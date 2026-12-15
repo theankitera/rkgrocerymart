@@ -65,7 +65,7 @@
       { q: 'Minimum order kya hai?',
         a: '📦 Delivery ke liye minimum order checkout par dikh jayega.\n\nIn-store shopping ke liye koi minimum nahi.' },
       { q: 'Organic products available hain?',
-        a: '🌿 Haan! Hamare paas organic products available hain:\n\n• Organic fruits & vegetables\n• Organic dal & atta\n• Natural spices\n\n"Organic" filter use karke products search karein.' },
+        a: '🌿 Website ke search mein "organic" likhkar dekhein — jo product asal mein available hoga wahi apne daam aur stock ke saath dikhega. Koi alag Organic category/filter nahi hai, isliye bina search kiye main availability ka daava nahi karti.' },
     ],
 
     infoCards: [
@@ -79,18 +79,36 @@
 
     intents: [
       {
-        keys: ['timing','time','open','close','band','kab khula','kab band','schedule','hours','khula'],
+        // Bare 'time'/'band'/'khula' keys nahi: "delivery kitna time
+        // lagega" timing reply par rukta tha (delivery wala jawab aata
+        // hi nahi tha), "band gobhi milegi" (sabzi) aur "khula tel
+        // milega" (khula = loose) product sawaal bhi timings par ruk
+        // jaate the. Asli timing sawaal timing/open/close/kab khula/
+        // kab band/band hai/khula hai se pehle jaisa hi chalta hai.
+        keys: ['timing','open','close','kab khula','kab band','band kab','khula kab','band hai','khula hai','khuli hai','schedule','hour'],
         // S-M6: hardcoded timings nahi — s.timings (live shop_settings se sync) se banao
         reply: ({ storeInfo: s }) =>
           `🕐 *Store Timings:*\n\n📅 ${s.timings}\n\nOnline order kabhi bhi place kar sakte hain — delivery ${s.timings.replace(/^Roz: /, '')} ke beech hoti hai! 😊`,
       },
       {
-        keys: ['deliver','delivery','ship','door','ghar','kitna time','courier','home'],
+        // 'ghar'/'home'/'door' akele keys nahi: "doodh ghar bhej do" jaise
+        // product vaakya bhi delivery-info reply par ruk jaate the aur
+        // backend product search chalta hi nahi tha. Asli delivery sawaal
+        // mein delivery/deliver shabd hota hi hai ("ghar tak delivery
+        // hogi?", "home delivery hai?") — woh pehle jaise hi chalta hai.
+        keys: ['deliver','delivery','ship','kitna time','courier'],
+        // "cash on delivery hai kya"/"COD chalega" payment sawaal hai —
+        // delivery intent pehle aata hai isliye use payment intent ko
+        // jaane do, warna COD poochhne par delivery-area jawab aata tha.
+        skipWhen: msg => /\bcod\b|\bcash\b|payment|\bupi\b|\bcard\b/.test(msg),
         reply: ({ storeInfo: s }) =>
           `🚚 *Delivery Info:*\n\n📍 Area: ${s.delivery}\n✅ ${s.freeDeliv}\n⏱️ Time: 20–55 minute\n\nOrder place karne ke baad track kar sakte hain account mein!`,
       },
       {
-        keys: ['payment','pay','upi','gpay','google pay','cash','card','paytm','phonepe','online pay','paise'],
+        // Bare 'paise' key nahi: "doodh kitne paise ka hai" product-daam
+        // sawaal payment reply par ruk jaata tha. 'cod' joda — pehle COD
+        // poochhne par koi local jawab hi nahi banta tha.
+        keys: ['payment','pay','upi','gpay','google pay','cash','card','cod','paytm','phonepe','online pay'],
         reply: ({ storeInfo: s }) =>
           `💳 *Payment Methods:*\n\n✅ Cash on Delivery (COD)\n✅ Online Payment via Razorpay — uske andar UPI, debit/credit cards aur net banking\n\nOnline payment safe hai — Razorpay PCI-DSS compliant gateway use karta hai! 😊`,
       },
@@ -100,12 +118,21 @@
           `↩️ *Return Policy:*\n\n🥦 Fresh items: 24 ghante ke andar\n📦 Packaged goods: 7 din ke andar\n\nReturn ke liye WhatsApp par order ID bhejein:\n📲 ${fmtPhone(s.whatsapp || s.phone)}`,
       },
       {
-        keys: ['contact','phone','call','number','email','helpline','support','help'],
+        // Bare 'help' key nahi: "doodh chahiye help karo" product sawaal
+        // contact reply par ruk jaata tha. Asli contact sawaal contact/
+        // phone/number/helpline/support se pehle jaisa hi chalta hai.
+        keys: ['contact','phone','call','number','email','helpline','support','help chahiye'],
         reply: ({ storeInfo: s }) =>
           `📞 *Contact Us:*\n\n📱 Phone: ${s.phone}\n💬 WhatsApp: ${fmtPhone(s.whatsapp || s.phone)}\n📧 Email: ${s.email}\n📍 ${s.address}\n\nHum ${s.timings.replace(/^Roz: /, '')} available hain! 😊`,
       },
       {
-        keys: ['address','location','where','kahan','shop','store','map','place','area'],
+        // 'shop'/'store'/'place'/'area' akele keys nahi: "shop par aata
+        // hai kya" jaise product sawaal address reply par ruk jaate the.
+        // Bare 'kahan'/'where' bhi nahi: "doodh kahan milega"/"aata
+        // kahan hai" product sawaal address reply par ruk jaate the.
+        // Asli address sawaal address/location/map ya "shop/store/
+        // dukaan kahan" se pehle jaisa hi chalta hai.
+        keys: ['address','location','map','shop kahan','store kahan','dukaan kahan','market kahan','where is the shop','where is the store'],
         reply: ({ storeInfo: s }) =>
           `📍 *Store Location:*\n\n${s.address}\n\nDirections ke liye WhatsApp par message karein — hum map share karenge! 🗺️`,
       },
@@ -114,7 +141,13 @@
         // Order STATUS poochha (mera order / status / order id) to backend (API)
         // ko jaane do — wahi asli order status batata hai. Sirf "order track
         // kaise karein" jaisa how-to sawaal local reply se jawaab paaye.
-        skipWhen: msg => /mera order|my order|order id|kahan hai|status|rk-\d/i.test(msg),
+        // Sirf track/how-to sawaal local reply paaye. Product wala vaakya
+        // ("order karna hai, aata ka price batao", "doodh order karna
+        // hai") backend product search ko jaaye — backend mein ye fix
+        // pehle se hai lekin local intent use wahan pahunchne hi nahi
+        // deta tha. Cancel wala sawaal neeche wale cancel intent ko
+        // jaaye ("order cancel kaise karein" par track reply aata tha).
+        skipWhen: msg => /mera order|my order|order id|kahan hai|status|rk-\d|cancel|karna|place|price|rate|daam|kitne|chahiye|milega|milti|bhej|minimum|min order/i.test(msg),
         reply: () =>
           `🛒 *Order Track Kaise Karein:*\n\n1️⃣ Website pe login karein\n2️⃣ Account → "My Orders" mein jaayein\n3️⃣ Order ID click karein\n\nYa WhatsApp par order ID bhejein — hum status batayenge! 📦`,
       },
@@ -129,9 +162,15 @@
           `📦 *Minimum Order:*\n\nDelivery ke liye: ${s.minOrder}\nIn-store: Koi minimum nahi!\n\n💡 ${s.freeDeliv} ✅`,
       },
       {
-        keys: ['organic','natural','fresh','healthy','pesticide free','jaivik'],
+        // 'fresh'/'natural'/'healthy' keys nahi: "fresh doodh hai kya",
+        // "fresh sabzi milegi" jaise product sawaal organic reply par ruk
+        // jaate the, asal product/daam kabhi milta hi nahi tha. Catalogue
+        // mein koi Organic category/filter bhi nahi hai, isliye purana
+        // "haan available hain, Organic category mein dekho" daava jhootha
+        // tha — ab sirf search ka raasta batao, availability ka daava nahi.
+        keys: ['organic','pesticide free','jaivik'],
         reply: () =>
-          `🌿 *Organic Products:*\n\nHaan, hamare paas available hain:\n• Organic Fruits & Vegetables\n• Organic Dal, Atta, Chawal\n• Natural Spices & Masale\n\nWebsite par "Organic" category mein dekho! 🛒`,
+          `🌿 *Organic Products:*\n\nWebsite ke search mein "organic" likhkar dekho — jo product asal mein available hoga wahi apne daam aur stock ke saath dikhega. Koi alag Organic category/filter nahi hai, isliye bina search kiye main availability ka daava nahi karti. 🛒`,
       },
       {
         keys: ['tum kaun','tumhara naam','tera naam','aap kaun','who are you','your name','apna naam','tum ho kaun','naam kya hai'],
@@ -145,7 +184,7 @@
           `💰 *Pricing:*\n\nHamare prices market rate par hain — kabhi kabhi usse bhi saste!\n\n🛒 Products browse karne ke liye home page par jaayein.\n\n💡 Offers check karo — aur bhi savings milegi! 🎉`,
       },
       {
-        keys: ['account','login','signup','password','register','profile'],
+        keys: ['account','login','signup','password','register','registration','profile'],
         reply: () =>
           `👤 *Account Help:*\n\nLogin/Signup: Website ke top-right corner mein\nPassword bhool gaye: Login page par "Forgot Password"\nProfile update: Account → Profile section\n\nKoi issue? WhatsApp karein! 📲`,
       },
@@ -160,7 +199,13 @@
           `❌ *Order Cancel:*\n\nOrder cancel karne ke liye:\n1️⃣ Account → My Orders mein jaayein\n2️⃣ Order select karein\n3️⃣ "Cancel" button click karein\n\nYa turant WhatsApp karein: ${fmtPhone(s.whatsapp || s.phone)} 📲`,
       },
       {
-        keys: ['pwa','app','install','download','mobile app'],
+        // Bare 'app' key nahi: "app par aata milega" jaise product sawaal
+        // install reply par ruk jaate the. Asli install sawaal mein
+        // install/download/mobile app hota hai — woh waisa hi chalta hai.
+        // Bare 'download' key nahi: "bill download karna hai" jaise
+        // sawaal app-install reply par ruk jaate the. App wala download
+        // "app download"/"download app" se pehle jaisa hi chalta hai.
+        keys: ['pwa','install','mobile app','app download','download app','downloading app'],
         reply: () =>
           `📱 *App Install Karo:*\n\n1️⃣ Chrome mein website open karo\n2️⃣ Menu (⋮) → "Add to Home Screen"\n3️⃣ Install tap karo\n\nBilkul FREE hai — no Play Store needed! ✅\n\n🎁 App users ko weekly special offers milte hain!`,
       },
@@ -696,15 +741,26 @@
   /* ══════════════════════════════════════════
      SMART FREE AI
   ══════════════════════════════════════════ */
-  // Chhote keys ('hi','ok','pay','upi','app','map','off','bye') sirf poore
-  // shabd ke roop mein match karo — warna "chahiye"/"nahi"/"bhi" mein
-  // chhupa 'hi' greeting chala deta hai, aur "apple" mein chhupa 'app'
-  // app-install reply. Lambe keys pehle jaise substring se match karte hain.
+  // Har single-word key poore shabd ke roop mein match karo (aam suffix
+  // s/es/ing/ed/er/ation aadi ke saath, taaki timings/offers/tracking/
+  // cancelled/installation pehle jaise hi chalein) — substring match se
+  // product naam ke andar chhupa key policy reply chala deta tha:
+  // "cashew" mein 'cash' aur "cardamom" mein 'card' (payment reply),
+  // "carton" mein 'cart' (cart reply), "cashback" mein 'cash' (offers
+  // ki jagah payment reply), "wholesale" mein 'sale' (offers reply),
+  // "chahiye"/"nahi" mein 'hi' (greeting). Phrase keys ("kab khula",
+  // "google pay") pehle jaise substring se match karte hain.
   function keyMatches(msg, k) {
-    if (k.length <= 3) {
-      return new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(msg);
+    if (k.includes(' ')) return msg.includes(k);
+    const esc = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const suffix = '(?:s|es|ies|d|ed|ing|er|ers|est|ly|tion|ation|lation|led|ling|ping|ped|a|i|e)?';
+    if (new RegExp('\\b' + esc + suffix + '\\b').test(msg)) return true;
+    // 'close'->closing, 'remove'->removing, 'price'->pricing jaise
+    // aakhiri 'e' girne wale roop bhi pehle jaise hi chalein.
+    if (k.endsWith('e')) {
+      return new RegExp('\\b' + esc.slice(0, -1) + '(?:ing|ation)\\b').test(msg);
     }
-    return msg.includes(k);
+    return false;
   }
 
   // Pricing intent sirf GENERIC sawaal par chale ("price kya hai"). Product

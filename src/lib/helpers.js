@@ -97,6 +97,18 @@ export const expandPackCards=(list)=>{
 // warna product ki default/main image. Card, detail aur cart teeno yahi
 // niyam rakhein — bina bandhi photo wala pack dusre pack ki photo na dikhaye.
 export const packImageUrl=(p,u)=>(u&&u.image_url)||p?.primary_image||null;
+// Screen-reader label ke liye naam + pack size: split-pack cards, detail
+// stepper aur cart lines mein ek hi naam ke kai pack hote hain — label mein
+// size na ho to button-list se chalne wala customer galat pack add/kam kar
+// sakta tha (dikhne mein size alag se chhapa hai, label use override karta
+// hai). Naam mein size pehle se ho (pack title) to dobara nahi jodte.
+export const ariaPackName=(name,unit)=>{
+  const n=String(name||'Product').trim()||'Product';
+  const u=String(unit||'').trim();
+  if(!u)return n;
+  const norm=s=>s.toLowerCase().replace(/\s+/g,'');
+  return norm(n).includes(norm(u))?n:`${n} (${u})`;
+};
 export const cardDisplayStock=(p)=>{
   const u=cardDisplayUnit(p);
   return u?(typeof u.stock==='number'?u.stock:p.stock_quantity):p?.stock_quantity;

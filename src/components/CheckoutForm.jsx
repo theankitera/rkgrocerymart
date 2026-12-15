@@ -531,6 +531,19 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
       return;
     }
     if(!selectedAddr){showToast('Delivery address chunein ya add karein!');return;}
+    // Purana saved address (validation se pehle ka) city/pincode bina ya
+    // galat ho sakta hai — checkout use dobara check hi nahi karta tha,
+    // isliye order khaali city ke saath jaata tha aur orders.js uski jagah
+    // hardcoded 'Prayagraj' bhar deta tha (galat sheher order par chhap
+    // jaata tha, delivery wala ulajhta tha). Ab adhoora address order
+    // rokta hai aur naya-address form khul jaata hai taaki customer sahi
+    // address save karke aage badhe. Sahi saved address bilkul waisa hi
+    // chalta hai; landmark (line2) khaali ho to block nahi — woh vaikalpik hai.
+    if(!String(selectedAddr.line1||'').trim()||!isValidPlaceText(selectedAddr.city)||!/^[1-9]\d{5}$/.test(String(selectedAddr.pincode||'').trim())){
+      showToast('Selected address adhoora hai (city/pincode sahi nahi) — naya address add karke order karein.');
+      setShowNewForm(true);
+      return;
+    }
     // Minimum sirf Admin settings se; value na aayi ho to hardcoded number par
     // block mat karo — server order validation asal minimum enforce karta hai
     // aur uska error user ko dikh jaata hai.

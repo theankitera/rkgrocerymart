@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react';
 import { Search, ShoppingCart, User, Download, Home, ShoppingBag, SlidersHorizontal, X, Zap, Leaf, BadgePercent, ShieldCheck, Package, Headphones, Send, MessageCircle, ChevronLeft, ChevronRight, Store, Users, Star, Truck, Clock, MapPin, Wallet, RotateCcw, FileText, Lock, Mail, HelpCircle, CheckCircle2, ScrollText } from 'lucide-react';
 import { supabase } from './lib/supabaseClient';
-import { TICKER, calcDiscount, catEmoji, cardDisplayStock, cardDisplayPrice, cardDisplayUnit, expandPackCards, packImageUrl } from './lib/helpers';
+import { TICKER, calcDiscount, catEmoji, cardDisplayStock, cardDisplayPrice, cardDisplayUnit, expandPackCards, packImageUrl, ariaPackName } from './lib/helpers';
 import { openAppDownload } from './lib/appDownload';
 import { useCategories, useBanners, useProducts, useSearch, useHomeSections, useHomepageConfig, useReviews, useAdStrips, useShopSettings, DEFAULT_HOMEPAGE_SECTIONS } from './hooks/dataHooks';
 import { SkelCard, SkelBanner } from './components/Skeletons';
@@ -1484,6 +1484,17 @@ export default function App(){
   const desktopSearchRef=useRef(null);
   const mobileSearchRef=useRef(null);
   const clearSearch=(inputRef)=>{setSearch('');setShopPage(1);inputRef.current?.focus();};
+  // Search aur category ek-doosre ko kaatte hain: category chunne par search
+  // saaf hoti hai, lekin search type karne par category waisi hi rehti thi.
+  // 1 akshar par list category ke andar rehti thi (useProducts category
+  // leta hai), dusre akshar par list global searchResults par chali jaati
+  // thi — header/highlight phir bhi wahi category dikhata tha, count bhi
+  // global ka tha. Customer ko lagta tha woh Dairy mein hai, list mein
+  // doosri category ke product aa rahe the. Ab search likhte hi category
+  // 'all' ho jaati hai — search hamesha poori dukaan mein, header/highlight
+  // bhi wahi bolta hai. Search khaali karne par category wapas nahi aati
+  // (category dobara chunne par search saaf hone wala niyam waisa hi hai).
+  const onSearchChange=(value)=>{setSearch(value);if(value.trim())setActiveCatId('all');setPage('shop');setShopPage(1);};
   const sortFilterProds=(list)=>{
     // Multi-pack: pehle har pack ka alag card banao, phir filter/sort
     // pack-card par lage — warna "In stock only" mein khatm pack ka card
@@ -2062,7 +2073,7 @@ export default function App(){
     const variant=p._variant||null;
     const k=variant?`${p.id}::${variant}`:p.id;
     if(window.RKCart)window.RKCart.addToCart({id:p.id,k,name:p.name,price:p.selling_price,unit:p.unit_value,image:p.primary_image,e:p.emoji||null,cat:p.categories?.name||null,old:p.original_price||null,variant});
-    else setCart(prev=>{const ex=prev.find(i=>(i.k||i.id)===k);return ex?prev.map(i=>(i.k||i.id)===k?{...i,qty:i.qty+1}:i):[...prev,{id:p.id,k,name:p.name,price:p.selling_price,unit:p.unit_value,image:p.primary_image,e:p.emoji||null,cat:p.categories?.name||null,old:p.original_price||null,variant,qty:1}];});
+    else setCart(prev=>{const ex=prev.find(i=>(i.k||i.id)===k);return ex?prev.map(i=>(i.k||i.id)===k?{...i,qty:i.qty+1,name:p.name,price:p.selling_price,unit:p.unit_value,image:p.primary_image||i.image,e:p.emoji||i.e,cat:p.categories?.name||i.cat,old:p.original_price||null}:i):[...prev,{id:p.id,k,name:p.name,price:p.selling_price,unit:p.unit_value,image:p.primary_image,e:p.emoji||null,cat:p.categories?.name||null,old:p.original_price||null,variant,qty:1}];});
     showToast(`${p.name} cart mein add hua! 🛒`);
   };
 
@@ -2512,7 +2523,7 @@ export default function App(){
                   spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
                   onClick={()=>{if(searchDisabled)showToast('Pehle yeh kaam poora karein 🙏');}}
                   onKeyDown={e=>{if(e.key==='Escape'&&search&&!searchDisabled){e.preventDefault();clearSearch(desktopSearchRef);}}}
-                  onChange={e=>{setSearch(e.target.value);setPage('shop');setShopPage(1);}}
+                  onChange={e=>onSearchChange(e.target.value)}
                   className="search-input flex-1 bg-transparent text-sm font-poppins outline-none" style={{color:'var(--dark)'}}/>
                 {search&&!searchDisabled&&<button type="button" aria-label="Search saaf karein" onClick={()=>clearSearch(desktopSearchRef)} className="flex-shrink-0 flex items-center justify-center min-w-8 min-h-8 -my-1 rounded-full" style={{color:'#A0AEC0',background:'none'}}><span aria-hidden="true">✕</span></button>}
               </div>
@@ -2560,7 +2571,7 @@ export default function App(){
                 spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
                 onClick={()=>{if(searchDisabled)showToast('Pehle yeh kaam poora karein 🙏');}}
                 onKeyDown={e=>{if(e.key==='Escape'&&search&&!searchDisabled){e.preventDefault();clearSearch(mobileSearchRef);}}}
-                onChange={e=>{setSearch(e.target.value);setPage('shop');setShopPage(1);}}
+                onChange={e=>onSearchChange(e.target.value)}
                 className="search-input flex-1 bg-transparent text-sm font-poppins outline-none" style={{color:'var(--dark)',fontSize:16}}/>
               {search&&!searchDisabled&&<button type="button" aria-label="Search saaf karein" onClick={()=>clearSearch(mobileSearchRef)} className="flex-shrink-0 flex items-center justify-center min-w-9 min-h-9 -my-1.5 rounded-full" style={{color:'#A0AEC0',background:'none'}}><span aria-hidden="true">✕</span></button>}
             </div>
@@ -2836,19 +2847,19 @@ export default function App(){
                         <div className="text-[13px] font-bold font-poppins truncate" style={{color:'var(--dark)'}}>{i.name} <span className="font-normal" style={{color:'var(--gray)',fontSize:'0.7rem'}}>({i.unit})</span></div>
                         <div className="text-xs font-poppins font-semibold mt-0.5" style={{color:'var(--primary)'}}>₹{i.price} × {i.qty} = <b>₹{(i.price*i.qty).toFixed(0)}</b></div>
                         {atMax&&<div className="text-[10px] font-poppins font-semibold mt-0.5" style={{color:'var(--red)'}}>Sirf {knownStock} stock mein hai</div>}
-                        <button onClick={e=>{queueCartFocus(i.k||i.id,idx,e);saveForLater(i);}} aria-label={`${i.name} baad ke liye save karein`} className="relative text-[10px] font-semibold font-poppins mt-1 flex items-center gap-0.5 rounded-md px-2 py-1 transition-colors after:absolute after:content-[''] after:-inset-y-1.5 after:inset-x-0" style={{color:'var(--gray)',background:'var(--light)',border:'1px solid var(--border)'}}><span aria-hidden="true">🔖</span> Save for Later</button>
+                        <button onClick={e=>{queueCartFocus(i.k||i.id,idx,e);saveForLater(i);}} aria-label={`${ariaPackName(i.name,i.unit)} baad ke liye save karein`} className="relative text-[10px] font-semibold font-poppins mt-1 flex items-center gap-0.5 rounded-md px-2 py-1 transition-colors after:absolute after:content-[''] after:-inset-y-1.5 after:inset-x-0" style={{color:'var(--gray)',background:'var(--light)',border:'1px solid var(--border)'}}><span aria-hidden="true">🔖</span> Save for Later</button>
                       </div>
                       <div className="flex items-center rounded-lg flex-shrink-0" style={{border:'1.5px solid var(--primary)'}}>
-                        <button data-cart-minus aria-label={`${i.name} ki quantity kam karein`} onClick={e=>{if(i.qty<=1)queueCartFocus(i.k||i.id,idx,e);updQty(i.id,-1,null,i.k||i.id);}}
+                        <button data-cart-minus aria-label={`${ariaPackName(i.name,i.unit)} ki quantity kam karein`} onClick={e=>{if(i.qty<=1)queueCartFocus(i.k||i.id,idx,e);updQty(i.id,-1,null,i.k||i.id);}}
                           className="relative w-9 h-9 rounded-l-[7px] flex items-center justify-center text-white font-bold after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0" style={{background:'var(--primary-dark)'}}>−</button>
                         {/* aria-live: +/- par nayi quantity screen reader
                             ko sunai de (PCard jaisa hi); dikhne mein
                             number waisa hi. */}
-                        <span aria-live="polite" aria-atomic="true" className="w-6 text-center text-xs font-bold font-poppins" style={{color:'var(--dark)'}}><span className="sr-only">{i.name} quantity </span>{i.qty}</span>
+                        <span aria-live="polite" aria-atomic="true" className="w-6 text-center text-xs font-bold font-poppins" style={{color:'var(--dark)'}}><span className="sr-only">{ariaPackName(i.name,i.unit)} quantity </span>{i.qty}</span>
                         {/* disabled ki jagah aria-disabled: stock-max par button
                             disabled hote hi uspar rakha keyboard focus body
                             par gir jaata tha. Click guard (!atMax) waisa hi. */}
-                        <button aria-label={`${i.name} ki quantity badhayein`} aria-disabled={!!atMax} onClick={()=>!atMax&&updQty(i.id,1,knownStock,i.k||i.id)}
+                        <button aria-label={`${ariaPackName(i.name,i.unit)} ki quantity badhayein`} aria-disabled={!!atMax} onClick={()=>!atMax&&updQty(i.id,1,knownStock,i.k||i.id)}
                           className={`relative w-9 h-9 rounded-r-[7px] flex items-center justify-center text-white font-bold after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 ${atMax?'opacity-40':''}`} style={{background:'var(--primary-dark)'}}>+</button>
                       </div>
                     </div>

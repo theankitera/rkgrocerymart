@@ -634,6 +634,12 @@ const DEVANAGARI_SEARCH_WORDS={
   'नमकीन':'namkeen','चॉकलेट':'chocolate','ग्राम':'gram','किलो':'kg',
   'लीटर':'litre','रुपये':'rupees','रुपया':'rupya','वाला':'wala','वाली':'wali',
   'वाले':'wale','का':'ka','की':'ki','के':'ke','में':'mein','है':'hai',
+  'हैं':'hain','मिलेगा':'milega','मिलेगी':'milegi','भेजो':'bhejo','भेज':'bhej',
+  'दिखाओ':'dikhao','लेना':'lena','मंगवाना':'mangwana','नमस्ते':'namaste',
+  'भाई':'bhai','होगा':'hoga','करना':'karna','करो':'karo','बताइए':'bataiye',
+  'कोई':'koi','कुछ':'kuch','एक':'ek','जाएगा':'jayega','आएगा':'aayega',
+  'थोड़ा':'thoda','सारे':'saare','सब':'sab','कृपया':'kripya','ज़रा':'zara',
+  'शुक्रिया':'shukriya',
   'चाहिए':'chahiye','और':'aur','सबसे':'sabse','सस्ता':'sasta','सस्ती':'sasti',
   'अच्छा':'acha','बढ़िया':'badhiya','महंगा':'mehenga',
 };
@@ -660,14 +666,36 @@ export const normalizeSearchText=t=>String(t||'')
 const SEARCH_SYNONYMS={
   dudh:['milk'],namak:['salt'],chini:['sugar'],chawal:['rice'],
   tel:['oil'],ata:['flour'],maida:['flour'],dal:['lentil','pulses'],
-  sabzi:['vegetable'],phal:['fruit'],fal:['fruit'],anda:['eg'],
+  sabzi:['vegetable'],phal:['fruit'],fal:['fruit'],anda:['eg'],egs:['eg'],
   murgi:['chicken'],machli:['fish'],dahi:['curd','yogurt'],
   makhan:['buter'],adrak:['ginger'],lahsun:['garlic'],lehsun:['garlic'],
-  mirchi:['chili'],mirch:['chili'],haldi:['turmeric'],
+  mirchi:['chili','mirch'],mirch:['chili'],haldi:['turmeric'],
   chai:['tea'],sabun:['soap'],pyaz:['onion'],alu:['potato'],
   tamatar:['tomato'],kela:['banana'],seb:['aple'],angur:['grapes'],
-  nimbu:['lemon'],dhaniya:['coriander'],jira:['cumin'],
+  nimbu:['lemon'],dhaniya:['coriander','dhania'],jira:['cumin'],
   sarso:['mustard'],sarson:['mustard'],shakar:['sugar'],gur:['jaggery'],
+  // Ulti disha bhi (Assistant map jaisa hi): catalogue mein kai product
+  // Hindi naam se hain (Lahsun/Gajar/Kheera/Shimla Mirch/Lal Aloo/Pyaz/
+  // Eastern Haldi/Dhania/Mirch Powder) — English naam (garlic/carrot/
+  // cucumber/capsicum/potato/onion/turmeric/coriander) se search par
+  // synonym ek-tarfa hone se 0 result aata tha. "dhaniya powder" par
+  // bhi naam wala "dhania" nahi milta tha. Keys/values normalized
+  // hain (carrot→carot, kheera→khira, apple→aple, butter→buter).
+  milk:['dudh'],salt:['namak'],sugar:['chini','shakar'],
+  rice:['chawal'],oil:['tel'],flour:['ata','maida'],
+  lentil:['dal'],pulses:['dal'],vegetable:['sabzi'],
+  fruit:['phal','fal'],chicken:['murgi'],fish:['machli'],
+  curd:['dahi'],yogurt:['dahi'],buter:['makhan'],
+  ginger:['adrak'],garlic:['lahsun','lehsun'],
+  chili:['mirchi','mirch'],turmeric:['haldi'],tea:['chai'],
+  soap:['sabun'],onion:['pyaz'],potato:['alu'],
+  tomato:['tamatar'],banana:['kela'],aple:['seb'],
+  grapes:['angur'],lemon:['nimbu'],
+  coriander:['dhaniya','dhania'],cumin:['jira'],
+  mustard:['sarso','sarson'],jaggery:['gur'],
+  carot:['gajar'],gajar:['carot'],cucumber:['khira'],
+  khira:['cucumber'],capsicum:['shimla'],shimla:['capsicum'],
+  dhania:['dhaniya','coriander'],
 };
 // Number shabd Hindi/English/Hinglish: "das wala doodh", "ten rupees milk".
 // Keys normalized form mein hain (teen→tin, chhe→che, unnis→unis,
@@ -676,7 +704,31 @@ const SEARCH_SYNONYMS={
 const NUMBER_WORDS={ek:'1',do:'2',tin:'3',char:'4',panch:'5',che:'6',chah:'6',sat:'7',ath:'8',nau:'9',das:'10',dus:'10',gyarah:'11',barah:'12',terah:'13',chaudah:'14',pandrah:'15',solah:'16',satrah:'17',atharah:'18',unis:'19',bis:'20',pachis:'25',tis:'30',chalis:'40',pachas:'50',sath:'60',satar:'70',asi:'80',nabey:'90',nabay:'90',sau:'100',one:'1',two:'2',thri:'3',four:'4',five:'5',six:'6',seven:'7',eight:'8',nine:'9',ten:'10',twenty:'20',thirty:'30',forty:'40',fifty:'50',hundred:'100'};
 // Filler shabd jo matlab nahi badalte: "10 wala doodh", "doodh ka packet"
 const SEARCH_STOPWORDS=new Set(['wala','wali','wale','ka','ki','ke','me','mein','hai','chahiye','packet','pack','rs','rupees','rupaye','rupay','rupya','rupee','price','daam','dam','kitne','kitna','aur','and']);
-const expandSearchWords=words=>words.map(w=>[w,...(SEARCH_SYNONYMS[w]||[]),...(NUMBER_WORDS[w]?[NUMBER_WORDS[w]]:[])]);
+// English plural/singular roop bhi group mein rakho: customer "eggs",
+// "onions", "bananas", "tomatoes" likhta hai, catalogue mein naam
+// singular hai (Egg/Onion/Banana/Tomato) — pehle exact bhi nahi milta
+// tha aur substring bhi nahi ("egs"/"onions" haystack ke "eg"/"onion"
+// ke andar nahi hote), isliye 0 result aata tha jabki singular par wahi
+// product milta tha. Ulta bhi: naam plural ho ("Bananas") aur query
+// singular, to exact miss hokar product exact-hit wali list se bahar
+// reh jaata tha. Asal shabd hamesha pehle rehta hai, ye sirf extra
+// vikalp hain — "chips"/"glass" jaise naam pehle jaise hi milte hain.
+// Chhota kata roop (gas→ga) nahi jodte, warna substring raaste mein
+// galat product aa sakte hain; ank wale token (500) bhi nahi chhedte.
+const pluralVariants=w=>{
+  if(!/^[a-z]{3,}$/.test(w))return[];
+  const out=[];
+  if(w.endsWith('ies')&&w.length>4)out.push(w.slice(0,-3)+'y');
+  if(w.endsWith('es')&&w.length>4)out.push(w.slice(0,-2));
+  if(w.endsWith('s')&&!w.endsWith('ss')&&w.length-1>=3)out.push(w.slice(0,-1));
+  if(/[^aeiou]y$/.test(w))out.push(w.slice(0,-1)+'ies');
+  if(!w.endsWith('s')){out.push(w+'s');if(/(o|x|ch|sh)$/.test(w))out.push(w+'es');}
+  return out.filter(v=>v!==w&&v.length>=3);
+};
+// Synonym plural roop par bhi lage: "carrots"→"carots" ka kata roop
+// "carot" hai, synonym wahi par hai — sirf asal shabd dekhne se
+// "carrots/onions/potatoes" par Hindi-naam wala product miss hota tha.
+const expandSearchWords=words=>words.map(w=>{const variants=pluralVariants(w);const syns=[w,...variants].flatMap(v=>SEARCH_SYNONYMS[v]||[]);return[w,...syns,...variants,...(NUMBER_WORDS[w]?[NUMBER_WORDS[w]]:[])];});
 
 // Quantity/unit/container shabd (Assistant ke isQuantityToken jaisa hi):
 // "1kg aata" (1kg pack hi na ho), "anda dozen", "tel bottle" aur
@@ -703,6 +755,15 @@ const isSearchQuantityToken=w=>/^\d+(kg|kilo|g|gm|gram|grams|ml|l|litre|liter|li
 // accha→acha).
 const SEARCH_MODIFIER_WORDS=new Set(['sabse','sasta','sasti','saste','cheapest','cheap','best','badhiya','acha','mehenga','mehengi','premium','ofer','discount','quality','top']);
 const SEARCH_CHEAPEST_WORDS=new Set(['sasta','sasti','saste','cheapest','cheap']);
+// Baatcheet wale filler shabd bhi product naam mein nahi hote — customer
+// search mein bhi poora vaakya likh deta hai ("ek doodh", "doodh milega",
+// "bhai aata bhej do", "namaste tel dikhao") aur har-group-match tootkar
+// 0 result aata tha, jabki asal cheez catalogue mein hai. Modifier jaisa
+// hi dusra raasta: pehle saare shabdon se match (naam mein ye shabd wala
+// product pehle jaisa hi milega), kuch na mile tabhi filler hata kar
+// dobara. Set normalized form mein hai (hello→helo, aayega→ayega,
+// saare→sare). "milega" akela ho to purana 0-result hi hai.
+const SEARCH_FILLER_WORDS=new Set(['ek','hain','milega','milegi','milta','milti','bhej','bhejo','dikhao','dikha','lena','leni','mangwana','mangwa','namaste','bhai','helo','shukriya','thanks','thank','hoga','hogi','honge','karna','karo','kardo','chahie','chahta','chahti','bataiye','bataye','batana','kripya','zara','koi','kuch','jayega','ayega','lagega','sakte','sakta','sakti','raha','rahi','rahe','tha','thi','par','karke','thoda','sare','sab','do','de','le','kar','ho','kya','kyun','kaise','kab','kahan','konsa','konsi','kaun','mujhe','mera','meri','mere','aap','tum','please','plz']);
 // Sabse chhota pack daam — "sasta" ka matlab customer ke liye wahi hai,
 // default pack mehenga ho tab bhi chhota pack pehle aana chahiye.
 const minPackPrice=p=>{
@@ -888,8 +949,8 @@ export function useSearch(query,active){
       // Modifier wala dusra raasta (upar SEARCH_MODIFIER_WORDS dekho) —
       // sirf jab pehle raaste se kuch na mila ho aur modifier hatane par
       // asal shabd bachein; "sasta" akela ho to purana 0-result hi hai.
-      if(!hits.length&&words.some(w=>SEARCH_MODIFIER_WORDS.has(w))){
-        const cleaned=words.filter(w=>!SEARCH_MODIFIER_WORDS.has(w));
+      if(!hits.length&&words.some(w=>SEARCH_MODIFIER_WORDS.has(w)||SEARCH_FILLER_WORDS.has(w))){
+        const cleaned=words.filter(w=>!SEARCH_MODIFIER_WORDS.has(w)&&!SEARCH_FILLER_WORDS.has(w));
         if(cleaned.length){
           hits=resolveHits(cleaned);
           if(hits.length&&words.some(w=>SEARCH_CHEAPEST_WORDS.has(w))){

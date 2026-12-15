@@ -283,6 +283,12 @@ const DEVANAGARI_SEARCH_WORDS = {
   'नमकीन': 'namkeen', 'चॉकलेट': 'chocolate', 'ग्राम': 'gram', 'किलो': 'kg',
   'लीटर': 'litre', 'रुपये': 'rupees', 'रुपया': 'rupya', 'वाला': 'wala', 'वाली': 'wali',
   'वाले': 'wale', 'का': 'ka', 'की': 'ki', 'के': 'ke', 'में': 'mein', 'है': 'hai',
+  'हैं': 'hain', 'मिलेगा': 'milega', 'मिलेगी': 'milegi', 'भेजो': 'bhejo', 'भेज': 'bhej',
+  'दिखाओ': 'dikhao', 'लेना': 'lena', 'मंगवाना': 'mangwana', 'नमस्ते': 'namaste',
+  'भाई': 'bhai', 'होगा': 'hoga', 'करना': 'karna', 'करो': 'karo', 'बताइए': 'bataiye',
+  'कोई': 'koi', 'कुछ': 'kuch', 'एक': 'ek', 'जाएगा': 'jayega', 'आएगा': 'aayega',
+  'थोड़ा': 'thoda', 'सारे': 'saare', 'सब': 'sab', 'कृपया': 'kripya', 'ज़रा': 'zara',
+  'शुक्रिया': 'shukriya',
   'चाहिए': 'chahiye', 'और': 'aur', 'सबसे': 'sabse', 'सस्ता': 'sasta', 'सस्ती': 'sasti',
   'अच्छा': 'acha', 'बढ़िया': 'badhiya', 'महंगा': 'mehenga',
 };
@@ -313,14 +319,60 @@ const SEARCH_SYNONYMS = {
   egs: ['eg'],
   murgi: ['chicken'], machli: ['fish'], dahi: ['curd', 'yogurt'],
   makhan: ['buter'], adrak: ['ginger'], lahsun: ['garlic'], lehsun: ['garlic'],
-  mirchi: ['chili'], mirch: ['chili'], haldi: ['turmeric'],
+  mirchi: ['chili', 'mirch'], mirch: ['chili'], haldi: ['turmeric'],
   chai: ['tea'], sabun: ['soap'], pyaz: ['onion'], alu: ['potato'],
   tamatar: ['tomato'], kela: ['banana'], seb: ['aple'], angur: ['grapes'],
-  nimbu: ['lemon'], dhaniya: ['coriander'], jira: ['cumin'],
+  nimbu: ['lemon'], dhaniya: ['coriander', 'dhania'], jira: ['cumin'],
   sarso: ['mustard'], sarson: ['mustard'], shakar: ['sugar'], gur: ['jaggery'],
+  // Ulti disha bhi: catalogue mein kai product Hindi naam se hain
+  // (Lahsun/Gajar/Kheera/Shimla Mirch/Lal Aloo/Pyaz/Eastern Haldi/
+  // Dhania/Mirch Powder) — English naam (garlic/carrot/cucumber/
+  // capsicum/potato/onion/turmeric/coriander) se search par synonym
+  // ek-tarfa hone se 0 product milta tha. "dhaniya powder" par bhi
+  // naam wala "dhania" nahi milta tha. Keys/values normalized hain
+  // (carrot→carot, kheera→khira, apple→aple, butter→buter).
+  milk: ['dudh'], salt: ['namak'], sugar: ['chini', 'shakar'],
+  rice: ['chawal'], oil: ['tel'], flour: ['ata', 'maida'],
+  lentil: ['dal'], pulses: ['dal'], vegetable: ['sabzi'],
+  fruit: ['phal', 'fal'], chicken: ['murgi'], fish: ['machli'],
+  curd: ['dahi'], yogurt: ['dahi'], buter: ['makhan'],
+  ginger: ['adrak'], garlic: ['lahsun', 'lehsun'],
+  chili: ['mirchi', 'mirch'], turmeric: ['haldi'], tea: ['chai'],
+  soap: ['sabun'], onion: ['pyaz'], potato: ['alu'],
+  tomato: ['tamatar'], banana: ['kela'], aple: ['seb'],
+  grapes: ['angur'], lemon: ['nimbu'],
+  coriander: ['dhaniya', 'dhania'], cumin: ['jira'],
+  mustard: ['sarso', 'sarson'], jaggery: ['gur'],
+  carot: ['gajar'], gajar: ['carot'], cucumber: ['khira'],
+  khira: ['cucumber'], capsicum: ['shimla'], shimla: ['capsicum'],
+  dhania: ['dhaniya', 'coriander'],
 };
+// English plural/singular roop bhi group mein rakho (website search
+// jaisa hi niyam): "onions/bananas/tomatoes hai?" par catalogue ke
+// singular naam (Onion/Banana/Tomato) exact/substring dono se miss
+// hote the, isliye Assistant ko 0 product milta tha aur jawab bina
+// catalogue grounding ke banta tha. Asal shabd pehle rehta hai, ye
+// sirf extra vikalp hain; chhota kata roop (gas→ga) aur ank wale
+// token nahi chhedte taaki substring raaste mein galat match na aaye.
+function pluralVariants(w) {
+  if (!/^[a-z]{3,}$/.test(w)) return [];
+  const out = [];
+  if (w.endsWith('ies') && w.length > 4) out.push(w.slice(0, -3) + 'y');
+  if (w.endsWith('es') && w.length > 4) out.push(w.slice(0, -2));
+  if (w.endsWith('s') && !w.endsWith('ss') && w.length - 1 >= 3) out.push(w.slice(0, -1));
+  if (/[^aeiou]y$/.test(w)) out.push(w.slice(0, -1) + 'ies');
+  if (!w.endsWith('s')) { out.push(w + 's'); if (/(o|x|ch|sh)$/.test(w)) out.push(w + 'es'); }
+  return out.filter(v => v !== w && v.length >= 3);
+}
 function expandSearchWords(words) {
-  return words.map(w => [w, ...(SEARCH_SYNONYMS[w] || [])]);
+  // Synonym plural roop par bhi lage: "carrots"→"carots" ka kata roop
+  // "carot" hai, synonym wahi par hai — sirf asal shabd dekhne se
+  // "carrots/onions/potatoes" par Hindi-naam wala product miss hota tha.
+  return words.map(w => {
+    const variants = pluralVariants(w);
+    const syns = [w, ...variants].flatMap(v => SEARCH_SYNONYMS[v] || []);
+    return [w, ...syns, ...variants];
+  });
 }
 
 const STOP_WORDS = new Set([
@@ -334,6 +386,17 @@ const STOP_WORDS = new Set([
   'rupees', 'rupaye', 'rupya', 'daam',
   'kitna', 'kitne', 'kahan', 'mera', 'meri', 'mere', 'kaise', 'kab', 'kis', 'kisko', 'kiska', 'kiske',
   'konsa', 'konsi', 'wala', 'wali', 'wale', 'bhi', 'nahi', 'nahin', 'toh', 'and', 'aur',
+  // Baatcheet wale filler shabd product naam mein nahi hote — keyword
+  // ban gaye to har-group-match toot jaata tha: "bhai doodh milega kya"
+  // par 0 product milta tha aur jawab bina catalogue grounding ke banta
+  // tha; "doodh hain kya"/"aata bhej do" par asal product bhi brand-
+  // fallback bankar aata tha (jaise manga hua product mila hi na ho).
+  'hain', 'milega', 'milegi', 'milta', 'milti', 'bhej', 'bhejo', 'dikhao', 'dikha',
+  'lena', 'leni', 'mangwana', 'mangwa', 'namaste', 'bhai', 'hello', 'shukriya',
+  'thanks', 'thank', 'hoga', 'hogi', 'honge', 'karna', 'karo', 'kardo', 'chahie',
+  'chahta', 'chahti', 'bataiye', 'bataye', 'batana', 'kripya', 'zara', 'koi',
+  'kuch', 'jayega', 'aayega', 'lagega', 'sakte', 'sakta', 'sakti', 'raha',
+  'rahi', 'rahe', 'tha', 'thi', 'par', 'karke', 'thoda', 'saare', 'sab',
 ].map(normalizeSearchText));
 
 // Quantity/unit wale shabd product naam mein nahi hote — keyword ban gaye

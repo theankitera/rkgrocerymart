@@ -363,7 +363,21 @@
     const k = lineKey(product);
     const idx = _cart.findIndex(i => lineKey(i) === k);
     if (idx > -1) {
-      _cart[idx].qty += 1;
+      // Caller hamesha fresh catalogue data bhejta hai (card/wishlist/
+      // Buy Again — reorder to DB se fresh price laata hi isliye hai ki
+      // daam stale na ho), lekin pehle sirf qty badhta tha: cart mein
+      // padi purani line ka purana daam/naam/photo hi total mein rehta
+      // tha, card par naya daam dikhne ke baad bhi. Ab diye gaye fresh
+      // field line par lagte hain; jo field caller ne bheja hi nahi
+      // (wishlist 'old' nahi bhejta) woh purana hi rehta hai.
+      const line = _cart[idx];
+      line.qty += 1;
+      const price = Number(product.price);
+      if (Number.isFinite(price) && price >= 0) line.price = price;
+      for (const f of ['name', 'unit', 'image', 'cat', 'e', 'bg']) {
+        if (product[f] != null) line[f] = product[f];
+      }
+      if ('old' in product) line.old = product.old;
     } else {
       _cart = [..._cart, { ...product, k, qty: 1 }];
     }

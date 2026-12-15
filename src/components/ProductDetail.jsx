@@ -5,7 +5,7 @@ import { PCard } from './PCard';
 import { SkelCard } from './Skeletons';
 import { useProducts } from '../hooks/dataHooks';
 import { supabase } from '../lib/supabaseClient';
-import { calcDiscount, cardDisplayUnit, expandPackCards, packImageUrl, sortPacks } from '../lib/helpers';
+import { calcDiscount, cardDisplayUnit, expandPackCards, packImageUrl, sortPacks, ariaPackName } from '../lib/helpers';
 
 // ── Product Detail Page (Module 5: Tailwind restyle — same product-fetch,
 //    add-to-cart, and stock-guard logic as before. Only new *data* usage is
@@ -53,6 +53,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   const price=sel?(sel.price??product.selling_price):product.selling_price;
   const mrp=sel?sel.mrp:product.original_price;
   const unitLabel=sel?sel.label:product.unit_value;
+  const ariaName=ariaPackName((sel&&sel.title)||product.name,unitLabel);
   const stockQty=sel?(typeof sel.stock==='number'?sel.stock:product.stock_quantity):product.stock_quantity;
   // % OFF badge selected pack ke price/mrp se bane — product.discount main
   // product ka hai, dusra pack chune par badge galat % bolta tha.
@@ -254,7 +255,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   const renderAddToCartControl=(full,variant)=>(
     inC
       ?<div className={`flex items-center rounded-xl overflow-hidden flex-shrink-0 ${full?'flex-1':''}`} style={{border:'2px solid var(--primary)'}}>
-        <button ref={el=>{minusBtnRefs.current[variant]=el;}} aria-label={`${product.name} ki quantity kam karein`} onClick={e=>{if(inC.qty<=1)queueFocus('add',variant,e);updQty(product.id,-1,null,lineKey);}}
+        <button ref={el=>{minusBtnRefs.current[variant]=el;}} aria-label={`${ariaName} ki quantity kam karein`} onClick={e=>{if(inC.qty<=1)queueFocus('add',variant,e);updQty(product.id,-1,null,lineKey);}}
           className="w-11 h-11 flex items-center justify-center text-white flex-shrink-0" style={{background:'var(--primary-dark)'}}>
           <Minus aria-hidden="true" size={17}/>
         </button>
@@ -262,10 +263,10 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
             (PCard/cart drawer jaisa hi). Desktop/mobile dono stepper
             mounted hain lekin ek display:none rehta hai, isliye
             announcement do baar nahi hoga. */}
-        <span aria-live="polite" aria-atomic="true" className="flex-1 text-center font-extrabold font-poppins text-base" style={{color:'var(--dark)'}}><span className="sr-only">{product.name} quantity </span>{inC.qty}</span>
+        <span aria-live="polite" aria-atomic="true" className="flex-1 text-center font-extrabold font-poppins text-base" style={{color:'var(--dark)'}}><span className="sr-only">{ariaName} quantity </span>{inC.qty}</span>
         {/* disabled ki jagah aria-disabled: stock-max par disabled hote hi
             keyboard focus body par gir jaata tha. Click guard waisa hi. */}
-        <button ref={el=>{plusBtnRefs.current[variant]=el;}} aria-label={`${product.name} ki quantity badhayein`} aria-disabled={!!atMax} onClick={()=>!atMax&&updQty(product.id,1,stockQty,lineKey)}
+        <button ref={el=>{plusBtnRefs.current[variant]=el;}} aria-label={`${ariaName} ki quantity badhayein`} aria-disabled={!!atMax} onClick={()=>!atMax&&updQty(product.id,1,stockQty,lineKey)}
           className={`w-11 h-11 flex items-center justify-center text-white flex-shrink-0 ${atMax?'opacity-40':''}`} style={{background:'var(--primary-dark)'}}>
           <Plus aria-hidden="true" size={17}/>
         </button>

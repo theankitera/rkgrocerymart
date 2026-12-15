@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { ProdImg } from './ProdImg';
-import { calcDiscount, cardDisplayUnit, cardDisplayStock, packImageUrl, isSplitCards } from '../lib/helpers';
+import { calcDiscount, cardDisplayUnit, cardDisplayStock, packImageUrl, isSplitCards, ariaPackName } from '../lib/helpers';
 
 // ── Product Card (Module 3: Tailwind restyle — same props/logic as before) ──
 // wishlistIds (Set of product ids already in wishlist) + onWishlist(p) toggle
@@ -32,6 +32,7 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
   // ADD payload — selected variant ke saath (App.jsx addToCart _variant padhta hai)
   const boundImg=packImageUrl(p,first); // pack ki bandhi photo, warna product ki default/main photo
   const displayName=(first&&first.title)||p.name;
+  const ariaName=ariaPackName(displayName,displayUnit);
   const costPrice=(typeof window!=='undefined'&&window.__rkUnitCosts)?window.__rkUnitCosts[`${p.id}::${first?first.label:(p.unit_value||'1 pack')}`]:undefined;
   const showCost=typeof window!=='undefined'&&window.__rkCanSeeCost&&costPrice!=null&&costPrice!=='';
   // Pack ka MRP na ho to cart line mein main pack ka MRP mat daalo — card
@@ -102,7 +103,7 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
             pseudo se tap area 40px — photo/layout bilkul nahi hilta. */}
         {onWishlist&&(
           <button
-            aria-label={wished?`${displayName||'Product'} wishlist se hatao`:`${displayName||'Product'} wishlist mein jodo`} aria-pressed={!!wished}
+            aria-label={wished?`${ariaName} wishlist se hatao`:`${ariaName} wishlist mein jodo`} aria-pressed={!!wished}
             onClick={e=>{e.stopPropagation();onWishlist(p);}}
             className="absolute top-2 right-2 z-10 w-8 h-8 rounded-full flex items-center justify-center transition-transform active:scale-90 hover:scale-110 after:absolute after:content-[''] after:-inset-1"
             style={{
@@ -126,7 +127,7 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
           style={{background:'rgba(255,243,205,0.95)',color:'#6d4c00'}}><span aria-hidden="true">🔐</span> Kharid ₹{costPrice}</span>}
       </div>
       <div className="p-2.5 flex-1 flex flex-col">
-        <button type="button" aria-label={`${displayName||'Product'} details dekhein`}
+        <button type="button" aria-label={`${ariaName} details dekhein`}
           onClick={e=>{e.stopPropagation();openDetail();}}
           className="text-left w-full bg-transparent p-0 cursor-pointer">
           <span className="block text-xs font-semibold font-poppins line-clamp-2 leading-snug" style={{color:'var(--dark)'}}>{displayName}</span>
@@ -149,7 +150,7 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
               minus se kam/remove hota hai. ADD sirf stock hone par. */}
           {(inC||!oos)&&(!inC
             ?<button ref={addBtnRef} onClick={e=>{e.stopPropagation();queueFocus('stepper',e);addToCart(addPayload);}}
-              aria-label={`${displayName} cart mein add karein`}
+              aria-label={`${ariaName} cart mein add karein`}
               className="flex-shrink-0 text-[11px] font-bold font-poppins px-3 py-2 rounded-lg text-white transition-transform active:scale-95"
               style={{background:'var(--primary-dark)',minHeight:32}}>ADD</button>
             :<div className="flex-shrink-0 flex items-center gap-1 rounded-lg px-1 py-0.5" style={{background:'var(--primary-light)'}} onClick={e=>e.stopPropagation()}>
@@ -158,18 +159,18 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
                   lekin after pseudo se ungli ka area ~28x40px hai — layout
                   bilkul nahi hilta. Upar-neeche ka hissa row ke padding
                   mein aata hai, bahar wala kinara pill ke andar hi hai. */}
-              <button ref={minusBtnRef} aria-label={`${displayName} ki quantity kam karein`} onClick={e=>{if(inC.qty<=1)queueFocus('add',e);updQty(p.id,-1,null,lineKey);}}
+              <button ref={minusBtnRef} aria-label={`${ariaName} ki quantity kam karein`} onClick={e=>{if(inC.qty<=1)queueFocus('add',e);updQty(p.id,-1,null,lineKey);}}
                 className="relative w-6 h-6 flex items-center justify-center font-bold text-sm bg-transparent after:absolute after:content-[''] after:-inset-y-2 after:-left-1 after:right-0" style={{color:'var(--primary-dark)'}}>−</button>
               {/* aria-live: +/- dabane par nayi quantity screen reader ko
                   khud sunai de — pehle number chup-chaap badal jaata tha,
                   announcement sirf stock-max toast par hota tha. sr-only
                   naam isliye taaki sirf "2" ki jagah product ke saath
                   quantity samajh aaye; dikhne mein number waisa hi. */}
-              <span aria-live="polite" aria-atomic="true" className="text-xs font-bold font-poppins w-3 text-center" style={{color:'var(--primary-dark)'}}><span className="sr-only">{displayName} quantity </span>{inC.qty}</span>
+              <span aria-live="polite" aria-atomic="true" className="text-xs font-bold font-poppins w-3 text-center" style={{color:'var(--primary-dark)'}}><span className="sr-only">{ariaName} quantity </span>{inC.qty}</span>
               {/* disabled ki jagah aria-disabled: stock-max par button disabled
                   hote hi uspar rakha keyboard focus body par gir jaata tha.
                   Click guard (!atMax) pehle jaisa hi hai. */}
-              <button ref={plusBtnRef} aria-label={`${displayName} ki quantity badhayein`} aria-disabled={!!atMax} onClick={()=>!atMax&&updQty(p.id,1,displayStock,lineKey)}
+              <button ref={plusBtnRef} aria-label={`${ariaName} ki quantity badhayein`} aria-disabled={!!atMax} onClick={()=>!atMax&&updQty(p.id,1,displayStock,lineKey)}
                 className={`relative w-6 h-6 flex items-center justify-center font-bold text-sm bg-transparent after:absolute after:content-[''] after:-inset-y-2 after:left-0 after:-right-1 ${atMax?'opacity-40':''}`} style={{color:'var(--primary-dark)'}}>+</button>
             </div>
           )}
