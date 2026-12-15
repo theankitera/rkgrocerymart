@@ -26,6 +26,22 @@
   // jaate the. Sirf sabse nayi setUser/init call ka result lagega.
   let _loadSeq = 0;
 
+  // Logged-in DB writes ek ke baad ek, usi kram mein jis kram mein customer
+  // ne action kiya. Pehle _persist (add/qty) fire-and-forget tha aur
+  // remove/clear apna delete seedha bhej dete the — dheeme network par add
+  // ke turant baad remove/clear karne se delete pehle land ho jaata tha aur
+  // peeche wala upsert hataya hua item DB mein dobara bana deta tha (refresh
+  // par cart mein wapas). Buy Again loop ke concurrent qty upsert bhi purani
+  // qty baad mein likh sakte the. Ab har write is chain mein lagta hai;
+  // ek fail ho jaaye to bhi agla chalta hai. Chain ke andar ke task dobara
+  // chain mein nahi lagte (deadlock nahi hota).
+  let _writeChain = Promise.resolve();
+  function _enqueueWrite(task) {
+    const run = _writeChain.then(task, task);
+    _writeChain = run.then(() => {}, () => {});
+    return run;
+  }
+
   // Multi-unit (2026-08): ek hi product ke alag units alag cart lines hain.
   // Line key = product.id (single-unit) ya product.id + '::' + variant label.
   function lineKey(item) {
@@ -212,8 +228,13 @@
   }
 
   // Queue mein baaki actions ko page se hi replay (browsers bina background
-  // sync ke bhi kaam karein + turant sync ke liye).
-  async function flushQueue() {
+  // sync ke bhi kaam karein + turant sync ke liye). Replay bhi write chain
+  // se guzarta hai — warna purana queued upsert customer ke taaze
+  // remove/clear ke baad land karke hataya item wapas bana sakta tha, aur
+  // chain mein pehle laga safal write apne stale queued actions pehle hata
+  // deta hai, phir flush baaki replay karta hai.
+  function flushQueue() { return _enqueueWrite(_flushQueueNow); }
+  async function _flushQueueNow() {
     try {
       if (!window.RKSyncQueue) return;
       const entries = await window.RKSyncQueue.list('sync-cart');
@@ -394,13 +415,17 @@
     const uid = _userId;
     _cart = _cart.filter(i => lineKey(i) !== key);
     if (uid) {
-      if (navigator.onLine) {
-        const err = await dbDelete(uid, productId, variant);
-        if (err && _isNetworkError(err)) await _queueAction({ type: 'delete', userId: uid, productId, variant });
-        else if (!err) await _dropStaleQueued(uid, productId, variant);
-      } else {
-        await _queueAction({ type: 'delete', userId: uid, productId, variant });
-      }
+      // Write chain se — isse pehle laga dheema add/qty upsert pehle land
+      // hoga, delete uske baad, taaki hataya item DB mein wapas na bane.
+      await _enqueueWrite(async () => {
+        if (navigator.onLine) {
+          const err = await dbDelete(uid, productId, variant);
+          if (err && _isNetworkError(err)) await _queueAction({ type: 'delete', userId: uid, productId, variant });
+          else if (!err) await _dropStaleQueued(uid, productId, variant);
+        } else {
+          await _queueAction({ type: 'delete', userId: uid, productId, variant });
+        }
+      });
     } else { lsSave(_cart); }
     notify(_cart);
   }
@@ -419,13 +444,17 @@
     const uid = _userId; // dheema dbClear ke beech account badle to queue purane account ki hi rahe
     _cart = [];
     if (uid) {
-      if (navigator.onLine) {
-        const err = await dbClear(uid);
-        if (err && _isNetworkError(err)) await _queueAction({ type: 'clear', userId: uid });
-        else if (!err) await _dropStaleQueued(uid, null);
-      } else {
-        await _queueAction({ type: 'clear', userId: uid });
-      }
+      // Write chain se — pehle lage dheeme upsert pehle land honge, clear
+      // unke baad, taaki order ke baad saaf kiya cart DB mein wapas na bane.
+      await _enqueueWrite(async () => {
+        if (navigator.onLine) {
+          const err = await dbClear(uid);
+          if (err && _isNetworkError(err)) await _queueAction({ type: 'clear', userId: uid });
+          else if (!err) await _dropStaleQueued(uid, null);
+        } else {
+          await _queueAction({ type: 'clear', userId: uid });
+        }
+      });
     } else { lsClear(); }
     notify(_cart);
   }
@@ -433,20 +462,27 @@
   async function _persist(item, productId) {
     const uid = _userId; // dheema upsert/delete ke beech account badle to queue purane account ki hi rahe
     if (uid) {
-      if (navigator.onLine) {
-        if (item) {
-          const err = await dbUpsert(uid, item);
-          if (err && _isNetworkError(err)) await _queueAction({ type: 'upsert', userId: uid, item });
-          else if (!err) await _dropStaleQueued(uid, item.id, item.variant || '');
+      // Item ka snapshot abhi lo — asal line object baad ke add/qty se
+      // badalta rehta hai; chain mein laga purana write usi haalat ko
+      // likhe jis haalat par customer ne action kiya tha, aur baad wala
+      // write uske upar taazi haalat likhega. Kram chain pakka karta hai.
+      const snap = item ? { ...item } : null;
+      return _enqueueWrite(async () => {
+        if (navigator.onLine) {
+          if (snap) {
+            const err = await dbUpsert(uid, snap);
+            if (err && _isNetworkError(err)) await _queueAction({ type: 'upsert', userId: uid, item: snap });
+            else if (!err) await _dropStaleQueued(uid, snap.id, snap.variant || '');
+          } else {
+            const err = await dbDelete(uid, productId, '');
+            if (err && _isNetworkError(err)) await _queueAction({ type: 'delete', userId: uid, productId, variant: '' });
+            else if (!err) await _dropStaleQueued(uid, productId, '');
+          }
         } else {
-          const err = await dbDelete(uid, productId, '');
-          if (err && _isNetworkError(err)) await _queueAction({ type: 'delete', userId: uid, productId, variant: '' });
-          else if (!err) await _dropStaleQueued(uid, productId, '');
+          if (snap) await _queueAction({ type: 'upsert', userId: uid, item: snap });
+          else await _queueAction({ type: 'delete', userId: uid, productId, variant: '' });
         }
-      } else {
-        if (item) await _queueAction({ type: 'upsert', userId: uid, item });
-        else await _queueAction({ type: 'delete', userId: uid, productId, variant: '' });
-      }
+      });
     } else {
       lsSave(_cart);
     }
