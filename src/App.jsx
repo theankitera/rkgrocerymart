@@ -105,7 +105,7 @@ function CategoryRail({cats,catsLoading,catEmoji,onClick,activeCatId=null,headin
                     {active&&<div className="absolute inset-0 pointer-events-none" style={{boxShadow:'inset 0 0 0 3px var(--primary)',borderRadius:16}}/>}
                   </div>
                   <span className={`${labelClass} font-poppins text-center leading-tight max-w-full font-semibold`}
-                    style={{color:'var(--dark)'}}>{c.name}</span>
+                    style={{color:'var(--dark)'}}>{c.admin_only===true&&<span aria-label="Sirf admin ke liye">🔒 </span>}{c.name}</span>
                 </button>
               );
             })
@@ -468,7 +468,7 @@ function DesktopSidebar({allCats,activeCatId,catEmoji,onPick,counts}){
             style={{color:active?'var(--primary)':'var(--dark)',background:active?'var(--primary-light)':'transparent'}}>
             <SafeImg src={c.display_image||c.image_url} alt="" width={28} height={28} loading="lazy" decoding="async" className="w-7 h-7 rounded-lg object-cover flex-shrink-0"
               fallback={<div className="w-7 h-7 rounded-lg flex items-center justify-center text-base flex-shrink-0" style={{background:'var(--primary-light)'}} aria-hidden="true">{catEmoji(c)}</div>}/>
-            <span className="truncate flex-1">{c.name}</span>
+            <span className="truncate flex-1">{c.admin_only===true&&<span aria-label="Sirf admin ke liye">🔒 </span>}{c.name}</span>
             {counts&&typeof counts[c.id]==='number'&&(
               <span className="text-[10px] font-bold font-poppins rounded-full px-1.5 py-0.5 flex-shrink-0" style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>{counts[c.id]}</span>
             )}
@@ -587,7 +587,7 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
           if(sectionProdsReady&&(!items||items.length===0)){
             return(
               <div key={c.id}>
-                <h2 className="mb-3"><TitlePill>{c.name}</TitlePill></h2>
+                <h2 className="mb-3"><TitlePill>{c.admin_only===true?'🔒 ':''}{c.name}</TitlePill></h2>
                 <div className="rounded-2xl p-5 text-center" style={{background:'var(--card-bg)'}}>
                   {sectionProdsError
                     ?<>
@@ -600,7 +600,7 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
             );
           }
           return(
-            <ProductRail key={c.id} title={c.name} loading={!sectionProdsReady} products={items}
+            <ProductRail key={c.id} title={(c.admin_only===true?'🔒 ':'')+c.name} loading={!sectionProdsReady} products={items}
               onSeeAll={()=>onPickCategory(c.id)} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail}
               titlePill wishlistIds={wishlistIds} onWishlist={onWishlist}/>
           );
@@ -1813,6 +1813,13 @@ export default function App(){
   const [sectionRetryTick,setSectionRetryTick]=useState(0);
   const [adminAccessTick,setAdminAccessTick]=useState(0);
   useEffect(()=>onAdminAccessChange(()=>setAdminAccessTick(t=>t+1)),[]);
+  // Logout/customer login par admin-only category list se hat jaati hai —
+  // wahi category chuni hui ho to 'All' par wapas, warna khaali page aur
+  // header mein chhupa naam atka rehta.
+  useEffect(()=>{
+    if(catsLoading||!cats.length)return;
+    if(activeCatId!=='all'&&!cats.some(c=>String(c.id)===String(activeCatId)))setActiveCatId('all');
+  },[cats,catsLoading,activeCatId]);
   const sectionLoadedRef=useRef(false);
   useEffect(()=>{
     if(!cats.length)return;

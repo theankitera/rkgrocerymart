@@ -38,3 +38,14 @@ export function visibleProducts(list){
   if(canSeeAdminOnly())return arr;
   return arr.filter(p=>!isAdminOnlyProduct(p));
 }
+
+export const isAdminOnlyCategory=c=>!!c&&c.admin_only===true;
+
+// Category bhi admin-only ho sakti hai (jaise Pan Masala) — customer ko
+// category hi na dikhe. Wahi niyam: role wala login ho to sab, warna
+// admin_only category hata do. Column na ho to kuch nahi hatega.
+export function visibleCategories(list){
+  const arr=Array.isArray(list)?list:[];
+  if(canSeeAdminOnly())return arr;
+  return arr.filter(c=>!isAdminOnlyCategory(c));
+}

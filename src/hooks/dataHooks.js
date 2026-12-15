@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { calcDiscount, cardDisplayStock, cardDisplayDiscount, cardDisplayPrice, expandPackCards } from '../lib/helpers';
-import { visibleProducts, onAdminAccessChange } from '../lib/adminAccess';
+import { visibleProducts, visibleCategories, onAdminAccessChange } from '../lib/adminAccess';
 
 // ── Data Hooks ────────────────────────────────────────────
 export function useCategories(){
-  const [cats,setCats]=useState([]);
+  const [rawCats,setRawCats]=useState([]);
+  const [,setAccessTick]=useState(0);
   const [loading,setLoading]=useState(true);
   const instanceId=useRef(Math.random().toString(36).slice(2)).current;
   const retryTimer=useRef(null);
@@ -30,7 +31,7 @@ export function useCategories(){
       if(error)throw error;
       clearTimeout(retryTimer.current);
       const enrichedCats=(data||[]).map(c=>{const imgs=(c.category_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);const defImg=imgs.find(i=>i.is_default)||imgs[0];return{...c,display_image:defImg?.image_url||c.image_url||null};});
-      setCats(enrichedCats);setLoading(false);
+      setRawCats(enrichedCats);setLoading(false);
     }catch{
       if(seq!==fetchSeq.current)return;
       const delays=[2000,5000,15000];
@@ -44,8 +45,15 @@ export function useCategories(){
     fetch();
     // Realtime callback payload bhejta hai — use attempt number mat samjho.
     const ch=supabase.channel(`cats-rt-${instanceId}`).on('postgres_changes',{event:'*',schema:'public',table:'categories'},()=>fetch()).subscribe();
-    return()=>{clearTimeout(retryTimer.current);supabase.removeChannel(ch);};
+    // Login/logout par category list taaza: role wale login ko admin-only
+    // category RLS se tabhi milegi jab login ke baad dobara fetch ho;
+    // logout par neeche wala filter turant chhupa deta hai.
+    const offAccess=onAdminAccessChange(()=>{setAccessTick(t=>t+1);fetch();});
+    return()=>{clearTimeout(retryTimer.current);supabase.removeChannel(ch);offAccess();};
   },[fetch]);
+  // Client filter dusri parat hai (asal raksha RLS): customer ko admin-only
+  // category home rail/sidebar/category page/count kahin na dikhe.
+  const cats=visibleCategories(rawCats);
   return{cats,loading};
 }
 
