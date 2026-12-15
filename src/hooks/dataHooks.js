@@ -613,7 +613,34 @@ export function useAdStrips(){
 // product naam) ko ek hi canonical form mein badlo: lambe vowels chhote
 // (aa→a, ee→i, oo→u), double letters single. "aalu" aur "aloo" dono "alu"
 // ban jate hain; "pyaaz"/"pyaz" dono "pyaz"; "ghee"/"ghi" dono "ghi".
-export const normalizeSearchText=t=>String(t||'').toLowerCase()
+// Devanagari mein search ("आलू", "दूध") pehle normalize mein poori mit
+// jaati thi ([^a-z0-9] sab hata deta tha) — query khaali reh jaati thi aur
+// khaali query par har product match karke pehle 40 card aa jaate the,
+// matlab Hindi keyboard wala customer jo bhi likhe, use wahi list milti
+// thi. Aam grocery shabd pehle Roman roop mein badlo (phir neeche wale
+// niyam aur synonym map waise hi chalte hain), Devanagari ank (५००) bhi
+// aam ank banein. Map mein na ho woh shabd hat jaata hai — baaki shabd
+// (Roman ya map wale) search chala dete hain.
+const DEVANAGARI_SEARCH_WORDS={
+  'आलू':'aalu','प्याज':'pyaaz','प्याज़':'pyaaz','टमाटर':'tamatar','दूध':'doodh',
+  'दही':'dahi','मक्खन':'makkhan','घी':'ghee','पनीर':'paneer','चीनी':'cheeni',
+  'शक्कर':'shakkar','गुड़':'gur','नमक':'namak','आटा':'aata','मैदा':'maida',
+  'चावल':'chawal','दाल':'dal','तेल':'tel','सरसों':'sarson','बेसन':'besan',
+  'अंडा':'anda','अंडे':'anda','मुर्गी':'murgi','मछली':'machli','अदरक':'adrak',
+  'लहसुन':'lahsun','मिर्च':'mirch','मिर्ची':'mirchi','हल्दी':'haldi',
+  'धनिया':'dhania','जीरा':'jeera','चाय':'chai','कॉफी':'coffee','साबुन':'sabun',
+  'केला':'kela','सेब':'seb','अंगूर':'angur','नींबू':'nimbu','फल':'phal',
+  'सब्जी':'sabzi','सब्ज़ी':'sabzi','ब्रेड':'bread','बिस्कुट':'biscuit',
+  'नमकीन':'namkeen','चॉकलेट':'chocolate','ग्राम':'gram','किलो':'kg',
+  'लीटर':'litre','रुपये':'rupees','रुपया':'rupya','वाला':'wala','वाली':'wali',
+  'वाले':'wale','का':'ka','की':'ki','के':'ke','में':'mein','है':'hai',
+  'चाहिए':'chahiye','और':'aur','सबसे':'sabse','सस्ता':'sasta','सस्ती':'sasti',
+  'अच्छा':'acha','बढ़िया':'badhiya','महंगा':'mehenga',
+};
+export const normalizeSearchText=t=>String(t||'')
+  .replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d))
+  .replace(/[\u0900-\u097F]+/g,w=>DEVANAGARI_SEARCH_WORDS[w]?` ${DEVANAGARI_SEARCH_WORDS[w]} `:' ')
+  .toLowerCase()
   .replace(/aa/g,'a').replace(/ee/g,'i').replace(/oo/g,'u')
   // Sirf akshar double→single karo, ank nahi: pehle (.)\1+ se "100"→"10"
   // aur "500g"→"50g" ban jaata tha, isliye "10 wala doodh" ₹100 wale par
@@ -640,6 +667,7 @@ const SEARCH_SYNONYMS={
   chai:['tea'],sabun:['soap'],pyaz:['onion'],alu:['potato'],
   tamatar:['tomato'],kela:['banana'],seb:['aple'],angur:['grapes'],
   nimbu:['lemon'],dhaniya:['coriander'],jira:['cumin'],
+  sarso:['mustard'],sarson:['mustard'],shakar:['sugar'],gur:['jaggery'],
 };
 // Number shabd Hindi/English/Hinglish: "das wala doodh", "ten rupees milk".
 // Keys normalized form mein hain (teen→tin, chhe→che, unnis→unis,
@@ -647,8 +675,44 @@ const SEARCH_SYNONYMS={
 // isliye asal spelling wali key kabhi milti hi nahi thi.
 const NUMBER_WORDS={ek:'1',do:'2',tin:'3',char:'4',panch:'5',che:'6',chah:'6',sat:'7',ath:'8',nau:'9',das:'10',dus:'10',gyarah:'11',barah:'12',terah:'13',chaudah:'14',pandrah:'15',solah:'16',satrah:'17',atharah:'18',unis:'19',bis:'20',pachis:'25',tis:'30',chalis:'40',pachas:'50',sath:'60',satar:'70',asi:'80',nabey:'90',nabay:'90',sau:'100',one:'1',two:'2',thri:'3',four:'4',five:'5',six:'6',seven:'7',eight:'8',nine:'9',ten:'10',twenty:'20',thirty:'30',forty:'40',fifty:'50',hundred:'100'};
 // Filler shabd jo matlab nahi badalte: "10 wala doodh", "doodh ka packet"
-const SEARCH_STOPWORDS=new Set(['wala','wali','wale','ka','ki','ke','me','mein','hai','chahiye','packet','pack','rs','rupees','rupaye','rupay','rupya','rupee','price','daam','dam','kitne','kitna']);
+const SEARCH_STOPWORDS=new Set(['wala','wali','wale','ka','ki','ke','me','mein','hai','chahiye','packet','pack','rs','rupees','rupaye','rupay','rupya','rupee','price','daam','dam','kitne','kitna','aur','and']);
 const expandSearchWords=words=>words.map(w=>[w,...(SEARCH_SYNONYMS[w]||[]),...(NUMBER_WORDS[w]?[NUMBER_WORDS[w]]:[])]);
+
+// Quantity/unit/container shabd (Assistant ke isQuantityToken jaisa hi):
+// "1kg aata" (1kg pack hi na ho), "anda dozen", "tel bottle" aur
+// "2 packet doodh" par ye shabd har-group-match tod dete the — aata
+// gayab hokar sirf Tata Salt aata tha (ata "tata" ke andar substring
+// hai) aur baaki par 0 result, jabki Assistant yahi shabd hata kar sahi
+// product deta tha. Lekin pack/daam search ("5kg aata", "10 wala
+// doodh") inhi shabdon se narrow hoti hai, isliye ye sirf dusre raaste
+// mein hatte hain: pehle saare shabdon se exact match, na mile to
+// quantity shabd hata kar exact, phir substring raaste. Naam mein ye
+// shabd wala product (jaise bottle) pehle raaste se hi mil jaata hai.
+// Set normalized form mein hai (bottle→botle).
+const SEARCH_UNIT_WORDS=new Set(['kg','kilo','g','gm','gram','grams','ml','l','litre','liter','litres','cl','pc','pcs','piece','pieces','dozen','botle','box']);
+const isSearchQuantityToken=w=>/^\d+(kg|kilo|g|gm|gram|grams|ml|l|litre|liter|litres|cl|pc|pcs|packet|pack)?$/.test(w)||SEARCH_UNIT_WORDS.has(w);
+
+// Quality/daam wale modifier shabd product naam mein nahi hote —
+// "sabse sasta tel", "best doodh", "acha aata" par ye har-group-match
+// tod dete the aur 0 result aata tha, jabki asal cheez catalogue mein
+// hai. Ye shabd sirf dusre raaste mein hatte hain: pehle saare shabdon
+// se match (naam mein ye shabd wala product pehle jaisa hi milega),
+// kuch na mile tabhi modifier hata kar dobara. "sasta/cheapest" ho to
+// dusre raaste ke result sabse kam daam se shuru hote hain — customer
+// ne wahi poochha tha. Set normalized form mein hai (offer→ofer,
+// accha→acha).
+const SEARCH_MODIFIER_WORDS=new Set(['sabse','sasta','sasti','saste','cheapest','cheap','best','badhiya','acha','mehenga','mehengi','premium','ofer','discount','quality','top']);
+const SEARCH_CHEAPEST_WORDS=new Set(['sasta','sasti','saste','cheapest','cheap']);
+// Sabse chhota pack daam — "sasta" ka matlab customer ke liye wahi hai,
+// default pack mehenga ho tab bhi chhota pack pehle aana chahiye.
+const minPackPrice=p=>{
+  const prices=(Array.isArray(p.units)&&p.units.length>1)
+    ?p.units.map(u=>Number(u&&u.price)).filter(v=>Number.isFinite(v)&&v>0)
+    :[];
+  if(prices.length)return Math.min(...prices);
+  const v=Number(p.selling_price);
+  return Number.isFinite(v)&&v>0?v:Infinity;
+};
 
 
 // Pack label ke saare search roop: "2L" -> 2 l / 2l / 2 litre / 2000 ml,
@@ -766,6 +830,11 @@ export function useSearch(query,active){
       if(fid!==loadId.current) return;
       setLoading(true);
       const key=normalizeSearchText(query);
+      // Sirf symbol ya map-se-bahar Devanagari wali query normalize hokar
+      // khaali reh jaati hai — khaali shabd-list par every() har product
+      // ko match kar deta tha, isliye "!!" ya anjaan Hindi shabd par bhi
+      // pehle 40 product aa jaate the. Khaali matlab koi result nahi.
+      if(!key){setResults([]);setError(false);setLoading(false);lastOkKey.current=null;return;}
       const rawWords=key.split(' ').filter(Boolean);
       const kept=rawWords.filter(w=>!SEARCH_STOPWORDS.has(w));
       const words=kept.length?kept:rawWords;
@@ -789,9 +858,46 @@ export function useSearch(query,active){
       // "Aluminium Foil" sirf substring ki wajah se aa jata tha. Exact-word
       // hits milen to wahi dikhao; na milen (aadha type kiya shabd) to
       // purana substring fallback chale.
-      const groups=expandSearchWords(words);
-      const exact=index.filter(p=>{const hw=p._hay.split(' ');return groups.every(g=>g.some(w=>hw.includes(w)));});
-      const hits=(exact.length?exact:index.filter(p=>groups.every(g=>g.some(w=>p._hay.includes(w))))).slice(0,40);
+      const matchExact=ws=>{const gs=expandSearchWords(ws);return index.filter(p=>{const hw=p._hay.split(' ');return gs.every(g=>g.some(w=>hw.includes(w)));});};
+      const matchSubstring=ws=>{const gs=expandSearchWords(ws);return index.filter(p=>gs.every(g=>g.some(w=>p._hay.includes(w))));};
+      const resolveHits=ws=>{
+        // Quantity shabd hata kar dusra raasta (upar isSearchQuantityToken
+        // dekho) — sirf tab jab kuch shabd bachein aur list asal mein
+        // badli ho; "500g" ya "bottle" akela ho to purana raasta hi hai.
+        const coreWords=ws.filter(w=>!isSearchQuantityToken(w));
+        const hasCore=coreWords.length>0&&coreWords.length<ws.length;
+        const exact=matchExact(ws);
+        const coreExact=hasCore?matchExact(coreWords):[];
+        // Quantity samet exact match par tabhi bharosa karo jab kisi hit
+        // ke NAAM mein asal shabd bhi ho: haystack mein category naam bhi
+        // hai, isliye "1kg aata" ka exact match sirf Tata Salt par atka
+        // tha (category "Atta Rice Dal" + 1kg pack) aur asal aata bahar
+        // reh jaata tha. Naam-match na ho to quantity hata wala result
+        // lo; woh bhi khaali ho to purana exact hi rakho, kuch na khoye.
+        const coreGroups=hasCore?expandSearchWords(coreWords):[];
+        const exactTrusted=exact.length&&(!hasCore||exact.some(p=>{
+          const nw=normalizeSearchText(p.name||'').split(' ');
+          return coreGroups.every(g=>g.some(w=>nw.includes(w)));
+        }));
+        return exactTrusted?exact
+          :coreExact.length?coreExact
+          :exact.length?exact
+          :(()=>{const sub=matchSubstring(ws);return sub.length||!hasCore?sub:matchSubstring(coreWords);})();
+      };
+      let hits=resolveHits(words);
+      // Modifier wala dusra raasta (upar SEARCH_MODIFIER_WORDS dekho) —
+      // sirf jab pehle raaste se kuch na mila ho aur modifier hatane par
+      // asal shabd bachein; "sasta" akela ho to purana 0-result hi hai.
+      if(!hits.length&&words.some(w=>SEARCH_MODIFIER_WORDS.has(w))){
+        const cleaned=words.filter(w=>!SEARCH_MODIFIER_WORDS.has(w));
+        if(cleaned.length){
+          hits=resolveHits(cleaned);
+          if(hits.length&&words.some(w=>SEARCH_CHEAPEST_WORDS.has(w))){
+            hits=[...hits].sort((a,b)=>minPackPrice(a)-minPackPrice(b));
+          }
+        }
+      }
+      hits=hits.slice(0,40);
       // Search par saare unit alag-alag card bankar aayein, har card apne
       // unit se bind photo/price ke saath — wahi shared expandPackCards
       // jo baaki har listing surface use karti hai.

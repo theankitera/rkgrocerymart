@@ -34,7 +34,11 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
   const displayName=(first&&first.title)||p.name;
   const costPrice=(typeof window!=='undefined'&&window.__rkUnitCosts)?window.__rkUnitCosts[`${p.id}::${first?first.label:(p.unit_value||'1 pack')}`]:undefined;
   const showCost=typeof window!=='undefined'&&window.__rkCanSeeCost&&costPrice!=null&&costPrice!=='';
-  const addPayload=first?{...p,_variant:first.label,selling_price:first.price??p.selling_price,unit_value:first.label,original_price:first.mrp??p.original_price,stock_quantity:displayStock,primary_image:boundImg,name:displayName}:p;
+  // Pack ka MRP na ho to cart line mein main pack ka MRP mat daalo — card
+  // koi discount nahi dikhata, lekin purana payload p.original_price le
+  // leta tha, isliye cart mein jhoothi (ya ulti) bachat record hoti thi.
+  // MRP na ho to old = pack price hi hai, matlab bachat 0 — dikhne jaisa.
+  const addPayload=first?{...p,_variant:first.label,selling_price:first.price??p.selling_price,unit_value:first.label,original_price:first.mrp??first.price??p.selling_price,stock_quantity:displayStock,primary_image:boundImg,name:displayName}:p;
   const openDetail=()=>onDetail&&onDetail(p);
   // Keyboard focus ADD ↔ stepper badalne par na khoye: ADD dabate hi woh
   // button DOM se hatkar stepper aa jaata tha (aur quantity 1 se kam karne
@@ -139,7 +143,11 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
             {displayMrp&&Number(displayMrp)>Number(displayPrice)&&<div className="text-[10px] line-through font-poppins" style={{color:'var(--gray)'}}>₹{displayMrp}</div>}
             <div className="text-sm font-extrabold font-poppins" style={{color:'var(--dark)'}}>₹{displayPrice}</div>
           </div>
-          {!oos&&(!inC
+          {/* Cart mein qty ho aur stock 0 ho jaaye to bhi stepper dikhe —
+              pehle poora control gayab ho jaata tha, qty kam/remove sirf
+              cart drawer se hota tha. Plus atMax par band rehta hai,
+              minus se kam/remove hota hai. ADD sirf stock hone par. */}
+          {(inC||!oos)&&(!inC
             ?<button ref={addBtnRef} onClick={e=>{e.stopPropagation();queueFocus('stepper',e);addToCart(addPayload);}}
               aria-label={`${displayName} cart mein add karein`}
               className="flex-shrink-0 text-[11px] font-bold font-poppins px-3 py-2 rounded-lg text-white transition-transform active:scale-95"
@@ -167,7 +175,7 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
           )}
         </div>
         {savings>0&&<div className="text-[10px] font-semibold font-poppins mt-1" style={{color:'var(--primary-dark)'}}>You save ₹{savings}</div>}
-        {atMax&&<div className="text-[10px] font-semibold font-poppins mt-1" style={{color:'var(--red)'}}>Sirf {displayStock} stock mein hai</div>}
+        {atMax&&!oos&&<div className="text-[10px] font-semibold font-poppins mt-1" style={{color:'var(--red)'}}>Sirf {displayStock} stock mein hai</div>}
       </div>
     </div>
   );

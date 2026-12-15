@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useCouponValidator, useShopSettings } from '../hooks/dataHooks';
 import { supabase } from '../lib/supabaseClient';
-import { normalizePhone, phoneInputValue } from '../lib/helpers';
+import { normalizePhone, phoneInputValue, isValidPersonName, isValidPlaceText } from '../lib/helpers';
 import { SafeImg } from './ProdImg';
 
 /* ══════════════════════════════════════════════════════════
@@ -92,6 +92,10 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   const couponCodeRef=useRef(couponCode);couponCodeRef.current=couponCode;
   const [appliedCoupon,setAppliedCoupon]=useState(null); // {code,type,value,max,min}
   const [couponError,setCouponError]=useState('');
+  // Category-specific coupon ki cart-se-match haalat: {key,ok} — key =
+  // coupon code + cart ke product ids. Cart badle to key badal jaati hai
+  // aur neeche wala effect category dobara jaanchta hai.
+  const [couponCatState,setCouponCatState]=useState({key:'',ok:true});
   const couponBusyRef=useRef(false); // double-tap guard — checking state update se pehle dusra tap bhi ruk jaye
   // ── Reward points redeem: 100 pts = ₹10 (server-side create_order RPC validate karta hai) ──
   // Balance usi user ke saath bandha hai jiska load hua tha — account badalne
@@ -117,11 +121,38 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   // tha ya galat discount lag sakta tha). Min-order ki tarah ab aisi
   // haalat mein discount 0 aur promo code server ko nahi jaata; wahi
   // item/account wapas aaye to coupon apne aap phir chal jaata hai.
-  // (Category-specific targeting yahan nahi banta — cart line mein
-  // category id nahi hoti, sirf naam hota hai.)
+  // Category-specific coupon bhi yahi niyam rakhta hai: cart line mein
+  // category id nahi hoti (sirf naam), isliye cart ke product ids badalne
+  // par validator wali hi jaanch (products.category_id) dobara chalti hai
+  // — category ka item hat jaaye to discount 0 aur promo code server ko
+  // nahi jaata, item wapas aaye to coupon apne aap phir chal jaata hai.
+  // Jaanch chalte samay (key match nahi) purani haalat rehti hai; network
+  // fail par coupon galat sabit nahi hota, isliye discount nahi hat-ta
+  // (server aakhri faisla karta hai, pehle jaisa hi).
+  const couponCartKey=appliedCoupon?appliedCoupon.code+'|'+[...new Set(cart.map(i=>i.id))].sort().join(','):'';
+  const couponCatLost=!!(appliedCoupon&&(appliedCoupon.categoryIds||[]).length
+    &&couponCatState.key===couponCartKey&&!couponCatState.ok);
+  useEffect(()=>{
+    if(!appliedCoupon||!(appliedCoupon.categoryIds||[]).length)return;
+    if(couponCatState.key===couponCartKey)return;
+    const ids=[...new Set(cart.map(i=>i.id))];
+    if(!ids.length){setCouponCatState({key:couponCartKey,ok:false});return;}
+    let active=true;
+    (async()=>{
+      try{
+        const {data,error}=await supabase.from('products').select('id,category_id').in('id',ids);
+        if(!active)return;
+        if(error){setCouponCatState({key:couponCartKey,ok:true});return;}
+        const ok=(data||[]).some(pr=>pr.category_id&&appliedCoupon.categoryIds.includes(pr.category_id));
+        setCouponCatState({key:couponCartKey,ok});
+      }catch(e){ if(active)setCouponCatState({key:couponCartKey,ok:true}); }
+    })();
+    return()=>{active=false;};
+  },[appliedCoupon,couponCartKey,couponCatState.key,cart]);
   const couponTargetLost=!!(appliedCoupon&&(
     ((appliedCoupon.productIds||[]).length&&!cart.some(i=>(appliedCoupon.productIds||[]).includes(i.id)))||
-    ((appliedCoupon.customerIds||[]).length&&(!user||!(appliedCoupon.customerIds||[]).includes(user.uid)))
+    ((appliedCoupon.customerIds||[]).length&&(!user||!(appliedCoupon.customerIds||[]).includes(user.uid)))||
+    couponCatLost
   ));
   const couponDiscount=!appliedCoupon||couponBelowMin||couponTargetLost?0:Math.min(
     appliedCoupon.type==='percent'?Math.round(cartTotal*(appliedCoupon.value/100)):appliedCoupon.value,
@@ -177,7 +208,10 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     // Network fail par pehle se applied coupon mat hatao — code galat
     // sabit nahi hua, sirf check nahi ho paya. Asal invalid par hi hatao.
     if(!result.valid){setCouponError(result.reason);if(!result.networkError)setAppliedCoupon(null);return;}
-    setAppliedCoupon({code:result.code,type:result.coupon?.discount_type,value:Number(result.coupon?.discount_value)||0,max:result.coupon?.max_discount??null,min:result.coupon?.min_order??null,productIds:result.coupon?.product_ids||[],customerIds:result.coupon?.customer_ids||[]});
+    setAppliedCoupon({code:result.code,type:result.coupon?.discount_type,value:Number(result.coupon?.discount_value)||0,max:result.coupon?.max_discount??null,min:result.coupon?.min_order??null,productIds:result.coupon?.product_ids||[],customerIds:result.coupon?.customer_ids||[],categoryIds:result.coupon?.category_ids||[]});
+    // Validator ne isi cart par category match pakka kiya hai — wahi
+    // haalat yaad rakho taaki apply hote hi dobara jaanch/flicker na ho.
+    setCouponCatState({key:result.code+'|'+[...new Set(cart.map(i=>i.id))].sort().join(','),ok:true});
     showToast(`✅ Coupon applied — ₹${result.discount} OFF`);
     // Keyboard se Apply/Enter par safalta mein Apply button DOM se hat
     // jaata hai aur focus body par gir jaata tha. Sirf tab jab focus
@@ -186,6 +220,34 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     }finally{couponBusyRef.current=false;}
   };
   const handleRemoveCoupon=()=>{setAppliedCoupon(null);setCouponCode('');setCouponError('');};
+  // Checkout khula rehte account badal jaaye (logout ya dusra login) to
+  // purane account ka naam/phone, saved address list/selection, bhara
+  // naya-address form, coupon aur reward points screen par reh jaate
+  // the — naya account purane address par order kar sakta tha aur
+  // purani jaankari naye ko dikhti thi. Sirf asal uid badalne par ye
+  // account-bandhi haalat saaf hoti hai; same-uid retry/token refresh
+  // par kuch nahi chhedta, aur guest se login par customer ka type
+  // kiya naam/phone/address form bacha rehta hai (wo usi ka hai).
+  // Address/profile dobara load neeche wala effect khud karta hai.
+  const prevUidRef=useRef(user?.uid||null);
+  useEffect(()=>{
+    const prevUid=prevUidRef.current;
+    const uid=user?.uid||null;
+    prevUidRef.current=uid;
+    if(!prevUid||prevUid===uid)return;
+    setF({name:user?.name||'',phone:''});
+    setPhoneTouched(false);setNameTouched(false);
+    setAddresses([]);setSelectedAddrId(null);
+    setLoadingAddrs(true);setAddrLoadError(false);addrsLoadedRef.current=false;
+    setShowNewForm(false);
+    setNewAddr({label:'Home',line1:'',line2:'',city:'',pincode:'',is_default:false});
+    setAddrErrField('');
+    setAppliedCoupon(null);setCouponCode('');setCouponError('');
+    setCouponCatState({key:'',ok:true});
+    setRewardApplied(0);setRewardState({uid:null,balance:0,error:false});
+    setOrderError('');
+    rzpOrderRef.current=null;rzpKeyRef.current='';rzpPaidRef.current=false;
+  },[user]);
   const deliveryCharge=(deliveryInfo&&deliveryInfo.available)?deliveryInfo.charge:(shopSettings.delivery_charge ?? 30);
   const finalAmount=Math.max(0,cartTotal-discount+deliveryCharge);
   useEffect(()=>{
@@ -286,7 +348,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     // 012345 jaisa galat pincode bhi 6-ank jaanch pass karke address mein
     // save ho jaata tha aur order ke saath chala jaata tha. Mobile par
     // [6-9] wali jaanch pehle se hai, pincode par ye reh gayi thi.
-    const badField=!newAddr.line1.trim()?'line1':!newAddr.line2.trim()?'line2':!newAddr.city.trim()?'city':!/^[1-9]\d{5}$/.test(newAddr.pincode.trim())?'pincode':'';
+    const badField=!newAddr.line1.trim()?'line1':!isValidPlaceText(newAddr.line2)?'line2':!isValidPlaceText(newAddr.city)?'city':!/^[1-9]\d{5}$/.test(newAddr.pincode.trim())?'pincode':'';
     if(badField){setAddrErrField(badField);showToast('Address, landmark, city aur 6-digit pincode zaroori hai!');document.getElementById({line1:'addr-line1',line2:'addr-line2',city:'addr-city',pincode:'addr-pin'}[badField])?.focus();return;}
     setAddrErrField('');
     if(!window.RKProfile||!user){showToast('Login zaroori hai!');return;}
@@ -453,9 +515,21 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     setPhoneTouched(true);
     setNameTouched(true);
     setOrderError('');
-    if(!f.name.trim()){showToast('Naam zaroori hai!');document.getElementById('co-name')?.focus();return;}
+    if(!isValidPersonName(f.name)){showToast(f.name.trim()?'Sahi naam daalein — sirf ank/symbol nahi chalega!':'Naam zaroori hai!');document.getElementById('co-name')?.focus();return;}
     if(!isPhoneValid){showToast('Sahi 10-digit mobile number daalein!');document.getElementById('co-phone')?.focus();return;}
     if(!pay){showToast('Payment method chunein!');return;}
+    // Naya-address form khula ho aur usmein kuch bhara ho to order roko:
+    // pehle handlePlaceOrder sirf selectedAddr dekhta tha, isliye customer
+    // naya (Office) address bharkar Save dabaye bina Order Confirm daba de
+    // to order chup-chaap purane selected (Home) address par chala jaata
+    // tha aur bhara hua naya address order mein jaata hi nahi tha. Khaali
+    // form ya sirf label badla ho to block nahi — purana selected address
+    // hi iraada maana jaayega, pehle jaisa hi.
+    if(showNewForm&&[newAddr.line1,newAddr.line2,newAddr.city,newAddr.pincode].some(v=>v.trim())){
+      showToast('Naya address pehle Save karein — ya Cancel karke purana address use karein.');
+      document.querySelector('[data-co-addr-save]')?.focus();
+      return;
+    }
     if(!selectedAddr){showToast('Delivery address chunein ya add karein!');return;}
     // Minimum sirf Admin settings se; value na aayi ho to hardcoded number par
     // block mat karo — server order validation asal minimum enforce karta hai
@@ -611,8 +685,8 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
       <div className={`co-card ${cardCls}`} style={cardStyle}>
         <div className="co-card-title font-extrabold font-poppins text-sm mb-2.5" style={{color:'var(--dark)'}}><span aria-hidden="true">🙋</span> Contact Details</div>
         <label className={labelCls} htmlFor="co-name" style={{color:'var(--gray)'}}>Aapka naam *</label>
-        <input id="co-name" name="name" autoComplete="name" autoCapitalize="words" className={inputCls} style={inputStyle} placeholder="Aapka naam *" value={f.name} aria-invalid={nameTouched&&!f.name.trim()?true:undefined} aria-describedby={nameTouched&&!f.name.trim()?'co-name-error':undefined} onChange={e=>setF({...f,name:e.target.value})} onBlur={()=>setNameTouched(true)} required/>
-        {nameTouched&&!f.name.trim()&&<div id="co-name-error" className="text-[11px] font-poppins font-semibold -mt-2 mb-3" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> Naam zaroori hai</div>}
+        <input id="co-name" name="name" autoComplete="name" autoCapitalize="words" className={inputCls} style={inputStyle} placeholder="Aapka naam *" value={f.name} aria-invalid={nameTouched&&!isValidPersonName(f.name)?true:undefined} aria-describedby={nameTouched&&!isValidPersonName(f.name)?'co-name-error':undefined} onChange={e=>setF({...f,name:e.target.value})} onBlur={()=>setNameTouched(true)} required/>
+        {nameTouched&&!isValidPersonName(f.name)&&<div id="co-name-error" className="text-[11px] font-poppins font-semibold -mt-2 mb-3" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> {f.name.trim()?'Sahi naam daalein — sirf ank/symbol nahi chalega':'Naam zaroori hai'}</div>}
         <label className={labelCls} htmlFor="co-phone" style={{color:'var(--gray)'}}>Mobile number *</label>
         <input id="co-phone" name="phone" autoComplete="tel-national" enterKeyHint="next" className={inputCls} style={inputStyle} type="tel" inputMode="numeric" maxLength="15" placeholder="10-digit mobile number *" value={f.phone} aria-invalid={phoneTouched&&!isPhoneValid?true:undefined} aria-describedby={phoneTouched&&!isPhoneValid?'co-phone-error':undefined} onChange={e=>setF({...f,phone:phoneInputValue(e.target.value)})} onBlur={()=>setPhoneTouched(true)} required/>
         {phoneTouched&&!isPhoneValid&&<div id="co-phone-error" className="text-[11px] font-poppins font-semibold -mt-2" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> Sahi 10-digit mobile number daalein (jaise 9876543210)</div>}
@@ -718,8 +792,8 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
                 <input id="addr-pin" name="postal-code" autoComplete="postal-code" inputMode="numeric" maxLength="6" enterKeyHint="done" className={inputCls} style={inputStyle} placeholder="Pincode *" value={newAddr.pincode} aria-invalid={addrErrField==='pincode'?true:undefined} aria-describedby={addrErrField==='pincode'?'addr-form-error':undefined} onChange={e=>{setNewAddr({...newAddr,pincode:e.target.value.replace(/\D/g,'').slice(0,6)});if(addrErrField==='pincode')setAddrErrField('');}} required/>
               </div>
             </div>
-            {addrErrField&&<div id="addr-form-error" className="text-[11px] font-poppins font-semibold mb-2" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> {addrErrField==='line1'?'Pura pata zaroori hai':addrErrField==='line2'?'Landmark zaroori hai':addrErrField==='city'?'City zaroori hai':'Sahi 6-digit pincode daalein'}</div>}
-            <button className="addr-add-btn w-full rounded-xl py-2.5 text-xs font-bold font-poppins text-white" aria-disabled={savingAddr} aria-busy={savingAddr} onClick={e=>saveNewAddress(e.detail===0)} style={{background:'var(--primary-dark)'}}>{savingAddr?'Saving…':<><span aria-hidden="true">💾</span> Address Save Karke Use Karo</>}</button>
+            {addrErrField&&<div id="addr-form-error" className="text-[11px] font-poppins font-semibold mb-2" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> {addrErrField==='line1'?'Pura pata zaroori hai':addrErrField==='line2'?'Sahi landmark daalein — sirf ank/symbol nahi chalega':addrErrField==='city'?'Sahi city daalein — sirf ank/symbol nahi chalega':'Sahi 6-digit pincode daalein'}</div>}
+            <button className="addr-add-btn w-full rounded-xl py-2.5 text-xs font-bold font-poppins text-white" data-co-addr-save aria-disabled={savingAddr} aria-busy={savingAddr} onClick={e=>saveNewAddress(e.detail===0)} style={{background:'var(--primary-dark)'}}>{savingAddr?'Saving…':<><span aria-hidden="true">💾</span> Address Save Karke Use Karo</>}</button>
             {addresses.length>0&&<button className="addr-add-btn w-full rounded-xl py-2.5 text-xs font-bold font-poppins mt-1.5" style={{color:'var(--gray)'}} aria-disabled={savingAddr} onClick={e=>{if(savingAddrRef.current)return;setShowNewForm(false);if(e.detail===0)requestAnimationFrame(()=>{if(document.activeElement===document.body)document.querySelector('[data-co-addr-add]')?.focus();});}}>Cancel</button>}
           </div>
         )}

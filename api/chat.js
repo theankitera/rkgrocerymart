@@ -266,8 +266,31 @@ function isPlainObject(v) {
 // oo→u), double letters single. "aalu" aur "aloo" dono "alu" ban jate hain;
 // "pyaaz"/"pyaz" dono "pyaz". Query aur product naam DONO ko normalize
 // karo — ek taraf normalize karne se ilike kabhi match nahi karta.
+// Devanagari shabd ("आलू", "दूध") pehle normalize mein poore mit jaate
+// the — Hindi mein poochhne par Assistant ko koi product milta hi nahi
+// tha aur jawab bina catalogue grounding ke banta tha. Website search
+// jaisa hi map: aam grocery shabd Roman roop mein, Devanagari ank aam ank.
+const DEVANAGARI_SEARCH_WORDS = {
+  'आलू': 'aalu', 'प्याज': 'pyaaz', 'प्याज़': 'pyaaz', 'टमाटर': 'tamatar', 'दूध': 'doodh',
+  'दही': 'dahi', 'मक्खन': 'makkhan', 'घी': 'ghee', 'पनीर': 'paneer', 'चीनी': 'cheeni',
+  'शक्कर': 'shakkar', 'गुड़': 'gur', 'नमक': 'namak', 'आटा': 'aata', 'मैदा': 'maida',
+  'चावल': 'chawal', 'दाल': 'dal', 'तेल': 'tel', 'सरसों': 'sarson', 'बेसन': 'besan',
+  'अंडा': 'anda', 'अंडे': 'anda', 'मुर्गी': 'murgi', 'मछली': 'machli', 'अदरक': 'adrak',
+  'लहसुन': 'lahsun', 'मिर्च': 'mirch', 'मिर्ची': 'mirchi', 'हल्दी': 'haldi',
+  'धनिया': 'dhania', 'जीरा': 'jeera', 'चाय': 'chai', 'कॉफी': 'coffee', 'साबुन': 'sabun',
+  'केला': 'kela', 'सेब': 'seb', 'अंगूर': 'angur', 'नींबू': 'nimbu', 'फल': 'phal',
+  'सब्जी': 'sabzi', 'सब्ज़ी': 'sabzi', 'ब्रेड': 'bread', 'बिस्कुट': 'biscuit',
+  'नमकीन': 'namkeen', 'चॉकलेट': 'chocolate', 'ग्राम': 'gram', 'किलो': 'kg',
+  'लीटर': 'litre', 'रुपये': 'rupees', 'रुपया': 'rupya', 'वाला': 'wala', 'वाली': 'wali',
+  'वाले': 'wale', 'का': 'ka', 'की': 'ki', 'के': 'ke', 'में': 'mein', 'है': 'hai',
+  'चाहिए': 'chahiye', 'और': 'aur', 'सबसे': 'sabse', 'सस्ता': 'sasta', 'सस्ती': 'sasti',
+  'अच्छा': 'acha', 'बढ़िया': 'badhiya', 'महंगा': 'mehenga',
+};
 function normalizeSearchText(t) {
-  return String(t || '').toLowerCase()
+  return String(t || '')
+    .replace(/[०-९]/g, d => '०१२३४५६७८९'.indexOf(d))
+    .replace(/[\u0900-\u097F]+/g, w => DEVANAGARI_SEARCH_WORDS[w] ? ` ${DEVANAGARI_SEARCH_WORDS[w]} ` : ' ')
+    .toLowerCase()
     .replace(/aa/g, 'a').replace(/ee/g, 'i').replace(/oo/g, 'u')
     // Sirf akshar double→single, ank nahi — website search jaisa hi niyam
     // ("100"→"10" banne se galat daam/pack match hota tha).
@@ -285,12 +308,16 @@ const SEARCH_SYNONYMS = {
   dudh: ['milk'], namak: ['salt'], chini: ['sugar'], chawal: ['rice'],
   tel: ['oil'], ata: ['flour'], maida: ['flour'], dal: ['lentil', 'pulses'],
   sabzi: ['vegetable'], phal: ['fruit'], fal: ['fruit'], anda: ['eg'],
+  // "eggs"→"egs" product naam ke "eg" se kabhi match nahi karta tha
+  // (exact word bhi nahi, substring bhi nahi) — plural ko bhi "eg" do.
+  egs: ['eg'],
   murgi: ['chicken'], machli: ['fish'], dahi: ['curd', 'yogurt'],
   makhan: ['buter'], adrak: ['ginger'], lahsun: ['garlic'], lehsun: ['garlic'],
   mirchi: ['chili'], mirch: ['chili'], haldi: ['turmeric'],
   chai: ['tea'], sabun: ['soap'], pyaz: ['onion'], alu: ['potato'],
   tamatar: ['tomato'], kela: ['banana'], seb: ['aple'], angur: ['grapes'],
   nimbu: ['lemon'], dhaniya: ['coriander'], jira: ['cumin'],
+  sarso: ['mustard'], sarson: ['mustard'], shakar: ['sugar'], gur: ['jaggery'],
 };
 function expandSearchWords(words) {
   return words.map(w => [w, ...(SEARCH_SYNONYMS[w] || [])]);
@@ -300,6 +327,11 @@ const STOP_WORDS = new Set([
   'the', 'is', 'are', 'a', 'an', 'of', 'for', 'to', 'do', 'you', 'have', 'has', 'i', 'want', 'need', 'please',
   'kya', 'hai', 'ka', 'ki', 'ke', 'mein', 'me', 'ap', 'kaun', 'kaunsa', 'available', 'price', 'rate', 'cost',
   'best', 'under', 'please', 'mujhe', 'chahiye', 'batao', 'batain', 'bata', 'dijiye',
+  // Budget/daam wale shabd product naam mein nahi hote — keyword ban gaye
+  // to har group match hona zaroori hai isliye 0 product milta tha
+  // ("₹500 se kam tel" par "kam", "tel ka daam" par "dam").
+  'kam', 'neeche', 'andar', 'tak', 'less', 'below', 'budget', 'maximum', 'max',
+  'rupees', 'rupaye', 'rupya', 'daam',
   'kitna', 'kitne', 'kahan', 'mera', 'meri', 'mere', 'kaise', 'kab', 'kis', 'kisko', 'kiska', 'kiske',
   'konsa', 'konsi', 'wala', 'wali', 'wale', 'bhi', 'nahi', 'nahin', 'toh', 'and', 'aur',
 ].map(normalizeSearchText));
@@ -314,20 +346,42 @@ function isQuantityToken(w) {
   return /^\d+(kg|g|gm|gram|ml|l|litre|liter|pc|pcs|packet|pack)?$/.test(w) || UNIT_WORDS.has(w);
 }
 
+// Normalize hone par 2-akshar reh jaane wale asal product shabd —
+// "egg"→"eg" 3-akshar filter mein kat jaata tha, isliye Assistant ko
+// "egg ka price batao" par koi keyword hi nahi milta tha aur jawab
+// bina catalogue grounding ke banta tha ("anda" synonym se chalta tha).
+const SHORT_PRODUCT_WORDS = new Set(['eg']);
+
 function extractKeywords(message) {
   // Pehle normalize karo (aalu→alu), phir 3+ akshar wale matlab ke shabd
   // rakho. 2-akshar wale tukde ("ho", "ka") hatane se "Tum kaun ho?" jaise
   // sawaal galat products se match nahi karte (pehle "ho" → Chole/Chocolate).
   return normalizeSearchText(message)
     .split(/\s+/)
-    .filter(w => w.length >= 3 && !STOP_WORDS.has(w) && !isQuantityToken(w))
+    .filter(w => (w.length >= 3 || SHORT_PRODUCT_WORDS.has(w)) && !STOP_WORDS.has(w) && !isQuantityToken(w))
     .slice(0, 6);
 }
 
 function extractPriceCeiling(message) {
-  const m = message.match(/(?:under|se kam|less than|below)\D{0,5}(\d{2,6})/i)
-    || message.match(/₹\s?(\d{2,6})\D{0,10}(?:under|se kam|less)/i);
-  return m ? Number(m[1]) : null;
+  // Hindi ank/shabd pehle aam roop mein: "५०० रुपये से कम" bhi wahi
+  // ceiling hai jo "500 se kam" hai. Pehle sirf "under 500" aur
+  // "₹500 se kam" chalta tha — bina ₹ wala Hinglish/Hindi budget
+  // Assistant samajhta hi nahi tha aur ceiling se mehange product
+  // bhi sujha deta tha. Quantity wala "500 gram se kam" ceiling
+  // NAHI hai: ank aur "se kam" ke beech unit aa jaaye to pattern
+  // match hi nahi karta.
+  const text = String(message || '')
+    .replace(/[०-९]/g, d => '०१२३४५६७८९'.indexOf(d))
+    .replace(/से\s*कम/g, ' se kam ')
+    .replace(/से\s*नीचे/g, ' se neeche ')
+    .replace(/के\s*अंदर/g, ' ke andar ')
+    .replace(/रुपये|रुपया|रुपए/g, ' rupees ');
+  const num = '(\\d{1,3}(?:,\\d{2,3})+|\\d{2,6})(?!\\d)';
+  const m = text.match(new RegExp(`(?:under|below|less than|se kam|se neeche|ke andar|budget|max(?:imum)?)\\D{0,8}₹?\\s?${num}`, 'i'))
+    || text.match(new RegExp(`₹\\s?${num}\\s*(?:rupees?|rs\\.?|rupaye|rupya)?\\s*(?:se kam|se neeche|ke andar|under|below|less|tak)`, 'i'))
+    || text.match(new RegExp(`\\b${num}\\s*(?:rupees?|rs\\.?|rupaye|rupya)\\s*(?:se kam|se neeche|ke andar)`, 'i'))
+    || text.match(new RegExp(`\\b${num}\\s+(?:se kam|se neeche|ke andar)\\b`, 'i'));
+  return m ? Number(m[1].replace(/,/g, '')) : null;
 }
 
 async function supabaseSelect(path, { signal } = {}) {
@@ -372,6 +426,23 @@ function packsOf(p) {
   return units && units.length > 1 ? units : null;
 }
 
+// Quality/daam wale modifier shabd product naam mein nahi hote —
+// "sabse sasta tel batao" par ye keyword bankar har-group-match tod
+// dete the; phir brand-fallback sirf aakhri shabd par ek product
+// (catalogue order mein, sabse sasta zaroori nahi) de deta tha.
+// Website search jaisa niyam: pehle saare shabdon se match, kuch na
+// mile tabhi modifier hata kar dobara, aur "sasta/cheapest" ho to
+// sabse kam pack-daam wala pehle. Set normalized form mein hai
+// (offer→ofer, accha→acha); "best" pehle se stopword hai.
+const MODIFIER_WORDS = new Set(['sabse', 'sasta', 'sasti', 'saste', 'cheapest', 'cheap', 'badhiya', 'acha', 'mehenga', 'mehengi', 'premium', 'ofer', 'discount', 'quality', 'top']);
+const CHEAPEST_WORDS = new Set(['sasta', 'sasti', 'saste', 'cheapest', 'cheap']);
+function minPackPrice(p) {
+  const packs = packsOf(p);
+  const prices = (packs ? packs.map(u => Number(u.price)) : [Number(p.selling_price)])
+    .filter(v => Number.isFinite(v) && v > 0);
+  return prices.length ? Math.min(...prices) : Infinity;
+}
+
 function matchProducts(list, keywords, priceCeiling) {
   const priced = list.filter(p => {
     if (priceCeiling == null) return true;
@@ -398,7 +469,7 @@ async function searchProducts(message, priceCeiling) {
   // 5kg potato" — har item alag search ho, warna saare keywords ek hi
   // product mein dhoondhne se kuch nahi milta tha.
   const segments = String(message || '')
-    .split(/\s+(?:and|aur)\s+|[,+&]/i)
+    .split(/\s+(?:and|aur|और)\s+|[,+&]/i)
     .map(s => ({ raw: s.trim(), keywords: extractKeywords(s) }))
     .filter(s => s.keywords.length)
     .slice(0, 6);
@@ -420,6 +491,16 @@ async function searchProducts(message, priceCeiling) {
     const fallbacks = [];
     for (const seg of segments) {
       let found = matchProducts(list, seg.keywords, priceCeiling).slice(0, perSegmentCap);
+      if (!found.length && seg.keywords.some(w => MODIFIER_WORDS.has(w))) {
+        const cleaned = seg.keywords.filter(w => !MODIFIER_WORDS.has(w));
+        if (cleaned.length) {
+          found = matchProducts(list, cleaned, priceCeiling);
+          if (found.length && seg.keywords.some(w => CHEAPEST_WORDS.has(w))) {
+            found = [...found].sort((a, b) => minPackPrice(a) - minPackPrice(b));
+          }
+          found = found.slice(0, perSegmentCap);
+        }
+      }
       if (!found.length && seg.keywords.length >= 2) {
         // Brand wala product na mile ("tata salt" catalogue mein nahi,
         // sirf Aashirvaad Salt hai) to brand hata kar usi cheez ka dusra
@@ -470,10 +551,26 @@ async function searchCategories(keywords) {
   finally { clearTimeout(timer); }
 }
 
-const ORDER_INTENT_PATTERN =
-  /\border|track|status|delivery (kab|kaha|kahan)|mera order|my order|order id|kab tak|kab milega|kab aayega|cancel/i;
+// Sirf order se juda sawaal hi order-flow mein jayega. Pehle bare
+// order|track|status|cancel|kab milega jaise shabd hi kaafi the, isliye
+// "paneer kab milega?", "doodh ka stock status", "cancel policy kya hai?"
+// aur "order karna hai, aata ka price batao" bhi product search se pehle
+// order sawaal bankar ruk jaate the (guest ko login, logged-in ko purane
+// orders milte the). Ab generic shabd ke saath order/parcel ka saaf
+// context zaroori hai; asli "mera order status batao" pehle jaisa chalta hai.
+const ORDER_INTENT_PATTERN = new RegExp([
+  String.raw`\b(?:mera|meri|my)\s+(?:order|parcel|package|delivery)\b`,
+  String.raw`\border\s*(?:status|track|tracking|id|number|cancel|kaha|kahan|kab)\b`,
+  String.raw`\b(?:track|tracking|status|cancel)\s+(?:my\s+|mera\s+|meri\s+)?(?:order|parcel|package|delivery)\b`,
+  String.raw`\bstatus\s+of\s+(?:my\s+)?order\b`,
+  String.raw`\b(?:parcel|package)\s+(?:kab|kaha|kahan|status|track)\b`,
+  String.raw`(?:मेरा|मेरी)\s*(?:ऑर्डर|पार्सल)`,
+  String.raw`ऑर्डर\s*(?:स्थिति|स्टेटस|कब|कहाँ|कहां|कैंसिल)`,
+].join('|'), 'i');
 
-function looksLikeOrderQuestion(message) { return ORDER_INTENT_PATTERN.test(message); }
+function looksLikeOrderQuestion(message) {
+  return Boolean(extractOrderNumber(message)) || ORDER_INTENT_PATTERN.test(message);
+}
 
 function extractOrderNumber(message) {
   const m = message.match(/\bRK-\d{4}-\d{3,7}\b/i); // updated to match 6-digit order numbers too

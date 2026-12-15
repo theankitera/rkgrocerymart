@@ -60,7 +60,11 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   const oos=stockQty<=0;
   const atMax=inC&&typeof stockQty==='number'&&inC.qty>=stockQty;
   const savings=mrp&&mrp>price?mrp-price:0;
-  const addPayload=sel?{...product,_variant:sel.label,selling_price:sel.price??product.selling_price,unit_value:sel.label,original_price:sel.mrp??product.original_price,stock_quantity:stockQty,primary_image:packImageUrl(product,sel),name:sel.title||product.name}:product;
+  // Pack ka MRP na ho to cart line mein main pack ka MRP mat daalo (card
+  // jaisa hi niyam) — detail koi discount nahi dikhata, purana payload
+  // product.original_price lekar cart mein jhoothi/ulti bachat daal deta
+  // tha. MRP na ho to old = pack price, bachat 0.
+  const addPayload=sel?{...product,_variant:sel.label,selling_price:sel.price??product.selling_price,unit_value:sel.label,original_price:sel.mrp??sel.price??product.selling_price,stock_quantity:stockQty,primary_image:packImageUrl(product,sel),name:sel.title||product.name}:product;
   const touchStartX=useRef(null);
   const touchStartY=useRef(null);
   const isDragging=useRef(false);
@@ -411,8 +415,10 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
             </button>
           )}
 
-          {/* Add to cart — desktop inline */}
-          {!oos&&(
+          {/* Add to cart — desktop inline. Cart mein qty ho aur stock 0
+              ho jaaye to bhi stepper dikhe (plus atMax par band, minus se
+              kam/remove) — pehle control gayab ho jaata tha. */}
+          {(!oos||inC)&&(
             <div className="hidden md:flex items-center gap-3 mt-6">
               {renderAddToCartControl(true,'desktop')}
             </div>
@@ -532,7 +538,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
 
       {/* ── Sticky add-to-cart bar (mobile) — offset above the fixed bottom-nav,
            same "70px + safe-area" clearance the old .pdp-add-section used. ── */}
-      {!oos&&(
+      {(!oos||inC)&&(
         <div className="md:hidden fixed left-0 right-0 z-[900] flex items-center gap-3 px-4 py-3"
           style={{background:'var(--card-bg)',borderTop:'1px solid var(--border)',bottom:'max(70px, calc(70px + env(safe-area-inset-bottom, 0px)))',boxShadow:'0 -4px 16px rgba(0,0,0,0.08)'}}>
           {renderAddToCartControl(true,'mobile')}

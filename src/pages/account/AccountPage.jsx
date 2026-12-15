@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { useShopSettings } from '../../hooks/dataHooks';
 import { uploadToCloudinary } from '../../lib/cloudinary';
-import { cardDisplayUnit, cardDisplayStock, expandPackCards, packImageUrl, normalizePhone, phoneInputValue } from '../../lib/helpers';
+import { cardDisplayUnit, cardDisplayStock, expandPackCards, packImageUrl, normalizePhone, phoneInputValue, isValidPersonName, isValidPlaceText } from '../../lib/helpers';
 import { SafeImg } from '../../components/ProdImg';
 
 // Web push VAPID public key (browser-safe) — push.js ise read karta hai.
@@ -41,8 +41,14 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0) {
 // 'undefined NaN' (profile fallback mein created_at hota hi nahi) dikhta tha.
 // Ab aisi value par '—' / khaali dikhega; sahi value par display bilkul waisa hi.
 const fmt      = n => (n==null||n===''||!Number.isFinite(Number(n))) ? '—' : '₹' + Number(n).toLocaleString('en-IN');
-const fmtTime  = d => { const dt=d?new Date(d):null; return (dt&&!Number.isNaN(dt.getTime())) ? dt.toLocaleString('en-IN', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : ''; };
-const memberSince = d => { const dt=d?new Date(d):null; return (dt&&!Number.isNaN(dt.getTime())) ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][dt.getMonth()]+' '+dt.getFullYear() : '—'; };
+// Bug fix: order/notification ka samay aur 'Member since' device ke timezone
+// mein dikhta tha — device UTC/kisi aur timezone par ho ya ghadi galat set ho
+// to order ka samay dukaan ke IST samay se alag dikhta tha (support/delivery
+// se baat mein confusion), aur mahine ke kinare par Member-since mahina bhi
+// galat ho jaata tha. Ab dono Asia/Kolkata par bante hain; IST device par
+// display bilkul waisa hi hai.
+const fmtTime  = d => { const dt=d?new Date(d):null; return (dt&&!Number.isNaN(dt.getTime())) ? dt.toLocaleString('en-IN', { timeZone:'Asia/Kolkata', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : ''; };
+const memberSince = d => { const dt=d?new Date(d):null; return (dt&&!Number.isNaN(dt.getTime())) ? new Intl.DateTimeFormat('en-IN', { timeZone:'Asia/Kolkata', month:'short', year:'numeric' }).format(dt) : '—'; };
 const loyaltyLevel = n => {
   if (n>=50) return { icon:'🥇', label:'Gold Member' };
   if (n>=20) return { icon:'🥈', label:'Silver Member' };
@@ -626,7 +632,7 @@ function AddressesTab({ state, setState, showToast }) {
     const pin   = form.pincode?.trim();
     // Bharatiya PIN 0 se shuru nahi hota (pehla ank 1-9) — checkout jaisa
     // hi niyam: 000000/012345 jaisa galat pincode address mein save nahi hoga.
-    const badField = !line1?'line1':!line2?'line2':!city?'city':!/^[1-9]\d{5}$/.test(pin)?'pincode':'';
+    const badField = !line1?'line1':!isValidPlaceText(line2)?'line2':!isValidPlaceText(city)?'city':!/^[1-9]\d{5}$/.test(pin)?'pincode':'';
     if (badField) { addrBusyRef.current = false; setAddrErrField(badField); showToast('Address, landmark, city aur 6-digit pincode zaroori hai!'); document.getElementById({line1:'acc-addr-line1',line2:'acc-addr-line2',city:'acc-addr-city',pincode:'acc-addr-pin'}[badField])?.focus(); return; }
     setAddrErrField('');
     const payload = { label:form.label||'Home', line1, line2, city, pincode:pin, is_default:!!form.is_default, id:form.id||undefined };
@@ -793,7 +799,7 @@ function AddressesTab({ state, setState, showToast }) {
               <input id="acc-addr-pin" className={inputCls} style={inputStyle} name="postal-code" autoComplete="postal-code" inputMode="numeric" placeholder="6-digit pincode" type="tel" readOnly={addrBusy} value={f.pincode||''} maxLength={6} aria-invalid={addrErrField==='pincode'?true:undefined} aria-describedby={addrErrField==='pincode'?'acc-addr-form-error':undefined} onChange={e=>{upd({pincode:e.target.value.replace(/\D/g,'').slice(0,6)});if(addrErrField==='pincode')setAddrErrField('');}} required/>
             </div>
           </div>
-          {addrErrField&&<div id="acc-addr-form-error" className="text-[11px] font-poppins font-semibold -mt-1 mb-3" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> {addrErrField==='line1'?'Pura pata zaroori hai':addrErrField==='line2'?'Landmark zaroori hai':addrErrField==='city'?'City zaroori hai':'Sahi 6-digit pincode daalein'}</div>}
+          {addrErrField&&<div id="acc-addr-form-error" className="text-[11px] font-poppins font-semibold -mt-1 mb-3" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> {addrErrField==='line1'?'Pura pata zaroori hai':addrErrField==='line2'?'Sahi landmark daalein — sirf ank/symbol nahi chalega':addrErrField==='city'?'Sahi city daalein — sirf ank/symbol nahi chalega':'Sahi 6-digit pincode daalein'}</div>}
           <div className="flex items-center gap-2.5 mb-4">
             <Toggle on={!!f.is_default} disabled={addrBusy} label="Set as default delivery address" onClick={()=>{ if(!addrBusyRef.current) upd({is_default:!f.is_default}); }}/>
             <span className="text-[13px] font-semibold font-poppins" style={{color:'var(--text)'}}>Set as default delivery address</span>
@@ -866,7 +872,7 @@ function ProfileTab({ state, setState, showToast }) {
   async function saveProfile() {
     if (savingRef.current) return; // double-tap par photo/profile do baar save na ho
     savingRef.current = true;
-    if (!name.trim()) { savingRef.current=false; setErrField('name'); showToast('Naam zaroori hai!'); document.getElementById('acc-profile-name')?.focus(); return; }
+    if (!isValidPersonName(name)) { savingRef.current=false; setErrField('name'); showToast(name.trim()?'Sahi naam daalein — sirf ank/symbol nahi chalega!':'Naam zaroori hai!'); document.getElementById('acc-profile-name')?.focus(); return; }
     const phone10 = normalizePhone(phone);
     if (phone.trim() && !/^[6-9]\d{9}$/.test(phone10)) { savingRef.current=false; setErrField('phone'); showToast('Sahi 10-digit mobile number daalein!'); document.getElementById('acc-profile-phone')?.focus(); return; }
     setErrField('');
@@ -932,7 +938,7 @@ function ProfileTab({ state, setState, showToast }) {
       <div className="mb-3">
         <label className={labelCls} htmlFor="acc-profile-name" style={{color:'var(--gray)'}}>Full Name *</label>
         <input id="acc-profile-name" className={inputCls} style={inputStyle} name="name" autoComplete="name" autoCapitalize="words" readOnly={saving} value={name} aria-invalid={errField==='name'?true:undefined} aria-describedby={errField==='name'?'acc-profile-name-error':undefined} onChange={e=>{setName(e.target.value);if(errField==='name')setErrField('');}} placeholder="Aapka naam" required/>
-        {errField==='name'&&<div id="acc-profile-name-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> Naam zaroori hai</div>}
+        {errField==='name'&&<div id="acc-profile-name-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> {name.trim()?'Sahi naam daalein — sirf ank/symbol nahi chalega':'Naam zaroori hai'}</div>}
       </div>
       <div className="mb-3">
         <label className={labelCls} style={{color:'var(--gray)'}}>Email</label>

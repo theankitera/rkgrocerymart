@@ -313,7 +313,9 @@
         variant: unitMatch ? unitMatch.label : null,
         // Use fresh price — fall back to saved price only if product no longer in DB
         price: unitMatch ? unitMatch.price : (fresh?.selling_price ?? i.price),
-        old  : unitMatch ? (unitMatch.mrp ?? fresh?.original_price ?? i.old_price) : (fresh?.original_price ?? i.old_price),
+        // Pack ka MRP na ho to main pack ka MRP mat lo (card/detail jaisa
+        // niyam) — warna reorder par cart mein jhoothi/ulti bachat aati thi.
+        old  : unitMatch ? (unitMatch.mrp ?? unitMatch.price ?? i.price ?? null) : (fresh?.original_price ?? i.old_price),
         e    : i.emoji,
         cat  : i.category,
         image: (unitMatch && unitMatch.image_url) || img,

@@ -144,3 +144,18 @@ export const normalizePhone=(v)=>{
 // Type/paste karte samay ke liye: poora +91/0 wala number ek saath aaye to
 // prefix hat jaye, 10 se zyada ank na badhein.
 export const phoneInputValue=(v)=>normalizePhone(v).slice(0,10);
+
+// Naam mein kam se kam ek akshar hona chahiye (Latin ya Devanagari, koi bhi
+// bhasha) — checkout/profile par naam jaanch sirf khaali-na-hona dekhti thi,
+// isliye "123" ya "..." jaisa naam bhi pass hokar order/profile mein chala
+// jaata tha aur delivery par pehchan hi nahi banti thi. Mobile/pincode/
+// email par sakht jaanch pehle se hai, naam par ye reh gayi thi. Asal naam
+// (Ankit, अंकित, A. Kumar, Md. Salim) bilkul waise hi pass hote hain.
+export const isValidPersonName=(v)=>/\p{L}/u.test(String(v||''));
+// City/landmark mein bhi kam se kam ek akshar zaroori hai — address jaanch
+// sirf khaali-na-hona dekhti thi, isliye city="123" ya landmark="..." bhi
+// save hokar order ke saath chala jaata tha aur delivery wala jagah pehchan
+// hi nahi paata tha. Line1 (makaan no.) par ye jaanch nahi hai kyunki wahan
+// sirf number wala pata ho sakta hai. Asal city/landmark (Jaunpur, जौनपुर,
+// "Bus Stand ke paas", "NH-31 ke paas") bilkul waise hi pass hote hain.
+export const isValidPlaceText=isValidPersonName;
