@@ -555,6 +555,13 @@ export function useHomepageConfig(){
 // Admin ke Reviews page par APPROVED reviews hi public dikhte hain.
 export function useReviews(){
   const [reviews,setReviews]=useState([]);
+  // Kul average/count ke liye alag halki stats query — list sirf naye 12
+  // laati hai, heading ka average + "(N reviews)" unhi 12 par banta tha,
+  // isliye 12 se zyada approved hon to dono galat dikhte the. Seedha
+  // count:'exact' nahi lag sakta: woh admin-only product ke review bhi
+  // gin lega jo customer ko dikhte hi nahi. Isliye rating-only rows
+  // laakar wahi client filter lagta hai jo list par lagta hai.
+  const [reviewStats,setReviewStats]=useState(null);
   const [loading,setLoading]=useState(true);
   const retryTimer=useRef(null);
   const fetch=useCallback(async(attempt=0)=>{
@@ -573,6 +580,26 @@ export function useReviews(){
       // Admin-only (ya band) product ka review customer ko na dikhe —
       // RLS se products join null aata hai, wahi pehchan hai.
       setReviews((data||[]).filter(r=>r.products?.name));
+      // Stats fail ho to list waisi hi rehti hai, heading purane
+      // list-based average/count par girti hai — jhootha number nahi.
+      try{
+        const {data:rows,error:statsErr}=await supabase.from('reviews')
+          .select('rating,products(name)')
+          .eq('status','approved')
+          .order('created_at',{ascending:false})
+          .limit(1000);
+        if(statsErr)throw statsErr;
+        const visible=(rows||[]).filter(r=>r.products?.name);
+        if(visible.length){
+          setReviewStats({
+            total:visible.length,
+            // 1000 ki seema chhu gayi to kul isse zyada ho sakta hai —
+            // heading "1000+ reviews" bolegi, pakka jhootha count nahi.
+            capped:(rows||[]).length>=1000,
+            avg:(visible.reduce((s,r)=>s+(Number(r.rating)||0),0)/visible.length).toFixed(1),
+          });
+        }else setReviewStats(null);
+      }catch{ /* stats na mile to purana list-based hisaab */ }
     }catch{
       const delays=[2000,5000,15000];
       if(tryNo<delays.length){
@@ -584,7 +611,7 @@ export function useReviews(){
     setLoading(false);
   },[]);
   useEffect(()=>{fetch();return()=>clearTimeout(retryTimer.current);},[fetch]);
-  return{reviews,loading};
+  return{reviews,reviewStats,loading};
 }
 
 /* ── Homepage Ad Strips (mid-page auto-scrolling image strips, no text/dots) ── */
@@ -919,7 +946,7 @@ export function useSearch(query,active){
       // Sirf symbol ya map-se-bahar Devanagari wali query normalize hokar
       // khaali reh jaati hai — khaali shabd-list par every() har product
       // ko match kar deta tha, isliye "!!" ya anjaan Hindi shabd par bhi
-      // pehle 40 product aa jaate the. Khaali matlab koi result nahi.
+      // saare product aa jaate the. Khaali matlab koi result nahi.
       if(!key){setResults([]);setError(false);setLoading(false);lastOkKey.current=null;return;}
       const rawWords=key.split(' ').filter(Boolean);
       const kept=rawWords.filter(w=>!SEARCH_STOPWORDS.has(w));
@@ -984,7 +1011,13 @@ export function useSearch(query,active){
         }
       }
       // Access beech mein gaya ho to purane index ke chhupe product bhi hatein.
-      hits=visibleProducts(hits).slice(0,40);
+      // Yahan 40 par mat kaato: pehle broad search (category naam/description
+      // se 40 se zyada match) chupchaap kat jaati thi, header count kata hua
+      // number bolta tha, price sort sirf kate hue hisse par lagta tha aur
+      // baaki product tak pahunchne ka koi raasta nahi tha. Poori list App ko
+      // do — screen par 40-40 karke "Aur results dikhayein" se badhta hai,
+      // sort/filter poori list par lagta hai.
+      hits=visibleProducts(hits);
       // Search par saare unit alag-alag card bankar aayein, har card apne
       // unit se bind photo/price ke saath — wahi shared expandPackCards
       // jo baaki har listing surface use karti hai.

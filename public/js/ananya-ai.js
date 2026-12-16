@@ -216,7 +216,10 @@
           `Namaste! 🙏😊\n\nMain RK Mart Assistant hoon — RK Grocery Mart ki smart assistant.\n\nMain in topics mein help kar sakti hoon:\n🚚 Delivery · 💳 Payment · ↩️ Returns\n🎁 Offers · 📞 Contact · 🛒 Orders\n\nKya poochna chahte hain? 😊`,
       },
       {
-        keys: ['thanks','thank you','shukriya','dhanyawad','theek hai','ok','okay','achha'],
+        // 'achha' HATAYA: Hinglish mein ye quality wala shabd hai —
+        // "achha aata milega kya" par thanks reply chal jaata tha aur
+        // product sawaal backend tak jaata hi nahi tha (tata wala hi sabak).
+        keys: ['thanks','thank you','shukriya','dhanyawad','theek hai','ok','okay'],
         shortOnly: true,
         reply: () =>
           `Bahut bahut shukriya! 🙏😊\n\nKoi aur sawaal ho toh zaroor poochein.\n\nRK Grocery Mart mein aapka swagat hai! 🌸`,
@@ -695,13 +698,18 @@
   async function loadHistory() {
     if (!state.supabase || !state.sessionId) return [];
     try {
+      // Sabse naye 50 lo, phir kram ulta karke purane-se-naya karo:
+      // pehle ascending+limit(50) sabse PURANE 50 deta tha — 50 se
+      // zyada message wali chat dobara kholne par haal ki baat-cheet
+      // aur admin ke naye jawab gayab dikhte the, chat reset jaisi
+      // lagti thi. 50 ya kam par dikhna bilkul waisa hi.
       const { data } = await state.supabase
         .from('ananya_chat_messages')
         .select('*')
         .eq('session_id', state.sessionId)
-        .order('created_at', { ascending: true })
+        .order('created_at', { ascending: false })
         .limit(50);
-      return data || [];
+      return (data || []).slice().reverse();
     } catch (e) {
       return [];
     }
@@ -782,7 +790,7 @@
     // Lambi shopping list ("i need fortune oil and tata salt 1 kg...")
     // mein ye galti se chal jate the — aisi list backend (API) ko jaaye.
     const wordCount = msg.split(/\s+/).filter(Boolean).length;
-    const shoppingSignal = /\d|\b(need|chahiye|kg|gram|litre|liter|packet|price|rate|bhej|dedo)\b/.test(msg);
+    const shoppingSignal = /\d|\b(need|chahiye|kg|gram|litre|liter|packet|price|rate|bhej|dedo|milega|milegi|milti|milta)\b/.test(msg);
     for (const intent of CONFIG.intents) {
       if (intent.keys.some(k => keyMatches(msg, k))) {
         if (intent.genericOnly && hasExtraWord(msg)) continue; // product-specific — backend ko jaane do

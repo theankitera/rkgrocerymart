@@ -73,6 +73,13 @@ const trapTabKey = (e, el) => {
   else if (!e.shiftKey && document.activeElement === f[f.length-1]) { e.preventDefault(); f[0].focus(); }
 };
 const addrIcon    = l => { const s=(l||'').toLowerCase(); if(s.includes('home')) return '🏠'; if(s.includes('office')||s.includes('work')) return '🏢'; return '📍'; };
+// Bottom-nav cart badge bhi shop drawer jaisa visibleCart par bane:
+// purane guest cart mein sirf chhupi admin-only line padi ho to badge
+// count/total (aria-label mein ₹ bhi) dikha deta tha jabki drawer
+// "Cart khali hai!" bolta tha. Role access is page par set nahi hota,
+// isliye yahan admin-only line badge mein nahi ginti (wishlist wala
+// hi niyam); shop par role login ko sab waisa hi dikhta hai.
+const visibleCartItems = items => (canSeeAdminOnly() ? (items||[]) : (items||[]).filter(i=>!i.admin_only));
 
 const TABS = [
   { id:'overview',      icon:Home,        label:'Overview' },
@@ -661,6 +668,26 @@ function AddressesTab({ state, setState, showToast }) {
           // Address sach mein save hai, isliye saved hi rakho — fail bolne
           // par user dobara save karke duplicate bana dega.
           if (unsetErr) console.error('[Account] saveAddr (unset others):',unsetErr.message);
+        } else if (saved) {
+          // profile.js jaisa hi invariant: pehla address default tick bina
+          // save ho, akela default edit karke toggle band ho, ya purane
+          // data mein koi default na ho to account bina DEFAULT ke reh
+          // jaata tha. Save confirm hone ke baad dekho — default hai to
+          // kuch mat chhedo, na ho to yahi address default bane. Fail par
+          // ek retry, phir bhi fail ho to saved hi rakho (duplicate risk).
+          const ensureDefault=async()=>{
+            const {data:defaults,error:defaultErr}=await supabase.from('addresses').select('id').eq('user_id',state.user.id).eq('is_default',true).limit(1);
+            if (defaultErr) throw defaultErr;
+            if (defaults&&defaults.length) return null;
+            const {data:promoted,error:promoteErr}=await supabase.from('addresses').update({is_default:true}).eq('id',saved.id).eq('user_id',state.user.id).select().single();
+            if (promoteErr) throw promoteErr;
+            return promoted;
+          };
+          try { const promoted=await ensureDefault(); if (promoted) saved=promoted; }
+          catch(e) {
+            try { const promoted=await ensureDefault(); if (promoted) saved=promoted; }
+            catch(e2) { console.error('[Account] saveAddr (ensure default):',e2&&e2.message); }
+          }
         }
       }
       if (saved) {
@@ -701,7 +728,24 @@ function AddressesTab({ state, setState, showToast }) {
       // (warna DEFAULT badge reload tak kahin nahi dikhta tha).
       let ok;
       if (window.RKProfile) ok = await window.RKProfile.deleteAddress(state.user.id, id);
-      else { const {data,error}=await supabase.from('addresses').delete().eq('id',id).eq('user_id',state.user.id).select(); ok=!error&&data&&data.length>0; }
+      else {
+        const {data,error}=await supabase.from('addresses').delete().eq('id',id).eq('user_id',state.user.id).select('is_default');
+        ok=!error&&data&&data.length>0;
+        // Fallback mein bhi profile.js jaisa promote: default delete ho to
+        // sabse naya bacha address default bane, warna account bina
+        // DEFAULT ke reh jaata tha. Delete ho chuka hai, isliye promote
+        // fail ho to bhi ok sachcha (true) hi rehta hai, sirf log hota hai.
+        if (ok&&data[0].is_default) {
+          try {
+            const {data:remaining,error:remErr}=await supabase.from('addresses').select('id').eq('user_id',state.user.id).order('created_at',{ascending:false}).limit(1);
+            if (remErr) console.error('[Account] deleteAddr (remaining):',remErr.message);
+            else if (remaining&&remaining.length) {
+              const {error:promoteErr}=await supabase.from('addresses').update({is_default:true}).eq('id',remaining[0].id).eq('user_id',state.user.id);
+              if (promoteErr) console.error('[Account] deleteAddr (promote):',promoteErr.message);
+            }
+          } catch(e) { console.error('[Account] deleteAddr (promote):',e&&e.message); }
+        }
+      }
       // Fail par bhi list DB se fresh: address doosri tab se pehle hi delete
       // ho chuka ho to purani list mein wo dikhta rehta tha aur har retry
       // phir fail hota tha. Reload fail ho to list purani hai — toast mein
@@ -1261,7 +1305,8 @@ function NotificationsTab({ state, setState, showToast }) {
       markBusyRef.current.delete(n.id);
       setMarkingIds(prev=>{const s=new Set(prev);s.delete(n.id);return s;});
     }
-    setState(s=>({...s,notifications:s.notifications.map(x=>x.id===n.id?{...x,is_read:true}:x)}));
+    setState(s=>({...s,notifications:s.notifications.map(x=>x.id===n.id?{...x,is_read:true}:x),
+      notificationStats:s.notificationStats?{...s.notificationStats,unread:Math.max(0,s.notificationStats.unread-1)}:s.notificationStats}));
   }
   async function markAll(e) {
     if (markAllBusyRef.current||markBusyRef.current.size) return;
@@ -1283,19 +1328,27 @@ function NotificationsTab({ state, setState, showToast }) {
       setMarkingAll(false);
     }
     const refocus=keyboardClick&&btn&&document.activeElement===btn;
-    setState(s=>({...s,notifications:s.notifications.map(n=>({...n,is_read:true}))}));
+    setState(s=>({...s,notifications:s.notifications.map(n=>({...n,is_read:true})),
+      notificationStats:s.notificationStats?{...s.notificationStats,unread:0}:s.notificationStats}));
     showToast('Sab notifications read mark ho gaye ✅');
     if(refocus) setTimeout(()=>{
       if(document.activeElement&&document.activeElement!==document.body) return;
       document.querySelector('[data-notif-row]')?.focus();
     },50);
   }
-  const unread = state.notifications.filter(n=>!n.is_read);
+  // List sirf naye 30 ki hai — badge/Mark All kul unread par banein,
+  // warna 30 se zyada unread hon to badge kam dikhta tha aur naye 30
+  // read karne ke baad purane unread ke liye Mark All gayab ho jaata
+  // tha (DB update waise bhi saare unread mark karta hai). Stats na
+  // mile hon to purana list-based hisaab fallback hai.
+  const loadedUnread = state.notifications.filter(n=>!n.is_read).length;
+  const unreadCount = state.notificationStats?.unread ?? loadedUnread;
+  const totalCount = state.notificationStats?.total ?? state.notifications.length;
   return (
     <Card
-      title={<span className="flex items-center gap-2">Notifications {unread.length>0&&<span className="w-5 h-5 rounded-full text-white text-[10px] font-extrabold flex items-center justify-center" style={{background:'var(--red)'}}>{unread.length}</span>}</span>}
+      title={<span className="flex items-center gap-2">Notifications {unreadCount>0&&<span className="min-w-5 h-5 px-1 rounded-full text-white text-[10px] font-extrabold flex items-center justify-center" style={{background:'var(--red)'}}>{unreadCount>99?'99+':unreadCount}</span>}</span>}
       icon="🔔"
-      action={unread.length>0&&<CardActionBtn onClick={markAll} disabled={markingAll||markingIds.size>0} busy={markingAll}>{markingAll?<><span aria-hidden="true">⏳</span> Mark ho raha hai…</>:'Mark All Read'}</CardActionBtn>}
+      action={unreadCount>0&&<CardActionBtn onClick={markAll} disabled={markingAll||markingIds.size>0} busy={markingAll}>{markingAll?<><span aria-hidden="true">⏳</span> Mark ho raha hai…</>:'Mark All Read'}</CardActionBtn>}
       noBody
     >
       {state.notifications.length
@@ -1320,6 +1373,11 @@ function NotificationsTab({ state, setState, showToast }) {
         : state.loadErrors?.notifications
           ? <LoadErrorState title="Notifications load nahi hue"/>
           : <EmptyState icon="🔔" title="Koi notification nahi" sub="Offers aur order updates yahan dikhenge"/>}
+      {totalCount>state.notifications.length&&(
+        <div className="px-4 md:px-5 py-3 text-[11px] font-poppins text-center" style={{color:'var(--muted)',borderTop:'1px solid var(--border)'}}>
+          Sabse naye {state.notifications.length} notifications dikh rahe hain — kul {totalCount} hain
+        </div>
+      )}
     </Card>
   );
 }
@@ -1354,8 +1412,15 @@ function RewardsTab({ state, showToast }) {
       const [rpcR,profR,refR,bonusR]=await Promise.allSettled([
         supabase.rpc('get_redeemable_points',{p_user_id:uid}),
         supabase.from('profiles').select('referral_code').eq('id',uid).single(),
-        supabase.from('referrals').select('id,status').eq('referrer_id',uid),
-        supabase.from('reward_bonuses').select('points').eq('user_id',uid),
+        // Referral count sirf completed ka chahiye — saari rows laakar
+        // ginne par server ki default row-seema (1000) se zyada referral
+        // wala customer hamesha kata hua number dekhta tha. Count exact
+        // (head) se kul completed seedha aata hai, rows aati hi nahi.
+        // Bonus points ka jod rows se hi banta hai (aggregate band hai),
+        // isliye wahan seema 10000 rakho — order-savings wala hi niyam —
+        // warna 1000 se zyada bonus row par points chupchaap kam dikhte the.
+        supabase.from('referrals').select('id',{count:'exact',head:true}).eq('referrer_id',uid).eq('status','completed'),
+        supabase.from('reward_bonuses').select('points').eq('user_id',uid).limit(10000),
       ]);
       if(!active)return;
       // Promise fulfilled hone ka matlab data aaya nahi — supabase error
@@ -1382,7 +1447,7 @@ function RewardsTab({ state, showToast }) {
           if(g.data&&!g.error) setRefCode(g.data); else failed=true;
         }catch{ if(!active)return; failed=true; }
       }
-      if(refR.status==='fulfilled'&&!refR.value.error) setReferredCount((refR.value.data||[]).filter(r=>r.status==='completed').length);
+      if(refR.status==='fulfilled'&&!refR.value.error) setReferredCount(refR.value.count||0);
       if(bonusR.status==='fulfilled'&&!bonusR.value.error) setBonusPts((bonusR.value.data||[]).reduce((s,b)=>s+(b.points||0),0));
       if(active) setLoadFailed(failed);
     })();
@@ -1731,7 +1796,7 @@ export default function AccountPage() {
   const [toast, setToast]         = useState('');
   const [state, setState]         = useState({
     user:null, profile:null,
-    orders:[], orderStats:null, addresses:[], wishlist:[], notifications:[], priceAlerts:[],
+    orders:[], orderStats:null, addresses:[], wishlist:[], notifications:[], notificationStats:null, priceAlerts:[],
     loadErrors:{}, // kis section ka load fail hua — khaali list ko jhootha empty na bolo
     cartCount:0, cartTotal:0,
   });
@@ -1809,7 +1874,21 @@ export default function AccountPage() {
         })(),
         (async()=>{ if(window.RKProfile?.loadAddresses){ const addrs=await window.RKProfile.loadAddresses(user.id); if(addrs==null)throw new Error('addresses load fail'); return addrs; } const {data,error}=await supabase.from('addresses').select('*').eq('user_id',user.id).order('is_default',{ascending:false}); if(error)throw error; return data||[]; })(),
         (async()=>{ const {data,error}=await supabase.from('wishlist').select('*').eq('user_id',user.id).order('created_at',{ascending:false}); if(error)throw error; return data||[]; })(),
-        (async()=>{ const {data,error}=await supabase.from('notifications').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(30); if(error)throw error; return data||[]; })(),
+        // List naye 30 tak seemit hai, lekin badge/Mark All ke liye kul
+        // aur kul-unread count bhi chahiye — count query bhi user_id
+        // filter par hi hai (apni hi rows). Count fail ho to list waisi
+        // hi dikhti hai, stats null = list-based fallback.
+        (async()=>{
+          const [listR,totR,unreadR]=await Promise.all([
+            supabase.from('notifications').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(30),
+            supabase.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',user.id),
+            supabase.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',user.id).eq('is_read',false),
+          ]);
+          if(listR.error)throw listR.error;
+          const items=listR.data||[];
+          const stats=(totR.error||unreadR.error)?null:{total:totR.count??items.length,unread:unreadR.count??items.filter(n=>!n.is_read).length};
+          return {items,stats};
+        })(),
         (async()=>{ const {data,error}=await supabase.from('price_alerts').select('product_id').eq('user_id',user.id); if(error)throw error; return (data||[]).map(d=>d.product_id); })(),
       ]);
 
@@ -1820,7 +1899,8 @@ export default function AccountPage() {
         orderStats:   statsR.status==='fulfilled'?statsR.value:null,
         addresses:    addrR.status==='fulfilled'?addrR.value:[],
         wishlist:     wishR.status==='fulfilled'?wishR.value:[],
-        notifications:notifR.status==='fulfilled'?notifR.value:[],
+        notifications:notifR.status==='fulfilled'?notifR.value.items:[],
+        notificationStats:notifR.status==='fulfilled'?notifR.value.stats:null,
         priceAlerts:  alertR.status==='fulfilled'?alertR.value:[],
         // Load fail ko khaali list se alag yaad rakho — warna network fail
         // par "Koi order/address nahi", "Wishlist khali hai" jaisa jhootha
@@ -1833,8 +1913,8 @@ export default function AccountPage() {
           notifications: notifR.status==='rejected',
           priceAlerts: alertR.status==='rejected',
         },
-        cartCount:    window.RKCart?window.RKCart.getCount():0,
-        cartTotal:    window.RKCart?window.RKCart.getTotal():0,
+        cartCount:    window.RKCart?visibleCartItems(window.RKCart.getCart()).reduce((sum,i)=>sum+i.qty,0):0,
+        cartTotal:    window.RKCart?visibleCartItems(window.RKCart.getCart()).reduce((sum,i)=>sum+i.price*i.qty,0):0,
       });
       setLoading(false);
     })();
@@ -1846,9 +1926,10 @@ export default function AccountPage() {
   useEffect(()=>{
     if (!window.RKCart?.onCartChange) return;
     return window.RKCart.onCartChange(items=>{
+      const visible=visibleCartItems(items);
       setState(s=>({...s,
-        cartCount: items.reduce((sum,i)=>sum+i.qty,0),
-        cartTotal: items.reduce((sum,i)=>sum+i.price*i.qty,0),
+        cartCount: visible.reduce((sum,i)=>sum+i.qty,0),
+        cartTotal: visible.reduce((sum,i)=>sum+i.price*i.qty,0),
       }));
     });
   },[]);

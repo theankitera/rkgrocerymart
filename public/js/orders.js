@@ -355,6 +355,10 @@
         const room = Math.max(0, p._stock - (inCartQty[key] || 0));
         const qty = Math.min(p.qty, room);
         if (qty <= 0) { skipped++; continue; } // cart mein pehle se stock jitna hai
+        // Partial qty (order 5, room 2) par kam hue 3 bhi skipped mein
+        // gino — warna toast sirf "Items cart mein add ho gaye!" bolta
+        // tha aur customer ko kam add hone ka pata hi nahi chalta tha.
+        if (qty < p.qty) skipped += p.qty - qty;
         const { _unavailable, _stock, ...clean } = p; // helper props cart item me mat le jao
         for (let q = 0; q < qty; q++) {
           await window.RKCart.addToCart({ ...clean, k: key });

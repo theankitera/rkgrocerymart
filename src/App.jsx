@@ -566,7 +566,7 @@ function Footer({shopSettings,onNav}){
   );
 }
 
-function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBannerIdx,bannerWrapRef,bannerHeroRef,handleBannerClick,homeSections,homeLoading,cart,addToCart,updQty,onDetail,cats,catsLoading,catEmoji,sectionProds,sectionProdsReady,sectionProdsError,onRetrySectionProds,featLoading,featuredProds,dbReviews,shopSettings,showToast,setPage,onSeeAllShop,onPickCategory,wishlistIds,onWishlist,adStrips,onAdClick}){
+function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBannerIdx,bannerWrapRef,bannerHeroRef,handleBannerClick,homeSections,homeLoading,cart,addToCart,updQty,onDetail,cats,catsLoading,catEmoji,sectionProds,sectionProdsReady,sectionProdsError,onRetrySectionProds,featLoading,featuredProds,dbReviews,dbReviewStats,shopSettings,showToast,setPage,onSeeAllShop,onPickCategory,wishlistIds,onWishlist,adStrips,onAdClick}){
   return(
     <div className="max-w-site mx-auto px-2 md:px-8 pt-4 pb-6 md:pb-8">
       {/* Admin Homepage Builder: sections configured order mein + sirf enabled walay */}
@@ -618,7 +618,7 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
           category_sections: cats.filter(c=>!ownCatIds.has(c.id)).map(catRail),
 
           why_choose_us: <WhyChooseUs productCount={sectionProdsReady?Object.values(sectionProds).reduce((s,l)=>s+(l||[]).length,0):0} catCount={cats.length} s={shopSettings}/>,
-          reviews: <CustomerReviews reviews={dbReviews}/>,
+          reviews: <CustomerReviews reviews={dbReviews} reviewStats={dbReviewStats}/>,
           download_app: <DownloadApp onInstall={()=>openAppDownload(showToast)}/>,
           newsletter: <Newsletter showToast={showToast}/>,
           how_it_works: (
@@ -683,11 +683,11 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
   );
 }
 
-function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,shopIsLoading,shopError,onRetryShop,isSearchActive,searchResults,shopTotal,inStockOnly,setInStockOnly,search,sortBy,setSortBy,cart,addToCart,updQty,onDetail,totalPages,shopPage,setShopPage,onSidebarPick,wishlistIds,onWishlist}){
+function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,shopIsLoading,shopError,onRetryShop,isSearchActive,searchTotal,searchHasMore,onSearchMore,shopTotal,inStockOnly,setInStockOnly,search,sortBy,setSortBy,cart,addToCart,updQty,onDetail,totalPages,shopPage,setShopPage,onSidebarPick,wishlistIds,onWishlist}){
   const prods=visibleShopProds;
   const isLoading=shopIsLoading;
   const activeCatName=allCats.find(c=>c.id===activeCatId)?.name||'All Products';
-  const countLabel=isLoading?'Loading…':(shopError&&prods.length===0?'Products load nahi hue':(inStockOnly?`${isSearchActive?prods.length:shopTotal} in stock`:`${isSearchActive?searchResults.length:shopTotal} Products`));
+  const countLabel=isLoading?'Loading…':(shopError&&prods.length===0?'Products load nahi hue':(inStockOnly?`${isSearchActive?searchTotal:shopTotal} in stock`:`${isSearchActive?searchTotal:shopTotal} Products`));
   return(
     <div className="flex items-start max-w-site mx-auto px-4 md:px-7">
       <DesktopSidebar allCats={allCats} activeCatId={activeCatId} catEmoji={catEmoji} counts={catCounts} onPick={onSidebarPick}/>
@@ -726,6 +726,11 @@ function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,sh
                 </div>
               :<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4">{prods.map(p=><PCard key={p._cardKey||p.id} p={p} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>)}</div>
           }
+          {searchHasMore&&(
+            <div className="flex justify-center mt-6">
+              <button onClick={onSearchMore} className="text-xs font-bold font-poppins px-4 py-2.5 rounded-xl" style={{border:'1.5px solid var(--primary-dark)',color:'var(--primary-dark)',background:'transparent',minHeight:40}}><span aria-hidden="true">⬇️</span> Aur results dikhayein ({prods.length} of {searchTotal})</button>
+            </div>
+          )}
           {/* Ek-akshar search par list useProducts se aati hai (search hook
               2+ akshar par chalta hai) — pagination wahan bhi dikhe, warna
               pehle 24 ke aage ke products tak pahuncha hi nahi ja sakta tha. */}
@@ -850,10 +855,13 @@ function WhyChooseUs({productCount=0,catCount=0,s}){
 // ⭐ Customer Reviews — admin-approved reviews (reviews table) only.
 // #4 fix: fake fallback reviews hata diye — koi approved review nahi hai to
 // khaali state dikhta hai (nakli review dikhana galat hai).
-function CustomerReviews({reviews=[]}){
-  const realAvg = reviews.length
+function CustomerReviews({reviews=[],reviewStats=null}){
+  // Heading ka average/count kul approved reviews par bane (reviewStats),
+  // sirf dikh rahe naye 12 par nahi; stats na mile to purana list hisaab.
+  const realAvg = reviewStats?.avg ?? (reviews.length
     ? (reviews.reduce((s,r)=>s+(Number(r.rating)||0),0)/reviews.length).toFixed(1)
-    : null;
+    : null);
+  const totalLabel = reviewStats ? `${reviewStats.total}${reviewStats.capped?'+':''}` : `${reviews.length}`;
   // Admin ke Reviews page par APPROVED reviews hi yahan aate hain.
   const list=reviews.map(r=>({name:r.customer_name||'Customer',place:'Admin-approved ✓',stars:Math.max(1,Math.min(5,r.rating||5)),text:r.comment||'',reply:r.admin_reply}));
   if(!reviews.length){
@@ -873,7 +881,7 @@ function CustomerReviews({reviews=[]}){
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-base md:text-xl font-bold font-poppins" style={{color:'var(--dark)'}}>Kya Kehte Hain <span style={{color:'var(--primary)'}}>Hamare Customers?</span></h2>
         {realAvg&&(
-          <span className="flex items-center gap-1 text-[10px] md:text-xs font-bold font-poppins px-2 md:px-3 py-1 md:py-1.5 rounded-full" style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}><span aria-hidden="true">⭐</span> {realAvg}/5<span className="hidden sm:inline"> average ({reviews.length} reviews)</span><span className="sm:hidden"> ({reviews.length})</span></span>
+          <span className="flex items-center gap-1 text-[10px] md:text-xs font-bold font-poppins px-2 md:px-3 py-1 md:py-1.5 rounded-full" style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}><span aria-hidden="true">⭐</span> {realAvg}/5<span className="hidden sm:inline"> average ({totalLabel} reviews)</span><span className="sm:hidden"> ({totalLabel})</span></span>
         )}
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
@@ -1440,6 +1448,9 @@ export default function App(){
   const pageRef=useRef(page);
   useEffect(()=>{pageRef.current=page;},[page]);
   const [shopPage,setShopPage]=useState(1);
+  // Search results screen par 40-40 karke (hook poori list deta hai) —
+  // nayi search par wapas 40 se shuru.
+  const [searchLimit,setSearchLimit]=useState(40);
   // Module 4: listing-page in-stock filter. Bina search ke ye useProducts
   // mein poori list par lagta hai (page/total/pagination sahi rahen);
   // search ke dauraan sortFilterProds client-side list ko filter karta hai.
@@ -1495,7 +1506,7 @@ export default function App(){
   // 'all' ho jaati hai — search hamesha poori dukaan mein, header/highlight
   // bhi wahi bolta hai. Search khaali karne par category wapas nahi aati
   // (category dobara chunne par search saaf hone wala niyam waisa hi hai).
-  const onSearchChange=(value)=>{setSearch(value);if(value.trim())setActiveCatId('all');setPage('shop');setShopPage(1);};
+  const onSearchChange=(value)=>{setSearch(value);setSearchLimit(40);if(value.trim())setActiveCatId('all');setPage('shop');setShopPage(1);};
   const sortFilterProds=(list)=>{
     // Multi-pack: pehle har pack ka alag card banao, phir filter/sort
     // pack-card par lage — warna "In stock only" mein khatm pack ka card
@@ -1711,7 +1722,11 @@ export default function App(){
     ?searchFetchError&&searchResults.length===0
     :shopFetchError&&shopProds.length===0;
   const retryShop=isSearchActive?refetchSearch:refetchShop;
-  const visibleShopProds=sortFilterProds(rawShopProds);
+  // Sort/filter poori search list par, phir screen ke liye kaato — warna
+  // price sort sirf pehle 40 par lagta tha aur sasta product kat sakta tha.
+  const sortedShopProds=sortFilterProds(rawShopProds);
+  const visibleShopProds=isSearchActive?sortedShopProds.slice(0,searchLimit):sortedShopProds;
+  const searchHasMore=isSearchActive&&sortedShopProds.length>searchLimit;
   // Customer aakhiri page par ho aur realtime refetch mein products kam
   // ho jaayein (admin ne kuch band kiye / stock filter mein khatm hue) to
   // woh page ab hai hi nahi — khaali list par jhootha "Koi product nahi
@@ -1730,7 +1745,7 @@ export default function App(){
   const {sections:homeSections,loading:homeLoading}=useHomeSections();
   // Admin Homepage Builder: section order/visibility + approved reviews + live shop settings
   const {sections:homepageSections}=useHomepageConfig();
-  const {reviews:dbReviews}=useReviews();
+  const {reviews:dbReviews,reviewStats:dbReviewStats}=useReviews();
   const {strips:adStrips}=useAdStrips();
   const {settings:shopSettings}=useShopSettings();
 
@@ -2273,10 +2288,25 @@ export default function App(){
     try{
       const existing=wishlist.find(w=>w.product_id===p.id);
       if(existing&&!existing.id){
-        // Guest wishlist se aaya row jo DB merge mein save nahi ho paya — local se hatao
+        // Id-less pending row do haalat mein banti hai: (1) guest merge DB
+        // mein save nahi ho paya — item sirf localStorage mein hai;
+        // (2) login par effect ke do run saath chale — pehle run ne merge
+        // karke DB row bana di aur guest list saaf kar di, doosre run ne
+        // merge-busy dekh kar insert chhoda aur pending row state mein
+        // daal di, asal DB row state mein aayi hi nahi. Doosri haalat mein
+        // sirf local se hatane par DB row bachi rehti thi aur refresh par
+        // item wishlist mein wapas aa jaata tha. Isliye local ke saath
+        // product_id se DB delete bhi bhejo — pehli haalat mein DB mein
+        // row hai hi nahi, delete khaali chalega, koi nuksaan nahi.
+        // Kram: pehle local (fail ho to kuch nahi badla), phir DB (fail
+        // ho to pending row state mein rehti hai, dobara tap par retry
+        // hoga), aakhir mein state.
         const g=loadGuestWishlist().filter(id=>id!==p.id);
         try{ localStorage.setItem('rk_guest_wishlist',JSON.stringify(g)); }
         catch{ showToast('Wishlist update save nahi hua — browser storage check karke dobara try karein'); return; }
+        const {error}=await supabase.from('wishlist').delete().eq('product_id',p.id).eq('user_id',uid);
+        if(currentUidRef.current!==uid)return; // account badal gaya — purana result nayi screen par nahi
+        if(error){showToast('Wishlist update nahi hua — dobara try karein');return;}
         setWishlist(l=>l.filter(w=>w.product_id!==p.id));
         showToast('Wishlist se hata diya 💔');
         return;
@@ -2696,7 +2726,7 @@ export default function App(){
           cart={cart} addToCart={addToCart} updQty={updQty} onDetail={openDetail}
           cats={cats} catsLoading={catsLoading} catEmoji={catEmoji}
           sectionProds={sectionProds} sectionProdsReady={sectionProdsReady} sectionProdsError={sectionProdsError} onRetrySectionProds={retrySectionProds} featLoading={featLoading} featuredProds={featuredProds}
-          dbReviews={dbReviews} shopSettings={shopSettings} showToast={showToast}
+          dbReviews={dbReviews} dbReviewStats={dbReviewStats} shopSettings={shopSettings} showToast={showToast}
           setPage={setPage} onSeeAllShop={goShopAll}
           onPickCategory={(id)=>{setActiveCatId(id);setPage('shop');setShopPage(1);setSearch('');}}
           wishlistIds={wishlistIds} onWishlist={toggleWishlist}
@@ -2729,7 +2759,7 @@ export default function App(){
             <div className="d-view"><DesktopShop
               allCats={allCats} activeCatId={activeCatId} catEmoji={catEmoji} catCounts={catCounts}
               visibleShopProds={visibleShopProds} shopIsLoading={shopIsLoading} shopError={shopError} onRetryShop={retryShop}
-              isSearchActive={isSearchActive} searchResults={searchResults} shopTotal={shopTotal}
+              isSearchActive={isSearchActive} searchTotal={sortedShopProds.length} searchHasMore={searchHasMore} onSearchMore={()=>setSearchLimit(l=>l+40)} shopTotal={shopTotal}
               inStockOnly={inStockOnly} setInStockOnly={toggleInStockOnly} search={search}
               sortBy={sortBy} setSortBy={changeSort}
               cart={cart} addToCart={addToCart} updQty={updQty} onDetail={openDetail}
@@ -2748,7 +2778,7 @@ export default function App(){
                 <div className="flex items-center justify-between gap-2 mb-2.5">
                   <div className="min-w-0">
                     <div className="font-extrabold font-poppins text-sm" style={{color:'var(--dark)'}} role="status" aria-live="polite">
-                      {shopIsLoading?'Loading…':(shopError&&visibleShopProds.length===0?'Products load nahi hue':(inStockOnly?`${isSearchActive?visibleShopProds.length:shopTotal} in stock`:`${isSearchActive?searchResults.length:shopTotal} products`))}
+                      {shopIsLoading?'Loading…':(shopError&&visibleShopProds.length===0?'Products load nahi hue':(inStockOnly?`${isSearchActive?sortedShopProds.length:shopTotal} in stock`:`${isSearchActive?sortedShopProds.length:shopTotal} products`))}
                     </div>
                     <div className="text-[11px] font-poppins truncate" style={{color:'var(--gray)'}}>{allCats.find(c=>c.id===activeCatId)?.name||'All'}{search?` • "${search}"`:''}</div>
                   </div>
@@ -2779,6 +2809,11 @@ export default function App(){
                     }
                   </>
                 }
+                {searchHasMore&&(
+                  <div className="flex justify-center py-3">
+                    <button onClick={()=>setSearchLimit(l=>l+40)} className="text-xs font-bold font-poppins px-4 py-2.5 rounded-xl" style={{border:'1.5px solid var(--primary-dark)',color:'var(--primary-dark)',background:'transparent',minHeight:40}}><span aria-hidden="true">⬇️</span> Aur results dikhayein ({visibleShopProds.length} of {sortedShopProds.length})</button>
+                  </div>
+                )}
                 {/* Ek-akshar search par bhi pagination (desktop jaisa hi niyam) */}
                 {!isSearchActive&&totalPages>1&&(
                   <div className="flex justify-center items-center flex-wrap gap-1.5 py-3">
@@ -2935,7 +2970,10 @@ export default function App(){
                 })
               }
             </div>
-            {cart.length>0&&(
+            {/* Footer bhi visibleCart par: sirf chhupi admin-only line
+                padi ho to upar "Cart khali hai!" ke saath Total ₹0 +
+                Checkout button dikhta tha aur khaali checkout khulta tha. */}
+            {visibleCart.length>0&&(
               <div className="px-5 flex-shrink-0" style={{borderTop:'1.5px solid var(--border)',paddingTop:14,paddingBottom:'calc(env(safe-area-inset-bottom,0px) + 16px)'}}>
                 {!user&&
                   <div className="flex items-center gap-2 rounded-xl px-2.5 py-2 mb-2.5 text-xs font-semibold font-poppins" style={{background:'var(--tint-yellow-bg)',border:'1px solid var(--tint-yellow-border)',color:'var(--tint-yellow-text)'}}>

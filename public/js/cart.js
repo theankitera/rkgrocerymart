@@ -262,7 +262,88 @@
    * setUser() phir separate dbLoad() karta tha jo race condition create karta tha.
    * Ab mergeGuestCart() hi final merged cart return karta hai — no extra dbLoad needed.
    */
-  async function mergeGuestCart(userId, isCurrent) {
+  // Merge (dbLoad + upserts) dheema ho sakta hai aur usi beech customer
+  // add/remove/qty/clear kar sakta hai — woh action _cart mein lagta hai
+  // aur uska DB write chain mein jaata hai, lekin merge pura hote hi
+  // setUser/init _cart = merged kar deta tha, isliye beech wala action
+  // screen se mit jaata tha (joda item gayab, hataya item wapas) aur
+  // merge ke upsert chain wale write ke baad land hokar DB mein bhi
+  // purani qty chhod sakte the. Ab merge shuru hone par _cart ka
+  // snapshot banta hai; return se pehle beech ke badlav (nayi line,
+  // qty ka farq, hati line) merged par lagte hain aur unhi lines ka
+  // taaza write chain mein jaata hai — merge ke upsert ho chuke hote
+  // hain, isliye ye write aakhir mein land hokar DB bhi sahi karta hai.
+  // Ye hissa synchronous hai (write sirf queue hota hai, await nahi),
+  // isliye snapshot aur _cart = result ke beech koi naya action
+  // ghuskar phir mit nahi sakta. Beech mein kuch na badla ho to
+  // merged bilkul waisa hi rehta hai, koi extra write nahi jaata.
+  function _reconcileMerge(userId, mergedList, cartAtStart) {
+    const cur = new Map(_cart.map(i => [lineKey(i), { ...i }]));
+    const result = mergedList.map(i => ({ ...i }));
+    const touched = [];
+    for (const [k, curLine] of cur) {
+      const before = cartAtStart.get(k);
+      const idx = result.findIndex(i => lineKey(i) === k);
+      if (!before) {
+        // Merge ke dauraan jodi line: merged mein wahi product DB/guest
+        // se pehle se ho to uski qty par jodi qty badhao, warna line jodo.
+        if (idx > -1) {
+          result[idx] = { ...result[idx], ...curLine, qty: result[idx].qty + curLine.qty };
+          touched.push({ type: 'upsert', item: { ...result[idx] } });
+        } else {
+          result.push({ ...curLine });
+          touched.push({ type: 'upsert', item: { ...curLine } });
+        }
+      } else if (curLine.qty !== before.qty) {
+        if (idx > -1) {
+          const qty = result[idx].qty + (curLine.qty - before.qty);
+          if (qty <= 0) { touched.push({ type: 'delete', item: result[idx] }); result.splice(idx, 1); }
+          else { result[idx] = { ...result[idx], ...curLine, qty }; touched.push({ type: 'upsert', item: { ...result[idx] } }); }
+        } else if (curLine.qty > before.qty) {
+          const line = { ...curLine, qty: curLine.qty - before.qty };
+          result.push(line);
+          touched.push({ type: 'upsert', item: { ...line } });
+        }
+      }
+    }
+    for (const k of cartAtStart.keys()) {
+      if (cur.has(k)) continue;
+      // Merge ke dauraan hati line (remove/clear/qty-0): merged se bhi hatao.
+      const idx = result.findIndex(i => lineKey(i) === k);
+      if (idx > -1) { touched.push({ type: 'delete', item: result[idx] }); result.splice(idx, 1); }
+    }
+    for (const t of touched) {
+      const item = t.item, variant = item.variant || '';
+      _enqueueWrite(async () => {
+        if (navigator.onLine) {
+          const err = t.type === 'upsert' ? await dbUpsert(userId, item) : await dbDelete(userId, item.id, variant);
+          if (err && _isNetworkError(err)) await _queueAction(t.type === 'upsert' ? { type: 'upsert', userId, item } : { type: 'delete', userId, productId: item.id, variant });
+          else if (!err) await _dropStaleQueued(userId, item.id, variant);
+        } else {
+          await _queueAction(t.type === 'upsert' ? { type: 'upsert', userId, item } : { type: 'delete', userId, productId: item.id, variant });
+        }
+      });
+    }
+    return result;
+  }
+
+  // Poora merge bhi write chain se guzarta hai: warna merge ke dauraan
+  // kiye add ka upsert merge ke dbLoad se pehle DB mein land ho sakta
+  // tha — phir merged mein woh line pehle se hoti aur _reconcileMerge
+  // ka delta use do baar gin deta tha (qty ek zyada), aur add ka
+  // upsert DB ki badi qty ko chhoti guest qty se overwrite bhi kar
+  // deta tha. Chain mein merge pehle, beech wale action ke write uske
+  // baad, aur reconcile ka taaza write sabse aakhir mein land hota
+  // hai. Merge ke andar chain mein dobara kuch await nahi hota
+  // (reconcile write sirf queue hota hai), isliye deadlock nahi hai.
+  function mergeGuestCart(userId, isCurrent) {
+    return _enqueueWrite(() => _mergeGuestCartNow(userId, isCurrent));
+  }
+
+  async function _mergeGuestCartNow(userId, isCurrent) {
+    // Snapshot aur lsLoad ke beech await nahi hai — beech wala action
+    // dono mein se kisi ek mein hi gina jayega, do baar nahi.
+    const cartAtStart = new Map(_cart.map(i => [lineKey(i), { ...i }]));
     const guestItems = lsLoad();
 
     // BUG FIX (2026-08): offline hone par DB read/write fail hoga — guest
@@ -272,7 +353,7 @@
       if (guestItems.length) {
         for (const g of guestItems) await _queueAction({ type: 'upsert', userId, item: g });
       }
-      return guestItems;
+      return _reconcileMerge(userId, guestItems, cartAtStart);
     }
 
     const dbItems = await dbLoad(userId);
@@ -285,10 +366,10 @@
       if (guestItems.length) {
         for (const g of guestItems) await _queueAction({ type: 'upsert', userId, item: g });
       }
-      return guestItems;
+      return _reconcileMerge(userId, guestItems, cartAtStart);
     }
 
-    if (!guestItems.length) return dbItems; // kuch merge nahi karna, bas DB items return
+    if (!guestItems.length) return _reconcileMerge(userId, dbItems, cartAtStart); // kuch merge nahi, bas DB items + beech ke badlav
 
     const merged = [...dbItems];
     for (const g of guestItems) {
@@ -322,7 +403,7 @@
     // Guest items LS mein reh jaayein to wahi user dobara login par
     // max-qty merge idempotent hai, duplicate nahi banta.
     if (allSaved && (!isCurrent || isCurrent())) lsClear();
-    return merged; // return karo, dobara load mat karo
+    return _reconcileMerge(userId, merged, cartAtStart); // return karo, dobara load mat karo
   }
 
   async function setUser(user) {

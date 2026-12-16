@@ -55,6 +55,12 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   const [nameTouched,setNameTouched]=useState(false);
   const [addrErrField,setAddrErrField]=useState(''); // naye address mein kis field ki galti hai (aria-invalid ke liye)
   const [placing,setPlacing]=useState(false);
+  // Order Summary mein 4 se zyada item hon to baaki sirf '+N more items'
+  // dikhte the — customer order place karne se pehle poori list/daam
+  // dekh hi nahi sakta tha. Ab wahi line button hai: tap par saare
+  // item khul jaate hain, dobara tap par wapas 4. Cart/total ka hisaab
+  // bilkul waisa hi, sirf dikhna badla hai.
+  const [showAllItems,setShowAllItems]=useState(false);
   const [orderError,setOrderError]=useState('');
   // ── Razorpay online payment (server-side order + signature verify) ──
   const [rzpBusy,setRzpBusy]=useState(false);
@@ -620,7 +626,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     <>
       <div className={`co-card ${cardCls}`} style={cardStyle}>
         <div className="co-card-title font-extrabold font-poppins text-sm mb-2.5" style={{color:'var(--dark)'}}><span aria-hidden="true">📋</span> Order Summary</div>
-        {cart.slice(0,4).map(i=>(
+        {cart.slice(0,showAllItems?cart.length:4).map(i=>(
           // Key line key (k) se — ek hi product ke do pack (500ml + 1L) ki
           // alag cart line hoti hain, sirf id key par dono ki key ek ho
           // jaati thi. Unit bhi dikhao (cart drawer jaisa) taaki dono pack
@@ -634,7 +640,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
             <span className="flex-shrink-0"><b>₹{(i.price*i.qty).toFixed(0)}</b></span>
           </div>
         ))}
-        {cart.length>4&&<div className="text-[11px] font-poppins" style={{color:'var(--gray)'}}>+{cart.length-4} more items</div>}
+        {cart.length>4&&<button type="button" aria-expanded={showAllItems} onClick={()=>setShowAllItems(v=>!v)} className="text-[11px] font-bold font-poppins" style={{color:'var(--primary-dark)',background:'none',border:'none',cursor:'pointer',padding:'6px 0',minHeight:40}}>{showAllItems?'Kam dikhayein ▴':`+${cart.length-4} more items — saare dikhayein ▾`}</button>}
         {/* BUG FIX (Critical #3): coupon code input — admin ke banaye coupons ab yahan se apply ho sakte hain */}
         <div className="mt-2.5 pt-2 " style={{borderTop:'1px dashed var(--border)'}}>
           {!appliedCoupon?(

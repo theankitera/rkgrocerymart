@@ -107,6 +107,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
 
   // ── Customer Reviews (list + submit) ───────────────────────────────
   const [reviews,setReviews]=useState([]);
+  const [rvTotal,setRvTotal]=useState(null); // kul approved reviews (list sirf naye 20)
   const [rvRating,setRvRating]=useState(5);
   const [rvComment,setRvComment]=useState('');
   const [rvSending,setRvSending]=useState(false);
@@ -122,8 +123,11 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
     const seq=++rvLoadSeqRef.current;
     setRvLoading(true);
     try{
-      const {data,error}=await supabase.from('reviews')
-        .select('customer_name,rating,comment,admin_reply,created_at')
+      // count:'exact' — list naye 20 tak seemit hai, lekin heading mein
+      // kul approved count dikhna chahiye; pehle 20 se zyada review hon
+      // to bhi heading (20) hi bolti thi.
+      const {data,error,count}=await supabase.from('reviews')
+        .select('customer_name,rating,comment,admin_reply,created_at',{count:'exact'})
         .eq('product_id',pid).eq('status','approved')
         .order('created_at',{ascending:false}).limit(20);
       if(seq!==rvLoadSeqRef.current)return;
@@ -131,6 +135,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
       // pehle se dikh rahe reviews bhi mat mitao — error alag se batao.
       if(error){ setRvLoadError(true); return; }
       setReviews(data||[]);
+      setRvTotal(typeof count==='number'?count:(data||[]).length);
       setRvLoadError(false);
     }catch(_){ if(seq===rvLoadSeqRef.current)setRvLoadError(true); }
     finally{ if(seq===rvLoadSeqRef.current)setRvLoading(false); }
@@ -436,7 +441,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
           {/* ── Customer Reviews ── */}
           <div className="mt-6 pt-6" style={{borderTop:'1px solid var(--border)'}}>
             <p className="text-sm font-bold font-poppins mb-1" style={{color:'var(--dark)'}}>
-              <span aria-hidden="true">⭐</span> Customer Reviews {(!rvLoading&&!rvLoadError||reviews.length>0)&&<span style={{color:'var(--gray)',fontWeight:600}}>({reviews.length})</span>}
+              <span aria-hidden="true">⭐</span> Customer Reviews {(!rvLoading&&!rvLoadError||reviews.length>0)&&<span style={{color:'var(--gray)',fontWeight:600}}>({rvTotal??reviews.length})</span>}
             </p>
 
             {/* Submit form (login required) */}
@@ -504,6 +509,9 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
               </div>
               :<p className="text-xs font-poppins text-center mt-4" style={{color:'var(--gray)'}}>Abhi koi review nahi — pehle aap likhein! <span aria-hidden="true">✍️</span></p>
             }
+            {rvTotal!=null&&reviews.length>0&&rvTotal>reviews.length&&(
+              <p className="text-[11px] font-poppins text-center mt-4" style={{color:'var(--gray)'}}>Sabse naye {reviews.length} reviews dikh rahe hain — kul {rvTotal} reviews hain.</p>
+            )}
           </div>
         </div>
       </div>

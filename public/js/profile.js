@@ -210,6 +210,47 @@
       try { ({ error: unsetErr } = await unsetOthers()); } catch (e) { unsetErr = e; }
       if (unsetErr) { try { ({ error: unsetErr } = await unsetOthers()); } catch (e) { unsetErr = e; } }
       if (unsetErr) console.error('[RKProfile] saveAddress (unset others):', unsetErr.message);
+    } else if (result) {
+      // Default tick bina save karne par account bina default ke reh
+      // sakta tha: pehla address aise hi save ho jaaye, akela default
+      // edit karke toggle band kar diya jaaye, ya purane data mein pehle
+      // se koi default na ho. Delete wala raasta naya default bana kar
+      // ye invariant rakhta hai, save wala nahi rakhta tha. Address
+      // confirm save hone ke BAAD dekho: koi default hai to kuch mat
+      // chhedo, na ho to yahi saved address default bane. Check/promote
+      // fail ho to ek retry; phir bhi fail ho to saved address hi wapas
+      // karo (null dene par caller dobara save karke duplicate bana
+      // dega) — default Set Default button se baad mein bhi ban sakta hai.
+      const ensureDefault = async () => {
+        const { data: defaults, error: defaultErr } = await getDB()
+          .from('addresses')
+          .select('id')
+          .eq('user_id', userId)
+          .eq('is_default', true)
+          .limit(1);
+        if (defaultErr) throw defaultErr;
+        if (defaults && defaults.length) return null;
+        const { data: promoted, error: promoteErr } = await getDB()
+          .from('addresses')
+          .update({ is_default: true, updated_at: new Date().toISOString() })
+          .eq('id', result.id)
+          .eq('user_id', userId)
+          .select()
+          .single();
+        if (promoteErr) throw promoteErr;
+        return promoted;
+      };
+      try {
+        const promoted = await ensureDefault();
+        if (promoted) result = promoted;
+      } catch (e) {
+        try {
+          const promoted = await ensureDefault();
+          if (promoted) result = promoted;
+        } catch (e2) {
+          console.error('[RKProfile] saveAddress (ensure default):', e2 && e2.message);
+        }
+      }
     }
 
     return result;
