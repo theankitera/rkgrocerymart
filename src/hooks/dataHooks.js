@@ -101,6 +101,12 @@ export function useProducts(options={}){
   const [products,setProducts]=useState([]);
   const [loading,setLoading]=useState(true);
   const [total,setTotal]=useState(0);
+  // Header ka "X Products / X in stock" asal products ginata hai;
+  // total pagination/filter-sheet ke liye pack-cards ki ginti hai
+  // (fullList mein) — dono ek hi number se bolne par sort/filter
+  // badalte hi header ki ginti badal jaati thi (10 products par
+  // "16 in stock"). Isliye productTotal alag rakha hai.
+  const [productTotal,setProductTotal]=useState(0);
   const [error,setError]=useState(false);
   const instanceId=useRef(Math.random().toString(36).slice(2)).current;
   // BUG FIX: stale-response guard — search/category jaldi badalne par purana
@@ -161,7 +167,7 @@ export function useProducts(options={}){
       // maujooda list hi rakho; params badle hon to purani (galat
       // category/search wali) list mat dikhao — khaali + error flag, taaki
       // UI sachcha message aur Dobara try button dikha sake.
-      if(key!==lastOkKey.current){setProducts([]);setTotal(0);}
+      if(key!==lastOkKey.current){setProducts([]);setTotal(0);setProductTotal(0);}
       setError(true);setLoading(false);return;
     }
     lastOkKey.current=key;setError(false);
@@ -194,8 +200,11 @@ export function useProducts(options={}){
       }
       setProducts(list.slice(from,from+pageSize));
       setTotal(list.length);
+      setProductTotal(new Set(list.map(p=>p.id)).size);
     }else{
-      setProducts(enrichedAll);setTotal(Math.max(0,(count||0)-hiddenRemoved));
+      setProducts(enrichedAll);
+      const t=Math.max(0,(count||0)-hiddenRemoved);
+      setTotal(t);setProductTotal(t);
     }
     setLoading(false);
   },[categoryId,featured,search,page,pageSize,sort,inStockOnly,accessTick]);
@@ -207,7 +216,7 @@ export function useProducts(options={}){
       .subscribe();
     return()=>supabase.removeChannel(ch);
   },[fetch]);
-  return{products,loading,error,total,totalPages:Math.ceil(total/pageSize),refetch:fetch};
+  return{products,loading,error,total,productTotal,totalPages:Math.ceil(total/pageSize),refetch:fetch};
 }
 
 // BUG FIX (Critical #1): Admin Settings page (UPI ID, shop name, contact, timings)

@@ -318,17 +318,23 @@ function OrdersTab({ state, showToast, setState }) {
     if(loadingMoreRef.current)return;
     const keyboardClick=e?.detail===0;
     const prevLen=state.orders.length;
+    // Tab badalne par OrdersTab unmount hota hai aur orderLimit 25 par
+    // reset ho jaata hai, lekin parent ke state.orders mein load kiye
+    // hue saare orders rehte hain — limit(orderLimit+25) tab peeche
+    // chala jaata tha aur dikh rahe orders list se gayab ho jaate the.
+    // Limit hamesha asal loaded count se aage rakho.
+    const nextLimit=Math.max(orderLimit,prevLen)+25;
     loadingMoreRef.current=true;
     setLoadingMore(true);
     try{
-      const {data,error}=await supabase.from('orders').select('*').neq('status','pending_payment').eq('user_id',state.user?.id).order('created_at',{ascending:false}).limit(orderLimit+25);
+      const {data,error}=await supabase.from('orders').select('*').neq('status','pending_payment').eq('user_id',state.user?.id).order('created_at',{ascending:false}).limit(nextLimit);
       // Fetch fail par pehle kuch hota hi nahi tha — button chup-chaap wapas
       // aa jaata tha, customer ko lagta tha aur orders hain hi nahi.
       if(error||!data){ showToast('Aur orders load nahi hue — internet check karke dobara try karein'); return; }
       if(setState)setState(prev=>({...prev,orders:data}));
-      setOrderLimit(orderLimit+25);
+      setOrderLimit(nextLimit);
       const total=state.orderStats?.total;
-      if(keyboardClick&&(data.length<orderLimit+25||(total!=null&&data.length>=total))){
+      if(keyboardClick&&(data.length<nextLimit||(total!=null&&data.length>=total))){
         pendingRowFocusRef.current=prevLen;
         // Nayi row aayi hi na ho to length badlegi nahi aur effect chalega
         // nahi — pending atka na rahe, warna baad ka orders change focus
@@ -796,7 +802,7 @@ function AddressesTab({ state, setState, showToast }) {
 
   return (
     <>
-      <Card title={state.loadErrors?.addresses?'Saved Addresses':`Saved Addresses (${state.addresses.length})`} icon="📍" action={<CardActionBtn dataAttr="data-addr-add" onClick={()=>{ if(!addrBusyRef.current) setForm({}); }} disabled={addrBusy}>+ Add New</CardActionBtn>} noBody>
+      <Card title={state.loadErrors?.addresses?'Saved Addresses':`Saved Addresses (${state.addresses.length})`} icon="📍" action={<CardActionBtn dataAttr="data-addr-add" onClick={()=>{ if(!addrBusyRef.current){ setForm({}); setAddrErrField(''); } }} disabled={addrBusy}>+ Add New</CardActionBtn>} noBody>
         {state.addresses.length
           ? state.addresses.map((a,idx)=>(
             <div key={a.id} className="flex gap-3 items-start px-4 md:px-5 py-3.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
@@ -808,7 +814,7 @@ function AddressesTab({ state, setState, showToast }) {
                 </div>
                 <div className="text-[11px] font-poppins leading-snug" style={{color:'var(--gray)'}}>{a.line1}{a.line2?', '+a.line2:''}<br/>{a.city}{a.pincode?' - '+a.pincode:''}</div>
                 <div className="flex gap-1.5 mt-2 flex-wrap">
-                  <button data-addr-edit onClick={()=>{ if(!addrBusyRef.current) setForm({...a}); }} aria-disabled={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--tint-blue-bg)',color:'var(--tint-blue-text)'}}><span aria-hidden="true">✏️</span> Edit</button>
+                  <button data-addr-edit onClick={()=>{ if(!addrBusyRef.current){ setForm({...a}); setAddrErrField(''); } }} aria-disabled={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--tint-blue-bg)',color:'var(--tint-blue-text)'}}><span aria-hidden="true">✏️</span> Edit</button>
                   <button onClick={e=>deleteAddr(a.id,idx,e)} aria-disabled={addrBusy} aria-busy={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--tint-red-bg)',color:'var(--red)'}}><span aria-hidden="true">🗑️</span> Delete</button>
                   {!a.is_default&&<button onClick={e=>setDefault(a.id,idx,e)} aria-disabled={addrBusy} aria-busy={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--primary-light)',color:'var(--primary)'}}><span aria-hidden="true">✓</span> Set Default</button>}
                 </div>
@@ -817,7 +823,7 @@ function AddressesTab({ state, setState, showToast }) {
           ))
           : state.loadErrors?.addresses
             ? <LoadErrorState title="Addresses load nahi hue"/>
-            : <EmptyState icon="📍" title="Koi address nahi" sub="Delivery ke liye address add karo" cta="+ Add Address" onCta={()=>{ if(!addrBusyRef.current) setForm({}); }} ctaDisabled={addrBusy}/>}
+            : <EmptyState icon="📍" title="Koi address nahi" sub="Delivery ke liye address add karo" cta="+ Add Address" onCta={()=>{ if(!addrBusyRef.current){ setForm({}); setAddrErrField(''); } }} ctaDisabled={addrBusy}/>}
       </Card>
 
       {form!==null && (
@@ -1659,16 +1665,26 @@ function SettingsTab({ switchTab, user, showToast }) {
   // hi lagta hai; state sirf disabled dikhane ke liye hai.
   const notifBusyRef = useRef(false);
   useEffect(()=>{
-    if(!window.RKPush) return;
+    if(!window.RKPush||!user) return;
     (async()=>{
       try{
         if(typeof window.RKPush.isSupported==='function'&&!window.RKPush.isSupported()) return;
         const reg=await navigator.serviceWorker?.getRegistration();
         const sub=reg?await reg.pushManager.getSubscription():null;
-        if(sub) setNotifOn(true);
-      }catch(_){/* ignore */}
+        if(!sub) return;
+        // Browser subscription hona hi kaafi nahi — push DB row ke
+        // user_id par jaata hai. Ek hi phone par account badla ho to
+        // row purane account ki rehti thi: toggle ON dikhta tha lekin
+        // naye account ke push kabhi nahi aate the aur purane ke aate
+        // rehte the. Permission pehle se granted hai (prompt nahi
+        // aayega), isliye wahi save() upsert chala kar row current
+        // user se sync karo; safal ho tabhi ON dikhao, fail par OFF
+        // hi sach hai (customer khud ON karke dobara try kar sakta hai).
+        await window.RKPush.save(user.id);
+        setNotifOn(true);
+      }catch(_){/* toggle OFF hi rahega — jhootha ON nahi */}
     })();
-  },[]);
+  },[user]);
   async function toggleNotif(){
     if(notifBusyRef.current)return;
     if(!window.RKPush){showToast('Notifications setup nahi hua — page refresh karein');return;}
@@ -1815,6 +1831,16 @@ export default function AccountPage() {
 
   function switchTab(tab) {
     setActiveTab(tab);
+    // URL ka ?tab= bhi sync karo (home hash wala hi niyam): tab sirf
+    // khulte samay padha jaata tha, isliye ?tab=addresses se aakar
+    // Wishlist kholne par refresh phir Addresses par le jaata tha aur
+    // bina param ke refresh Overview par gira deta tha. replaceState
+    // se history spam nahi; baaki param/hash waisa hi.
+    try{
+      const u=new URL(window.location.href);
+      if(tab==='overview')u.searchParams.delete('tab');else u.searchParams.set('tab',tab);
+      window.history.replaceState(null,'',u);
+    }catch(e){}
     window.scrollTo({top:0,behavior:'smooth'});
   }
 

@@ -495,6 +495,12 @@
     // to queue/drop-stale naye account ke naam par na jaaye.
     const uid = _userId;
     _cart = _cart.filter(i => lineKey(i) !== key);
+    // Screen ko turant khabar do — pehle notify DB delete (aur usse
+    // pehle chain mein lage dheeme writes) ke baad hota tha, isliye
+    // logged-in customer ko hataya item drawer/badge/total mein kai
+    // second dikhta rehta tha aur woh dobara-dobara dabata tha.
+    // add/qty pehle se turant notify karte hain. DB ka kram waisa hi.
+    notify(_cart);
     if (uid) {
       // Write chain se — isse pehle laga dheema add/qty upsert pehle land
       // hoga, delete uske baad, taaki hataya item DB mein wapas na bane.
@@ -524,6 +530,7 @@
   async function clearCart() {
     const uid = _userId; // dheema dbClear ke beech account badle to queue purane account ki hi rahe
     _cart = [];
+    notify(_cart); // remove wala hi kaaran — badge/drawer turant saaf dikhe, DB clear chain mein baad mein land hoga
     if (uid) {
       // Write chain se — pehle lage dheeme upsert pehle land honge, clear
       // unke baad, taaki order ke baad saaf kiya cart DB mein wapas na bane.

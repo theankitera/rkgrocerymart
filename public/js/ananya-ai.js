@@ -250,6 +250,14 @@
     supabase:      null,
     initialized:   false,
     historyLoaded: false,
+    // Chat ready-state: widget pehle ban jaata hai, Supabase/session/
+    // history baad mein load hota hai. Us beech bheja pehla message
+    // saveMessage mein chup-chaap gir jaata tha (supabase/sessionId
+    // null) aur history naye message ke NEECHE aa jaati thi. sendMessage
+    // in promises ka intezaar karta hai (timeout ke saath).
+    readyPromise:   null,
+    resolveReady:   null,
+    historyPromise: null,
     realtimeChannel: null,
     pendingController: null,
     lastFailedText: null,
@@ -740,7 +748,7 @@
         // Our own user/bot messages are already appended locally the
         // moment they're sent, so re-rendering them here would duplicate.
         if (m.role === 'admin') {
-          appendMessage('bot', m.content, { senderLabel: '🛡️ Support Agent' });
+          appendMessage('bot', m.content, { senderLabel: '🛡️ Support Agent', createdAt: m.created_at });
         }
       })
       .subscribe();
@@ -867,10 +875,27 @@
   /* ══════════════════════════════════════════
      RENDER HELPERS
   ══════════════════════════════════════════ */
-  function timeStr() {
-    return new Date().toLocaleTimeString('en-IN', {
+  function timeStr(value) {
+    // History restore par asal created_at do — bina value ke abhi ka
+    // samay (live message). Pehle restore hue saare purane message
+    // par page khulne ka time chipak jaata tha, admin ka kal wala
+    // jawab bhi abhi aaya hua lagta tha. Aaj se purana ho to date
+    // bhi dikhao, warna kal 9pm aur aaj 9pm ek jaise lagenge.
+    // Galat date par khaali rakho, jhootha 'abhi' mat dikhao.
+    const d = value ? new Date(value) : new Date();
+    if (isNaN(d.getTime())) return '';
+    const time = d.toLocaleTimeString('en-IN', {
       hour: '2-digit', minute: '2-digit', hour12: true,
     });
+    const now = new Date();
+    const sameDay = d.getFullYear() === now.getFullYear()
+      && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    if (sameDay) return time;
+    const date = d.toLocaleDateString('en-IN', {
+      day: 'numeric', month: 'short',
+      ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}),
+    });
+    return `${date}, ${time}`;
   }
 
   // FEATURE: har user message ke saath uska DP dikhana — logged-in
@@ -938,7 +963,7 @@
 
     const timeEl = document.createElement('span');
     timeEl.className = 'ananya-msg-time';
-    timeEl.textContent = timeStr();
+    timeEl.textContent = timeStr(opts.createdAt);
     meta.appendChild(timeEl);
 
     if (role === 'user') {
@@ -1035,6 +1060,26 @@
     if (input && input.value.trim() === rawText) { input.value = ''; input.style.height = 'auto'; }
 
     document.querySelector('.ananya-retry-row')?.remove();
+
+    // Ready-state ka intezaar: session/history load hone se pehle bheja
+    // message DB mein save nahi hota tha aur history uske neeche aa
+    // jaati thi. Typing dikhakar ruko (zyada se zyada 10s — uske baad
+    // purana raasta, chat atki nahi rahegi), phir bubble + save.
+    if (state.readyPromise || state.historyPromise) {
+      state.isTyping = true;
+      showTyping();
+      try {
+        await Promise.race([
+          Promise.all([state.readyPromise, state.historyPromise].filter(Boolean)),
+          new Promise(r => setTimeout(r, 10000)),
+        ]);
+      } catch (e) { /* ready fail par bhi message bhejna hai */ }
+      removeTyping();
+      state.isTyping = false;
+      // Intezaar ke dauraan session invalid nikla ho to gate dikhao,
+      // message bina login ke aage mat bhejo.
+      if (!state.userId) { applyAuthGate(); return; }
+    }
 
     appendMessage('user', text);
     saveMessage('user', text);
@@ -1364,7 +1409,8 @@
     // Guests dekhte hain sirf login-gate (koi history load karne ki zaroorat nahi).
     if (!state.historyLoaded && state.userId) {
       state.historyLoaded = true;
-      loadInitialConversation();
+      state.historyPromise = loadInitialConversation()
+        .then(() => { state.historyPromise = null; });
     }
 
     setTimeout(() => document.getElementById('ananya-input')?.focus(), 420);
@@ -1413,7 +1459,9 @@
       history.forEach(m => appendMessage(
         m.role === 'assistant' ? 'bot' : m.role === 'admin' ? 'bot' : 'user',
         m.content,
-        m.role === 'admin' ? { senderLabel: '🛡️ Support Agent' } : {}
+        m.role === 'admin'
+          ? { senderLabel: '🛡️ Support Agent', createdAt: m.created_at }
+          : { createdAt: m.created_at }
       ));
       if (msgsEl) msgsEl.setAttribute('aria-live', 'polite');
       return;
@@ -1525,7 +1573,30 @@
   async function init() {
     if (state.initialized) return;
     const enabled = await isAiEnabled();
-    if (!enabled) { return; } // admin ne assistant band kiya hua hai — widget mount hi mat karo
+    if (!enabled) {
+      // Admin ne assistant band kiya hai — floating widget mount mat karo.
+      // Lekin support page (inline mode) par mobile CSS header/contact/FAQ
+      // sab chhupa kar sirf #ananya-inline ko 100vh deta hai, isliye wahan
+      // khaali safed screen aa jaati thi — na WhatsApp, na call, na home.
+      // Inline box mein chhota fallback dikhao (number Admin settings se
+      // sync karke, taaki badla hua number bhi sahi aaye).
+      const inlineBox = document.getElementById('ananya-inline');
+      if (inlineBox) {
+        await syncShopInfo();
+        const wa = CONFIG.whatsappNumber;
+        const phone = CONFIG.storeInfo.phone;
+        inlineBox.innerHTML =
+          '<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px 22px;text-align:center;font-family:inherit">' +
+          '<div style="font-size:44px" aria-hidden="true">💬</div>' +
+          '<p style="margin:0;font-size:17px;font-weight:800">RK Mart Assistant abhi band hai</p>' +
+          '<p style="margin:0;font-size:14px;line-height:1.55;opacity:.75">Koi baat nahi — WhatsApp ya call par humse seedha baat karein, hum madad karenge.</p>' +
+          '<a href="https://wa.me/' + wa + '?text=Namaste!%20RK%20Grocery%20Mart%20se%20help%20chahiye." target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 22px;border-radius:12px;background:#D32F2F;color:#fff;font-weight:800;font-size:14px;text-decoration:none">💬 WhatsApp karein</a>' +
+          '<a href="tel:+91' + phone10(phone) + '" style="font-size:14px;font-weight:700;color:#D32F2F;text-decoration:none">📞 Call karein: ' + phone + '</a>' +
+          '<a href="index.html" style="font-size:13px;font-weight:600;opacity:.7;text-decoration:none">🏠 Home par wapas jayein</a>' +
+          '</div>';
+      }
+      return;
+    }
     state.initialized = true;
     await syncShopInfo();
 
@@ -1538,27 +1609,42 @@
       state.accessToken = storedSession.access_token || null;
     }
 
+    // Widget bante hi customer type kar sakta hai, lekin Supabase/
+    // session/history abhi load ho raha hota hai — sendMessage is
+    // promise ka intezaar karega taaki pehla message save ho aur
+    // history uske upar hi aaye.
+    state.readyPromise = new Promise(r => { state.resolveReady = r; });
+
     buildWidget();
     bindEvents();
     applyTheme();
     setupViewportFix();
     applyAuthGate();
 
-    await loadSupabaseLib();
-    await initSupabase();
-    if (state.userId) {
-      await getOrCreateSession();
-      subscribeToAdminReplies();
-    }
-    applyAuthGate();
+    try {
+      await loadSupabaseLib();
+      await initSupabase();
+      if (state.userId) {
+        await getOrCreateSession();
+        subscribeToAdminReplies();
+      }
+      applyAuthGate();
 
-    // Inline (support page) mode: panel pehle se khula hai, openWidget()
-    // kabhi call nahi hota — isliye history/welcome yahin load karo, warna
-    // logged-in user ko hamesha khaali chat dikhta tha. Guests ko sirf
-    // login-gate dikhta hai, unke liye kuch load nahi karna.
-    if (document.getElementById('ananya-inline') && state.userId && !state.historyLoaded) {
-      state.historyLoaded = true;
-      loadInitialConversation();
+      // Inline (support page) mode: panel pehle se khula hai, openWidget()
+      // kabhi call nahi hota — isliye history/welcome yahin load karo, warna
+      // logged-in user ko hamesha khaali chat dikhta tha. Guests ko sirf
+      // login-gate dikhta hai, unke liye kuch load nahi karna.
+      if (document.getElementById('ananya-inline') && state.userId && !state.historyLoaded) {
+        state.historyLoaded = true;
+        state.historyPromise = loadInitialConversation()
+          .then(() => { state.historyPromise = null; });
+        await state.historyPromise;
+      }
+    } finally {
+      // Kuch bhi fail ho, intezaar kar raha send atka na rahe.
+      if (state.resolveReady) state.resolveReady();
+      state.readyPromise = null;
+      state.resolveReady = null;
     }
 
     // Floating-mode behaviours (auto-open after login / first visit) only make

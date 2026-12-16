@@ -60,7 +60,9 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   const disc=calcDiscount(price,mrp);
   const oos=stockQty<=0;
   const atMax=inC&&typeof stockQty==='number'&&inC.qty>=stockQty;
-  const savings=mrp&&mrp>price?mrp-price:0;
+  // Card wala hi niyam: bachat round karke dikhao — decimal daam par
+  // bina round ke "Save ₹20.010000000000005" jaisa float kachra dikhta tha.
+  const savings=mrp&&price&&Number(mrp)>Number(price)?Math.round(Number(mrp)-Number(price)):0;
   // Pack ka MRP na ho to cart line mein main pack ka MRP mat daalo (card
   // jaisa hi niyam) — detail koi discount nahi dikhata, purana payload
   // product.original_price lekar cart mein jhoothi/ulti bachat daal deta
@@ -409,12 +411,29 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
               ?<span className="text-xs font-bold font-poppins" style={{color:'var(--red)'}}><span aria-hidden="true">⚠️</span> Out of Stock</span>
               :<span className="text-xs font-bold font-poppins" style={{color:'var(--primary)'}}><span aria-hidden="true">✓</span> In Stock ({stockQty} left)</span>
             }
+            {/* Card wala hi sandesh: stock-max par + chup-chaap band hota
+                tha, wajah kahin nahi dikhti thi (toast guard tak jaata hi
+                nahi). oos par Out of Stock pehle se wajah hai. */}
+            {atMax&&!oos&&<div role="status" className="text-xs font-bold font-poppins mt-1" style={{color:'var(--red)'}}>Sirf {stockQty} stock mein hai — saara cart mein hai</div>}
           </div>
 
+          {/* ❤️ Wishlist heart — card par heart tha lekin khule product
+              par nahi; wishlist ke liye wapas list mein card dhoondhna
+              padta tha. Wahi toggleWishlist/aria pattern jo PCard ka hai. */}
+          {onWishlist&&(
+            <button onClick={()=>onWishlist(product)} aria-pressed={!!(wishlistIds&&wishlistIds.has(product.id))}
+              aria-label={(wishlistIds&&wishlistIds.has(product.id))?`${ariaName} wishlist se hatao`:`${ariaName} wishlist mein jodo`}
+              className="mt-3 mr-2 inline-flex items-center gap-1.5 text-xs font-bold font-poppins rounded-xl px-3.5 py-2 transition-colors"
+              style={(wishlistIds&&wishlistIds.has(product.id))
+                ?{background:'var(--tint-red-bg)',color:'var(--tint-red-text)',border:'1.5px solid var(--tint-red-border)'}
+                :{background:'var(--light)',color:'var(--gray)',border:'1.5px solid var(--border)'}}>
+              <span aria-hidden="true">{(wishlistIds&&wishlistIds.has(product.id))?'❤️':'🤍'}</span> {(wishlistIds&&wishlistIds.has(product.id))?'Wishlist mein hai':'Wishlist mein jodo'}
+            </button>
+          )}
           {/* 🔔 Price-drop / back-in-stock alert toggle (oos ho to bhi dikhta hai) */}
           {onToggleAlert&&(
             <button onClick={()=>onToggleAlert(product)} aria-pressed={!!alerted}
-              className="mt-3 flex items-center gap-1.5 text-xs font-bold font-poppins rounded-xl px-3.5 py-2 transition-colors"
+              className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold font-poppins rounded-xl px-3.5 py-2 transition-colors"
               style={alerted
                 ?{background:'var(--tint-yellow-bg)',color:'var(--tint-yellow-text)',border:'1.5px solid var(--tint-yellow-border)'}
                 :{background:'var(--light)',color:'var(--gray)',border:'1.5px solid var(--border)'}}>
@@ -556,6 +575,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
             <div className="font-extrabold font-poppins text-base" style={{color:'var(--primary)'}}>₹{price}</div>
             {mrp&&mrp>price&&
               <div className="text-[10px] font-poppins line-through" style={{color:'var(--gray)'}}>₹{mrp}</div>}
+            {atMax&&!oos&&<div role="status" className="text-[10px] font-bold font-poppins" style={{color:'var(--red)'}}>Sirf {stockQty} stock mein hai</div>}
           </div>
         </div>
       )}

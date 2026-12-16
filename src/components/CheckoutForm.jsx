@@ -169,8 +169,15 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   // Is order par max kitne points use ho sakte hain (subtotal − coupon tak) —
   // server bhi yahi cap karta hai, taaki chhote order par saare points na burn hon.
   const maxRewardPts=Math.min(rewardBalance,Math.max(0,Math.floor((cartTotal-couponDiscount)*10)));
-  // Cart/coupon badalne par applied points naye max se zyada na rahein.
-  useEffect(()=>{setRewardApplied(prev=>Math.min(prev,maxRewardPts));},[maxRewardPts]);
+  // Stepper/Apply All sirf 100 ke step mein points lagata hai, isliye
+  // dikhaya jaane wala max bhi wahi ho jo asal mein lag sakta hai —
+  // pehle 199 pts par header '199 pts = ₹19' bolta tha lekin sirf
+  // 100 pts (₹10) hi lag sakte the, jhootha vaada lagta tha.
+  const usableRewardPts=Math.floor(maxRewardPts/100)*100;
+  // Cart/coupon badalne par applied points naye usable max se zyada na
+  // rahein aur 100 ke multiple mein hi rahein (clamp pehle 150 jaisi
+  // beech ki value bhej deta tha jo stepper se kabhi banti hi nahi).
+  useEffect(()=>{setRewardApplied(prev=>Math.min(Math.floor(prev/100)*100,usableRewardPts));},[usableRewardPts]);
   useEffect(()=>{
     let active=true;
     (async()=>{
@@ -225,7 +232,14 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     if(fromKeyboard)requestAnimationFrame(()=>{if(document.activeElement===document.body)document.querySelector('[data-coupon-remove]')?.focus();});
     }finally{couponBusyRef.current=false;}
   };
-  const handleRemoveCoupon=()=>{setAppliedCoupon(null);setCouponCode('');setCouponError('');};
+  const handleRemoveCoupon=(fromKeyboard)=>{setAppliedCoupon(null);setCouponCode('');setCouponError('');
+    // Keyboard se ✕ dabane par button DOM se hat jaata hai aur focus body
+    // par gir jaata tha — naya coupon likhne ke liye Tab phir se ghumana
+    // padta tha. Apply wala hi niyam: sirf keyboard par, aur focus body
+    // par gira ho tabhi, wapas coupon input par le jaao. Mouse/touch par
+    // focus nahi le jaate taaki mobile keyboard apne aap na khule.
+    if(fromKeyboard)requestAnimationFrame(()=>{if(document.activeElement===document.body)document.querySelector('[data-coupon-input]')?.focus();});
+  };
   // Checkout khula rehte account badal jaaye (logout ya dusra login) to
   // purane account ka naam/phone, saved address list/selection, bhara
   // naya-address form, coupon aur reward points screen par reh jaate
@@ -521,9 +535,13 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     setPhoneTouched(true);
     setNameTouched(true);
     setOrderError('');
+    // Naam/phone par focus pehle se jaata tha, payment/address par sirf
+    // toast aata tha — lambi checkout page par customer ko khud dhoondhna
+    // padta tha galti kahan hai, keyboard/screen-reader par focus Order
+    // button par hi atka rehta tha. Ab teeno par wahi focus pattern.
     if(!isValidPersonName(f.name)){showToast(f.name.trim()?'Sahi naam daalein — sirf ank/symbol nahi chalega!':'Naam zaroori hai!');document.getElementById('co-name')?.focus();return;}
     if(!isPhoneValid){showToast('Sahi 10-digit mobile number daalein!');document.getElementById('co-phone')?.focus();return;}
-    if(!pay){showToast('Payment method chunein!');return;}
+    if(!pay){showToast('Payment method chunein!');document.querySelector('[data-co-pay]')?.focus();return;}
     // Naya-address form khula ho aur usmein kuch bhara ho to order roko:
     // pehle handlePlaceOrder sirf selectedAddr dekhta tha, isliye customer
     // naya (Office) address bharkar Save dabaye bina Order Confirm daba de
@@ -536,7 +554,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
       document.querySelector('[data-co-addr-save]')?.focus();
       return;
     }
-    if(!selectedAddr){showToast('Delivery address chunein ya add karein!');return;}
+    if(!selectedAddr){showToast('Delivery address chunein ya add karein!');(document.querySelector('[data-co-addr-option]')||document.querySelector('[data-co-addr-add]'))?.focus();return;}
     // Purana saved address (validation se pehle ka) city/pincode bina ya
     // galat ho sakta hai — checkout use dobara check hi nahi karta tha,
     // isliye order khaali city ke saath jaata tha aur orders.js uski jagah
@@ -548,6 +566,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     if(!String(selectedAddr.line1||'').trim()||!isValidPlaceText(selectedAddr.city)||!/^[1-9]\d{5}$/.test(String(selectedAddr.pincode||'').trim())){
       showToast('Selected address adhoora hai (city/pincode sahi nahi) — naya address add karke order karein.');
       setShowNewForm(true);
+      requestAnimationFrame(()=>document.getElementById('addr-line1')?.focus());
       return;
     }
     // Minimum sirf Admin settings se; value na aayi ho to hardcoded number par
@@ -645,7 +664,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
         <div className="mt-2.5 pt-2 " style={{borderTop:'1px dashed var(--border)'}}>
           {!appliedCoupon?(
             <div className="flex gap-2">
-              <input className="flex-1 min-w-0 px-3 py-2 rounded-xl text-xs font-poppins outline-none" style={inputStyle} placeholder="Coupon code" name="coupon" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="go" aria-label="Coupon code" aria-invalid={couponError?true:undefined} aria-describedby={couponError?'co-coupon-error':undefined} value={couponCode} onChange={e=>{setCouponCode(e.target.value.toUpperCase());setCouponError('');}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();handleApplyCoupon(true);}}}/>
+              <input className="flex-1 min-w-0 px-3 py-2 rounded-xl text-xs font-poppins outline-none" style={inputStyle} placeholder="Coupon code" name="coupon" data-coupon-input autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="go" aria-label="Coupon code" aria-invalid={couponError?true:undefined} aria-describedby={couponError?'co-coupon-error':undefined} value={couponCode} onChange={e=>{setCouponCode(e.target.value.toUpperCase());setCouponError('');}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();handleApplyCoupon(true);}}}/>
               <button type="button" className="addr-add-btn px-3.5 rounded-xl text-xs font-bold font-poppins flex-shrink-0" style={{background:'var(--primary-light)',color:'var(--primary-dark)',width:'auto',flexShrink:0}} aria-disabled={couponChecking||!couponCode.trim()} aria-busy={couponChecking} onClick={e=>handleApplyCoupon(e.detail===0)}>{couponChecking?'...':'Apply'}</button>
             </div>
           ):(
@@ -655,17 +674,17 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
                 :couponBelowMin
                 ?<><span aria-hidden="true">🎟️</span> <b>{appliedCoupon.code}</b> — ye coupon ₹{appliedCoupon.min} ya zyada ke order par chalega, abhi discount nahi laga</>
                 :<><span aria-hidden="true">🎟️</span> <b>{appliedCoupon.code}</b> applied — ₹{couponDiscount} OFF</>}</span>
-              <button type="button" data-coupon-remove aria-label="Coupon hatayein" onClick={handleRemoveCoupon} style={{background:'none',border:'none',color:'var(--gray)',cursor:'pointer',padding:'6px 10px',minHeight:40,minWidth:40,margin:'-4px -6px -4px 4px',flexShrink:0}}>✕</button>
+              <button type="button" data-coupon-remove aria-label="Coupon hatayein" onClick={e=>handleRemoveCoupon(e.detail===0)} style={{background:'none',border:'none',color:'var(--gray)',cursor:'pointer',padding:'6px 10px',minHeight:40,minWidth:40,margin:'-4px -6px -4px 4px',flexShrink:0}}>✕</button>
             </div>
           )}
           {couponError&&<div id="co-coupon-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> {couponError}</div>}
         </div>
         {/* Reward points redeem — 100 pts = ₹10 (server-side validated) */}
-        {user&&maxRewardPts>=100&&(
+        {user&&usableRewardPts>=100&&(
           <div className="mt-2 pt-2" style={{borderTop:'1px dashed var(--border)'}}>
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-[10px] font-bold font-poppins uppercase tracking-wide" style={{color:'var(--gray)'}}><span aria-hidden="true">⭐</span> Reward Points</span>
-              <span className="text-[11px] font-poppins font-bold" style={{color:'var(--tint-yellow-text)'}}>{maxRewardPts} pts = ₹{Math.floor(maxRewardPts/10)}</span>
+              <span className="text-[11px] font-poppins font-bold" style={{color:'var(--tint-yellow-text)'}}>{usableRewardPts} pts = ₹{Math.floor(usableRewardPts/10)}</span>
             </div>
             <div className="flex items-center gap-2">
               <button type="button" aria-disabled={rewardApplied<=0} onClick={()=>{if(rewardApplied>0)setRewardApplied(a=>Math.max(0,a-100));}} aria-label="Points kam karo"
@@ -673,14 +692,17 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
               <div className="flex-1 text-center text-xs font-extrabold font-poppins rounded-lg py-2" style={{background:'var(--light)',color:'var(--dark)'}}>
                 {rewardApplied>0?`${rewardApplied} pts (−₹${rewardDiscount})`:'Apply points karo'}
               </div>
-              <button type="button" aria-disabled={rewardApplied+100>maxRewardPts} onClick={()=>{if(rewardApplied+100<=maxRewardPts)setRewardApplied(a=>Math.min(maxRewardPts,a+100));}} aria-label="Points badhao"
-                className={`relative w-9 h-9 rounded-lg font-black text-base after:absolute after:content-[''] after:-inset-1 ${rewardApplied+100>maxRewardPts?'opacity-30':''}`} style={{background:'var(--light)',color:'var(--primary-dark)',border:'1.5px solid var(--border)'}}>+</button>
-              <button type="button" onClick={()=>setRewardApplied(rewardApplied>0?0:Math.floor(maxRewardPts/100)*100)}
+              <button type="button" aria-disabled={rewardApplied+100>usableRewardPts} onClick={()=>{if(rewardApplied+100<=usableRewardPts)setRewardApplied(a=>Math.min(usableRewardPts,a+100));}} aria-label="Points badhao"
+                className={`relative w-9 h-9 rounded-lg font-black text-base after:absolute after:content-[''] after:-inset-1 ${rewardApplied+100>usableRewardPts?'opacity-30':''}`} style={{background:'var(--light)',color:'var(--primary-dark)',border:'1.5px solid var(--border)'}}>+</button>
+              {/* Stepper se kuch points lage hon to bhi 'Apply All' bacha rahe —
+                  pehle rewardApplied>0 par button 'Clear' ban jaata tha, saare
+                  points ek tap mein lagane ka raasta hi nahi bachta tha. */}
+              <button type="button" onClick={()=>setRewardApplied(rewardApplied>=usableRewardPts?0:usableRewardPts)}
                 className="px-3 py-2 rounded-lg text-[11px] font-bold font-poppins" style={{background:'var(--tint-yellow-bg)',color:'var(--tint-yellow-text)',border:'1px solid var(--tint-yellow-border)',minHeight:40,marginTop:-2,marginBottom:-2}}>
-                {rewardApplied>0?'Clear':'Apply All'}
+                {rewardApplied>=usableRewardPts?'Clear':'Apply All'}
               </button>
             </div>
-            <div className="text-[10px] font-poppins mt-1" style={{color:'var(--muted)'}}>100 points = ₹10 discount • Is order par max {maxRewardPts} pts use ho sakte hain</div>
+            <div className="text-[10px] font-poppins mt-1" style={{color:'var(--muted)'}}>100 points = ₹10 discount • Is order par max {usableRewardPts} pts use ho sakte hain</div>
           </div>
         )}
         {rewardLoadError&&(
@@ -779,7 +801,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
             )}
             {addresses.length>0&&<div role="radiogroup" aria-label="Saved address chunein">
             {addresses.map((a,i)=>(
-              <div key={a.id} onClick={()=>{setSelectedAddrId(a.id);setShowNewForm(false);}} role="radio" aria-checked={selectedAddrId===a.id} tabIndex={selectedAddrId===a.id||(!addresses.some(x=>x.id===selectedAddrId)&&i===0)?0:-1} onKeyDown={e=>{if(radioArrowKeys(e))return;if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelectedAddrId(a.id);setShowNewForm(false);}}}
+              <div key={a.id} data-co-addr-option onClick={()=>{setSelectedAddrId(a.id);setShowNewForm(false);}} role="radio" aria-checked={selectedAddrId===a.id} tabIndex={selectedAddrId===a.id||(!addresses.some(x=>x.id===selectedAddrId)&&i===0)?0:-1} onKeyDown={e=>{if(radioArrowKeys(e))return;if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelectedAddrId(a.id);setShowNewForm(false);}}}
                 className="addr-card rounded-xl p-3 mb-2 cursor-pointer"
                 style={{border:`1.5px solid ${selectedAddrId===a.id?'var(--primary)':'var(--border)'}`,background:selectedAddrId===a.id?'var(--primary-light)':'transparent'}}>
                 <div className="flex items-center gap-2">
@@ -824,7 +846,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
       <div className={`co-card ${cardCls}`} style={cardStyle}>
         <div className="co-card-title font-extrabold font-poppins text-sm mb-2.5" style={{color:'var(--dark)'}}><span aria-hidden="true">💳</span> Payment Method</div>
         <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Payment method">
-          <div onClick={()=>setPay('razorpay')} role="radio" aria-checked={pay==='razorpay'} tabIndex={pay==='cod'?-1:0} onKeyDown={e=>{if(radioArrowKeys(e))return;if(e.key==='Enter'||e.key===' '){e.preventDefault();setPay('razorpay');}}} className="rounded-xl p-3 text-center cursor-pointer"
+          <div data-co-pay onClick={()=>setPay('razorpay')} role="radio" aria-checked={pay==='razorpay'} tabIndex={pay==='cod'?-1:0} onKeyDown={e=>{if(radioArrowKeys(e))return;if(e.key==='Enter'||e.key===' '){e.preventDefault();setPay('razorpay');}}} className="rounded-xl p-3 text-center cursor-pointer"
             style={{border:`1.5px solid ${pay==='razorpay'?'var(--primary)':'var(--border)'}`,background:pay==='razorpay'?'var(--primary-light)':'transparent'}}>
             <div className="text-2xl" aria-hidden="true">💳</div>
             <div className="text-xs font-bold font-poppins mt-1" style={{color:'var(--dark)'}}>Online Payment</div>

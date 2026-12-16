@@ -566,7 +566,7 @@ function Footer({shopSettings,onNav}){
   );
 }
 
-function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBannerIdx,bannerWrapRef,bannerHeroRef,handleBannerClick,homeSections,homeLoading,cart,addToCart,updQty,onDetail,cats,catsLoading,catEmoji,sectionProds,sectionProdsReady,sectionProdsError,onRetrySectionProds,featLoading,featuredProds,dbReviews,dbReviewStats,shopSettings,showToast,setPage,onSeeAllShop,onPickCategory,wishlistIds,onWishlist,adStrips,onAdClick}){
+function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBannerIdx,bannerWrapRef,bannerHeroRef,handleBannerClick,homeSections,homeLoading,cart,addToCart,updQty,onDetail,cats,catsLoading,catEmoji,sectionProds,sectionProdsReady,sectionProdsError,onRetrySectionProds,featLoading,featuredProds,dbReviews,dbReviewStats,reviewsLoading,shopSettings,showToast,setPage,onSeeAllShop,onPickCategory,wishlistIds,onWishlist,adStrips,onAdClick}){
   return(
     <div className="max-w-site mx-auto px-2 md:px-8 pt-4 pb-6 md:pb-8">
       {/* Admin Homepage Builder: sections configured order mein + sirf enabled walay */}
@@ -618,7 +618,7 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
           category_sections: cats.filter(c=>!ownCatIds.has(c.id)).map(catRail),
 
           why_choose_us: <WhyChooseUs productCount={sectionProdsReady?Object.values(sectionProds).reduce((s,l)=>s+(l||[]).length,0):0} catCount={cats.length} s={shopSettings}/>,
-          reviews: <CustomerReviews reviews={dbReviews} reviewStats={dbReviewStats}/>,
+          reviews: <CustomerReviews reviews={dbReviews} reviewStats={dbReviewStats} loading={reviewsLoading}/>,
           download_app: <DownloadApp onInstall={()=>openAppDownload(showToast)}/>,
           newsletter: <Newsletter showToast={showToast}/>,
           how_it_works: (
@@ -683,7 +683,7 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
   );
 }
 
-function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,shopIsLoading,shopError,onRetryShop,isSearchActive,searchTotal,searchHasMore,onSearchMore,shopTotal,inStockOnly,setInStockOnly,search,sortBy,setSortBy,cart,addToCart,updQty,onDetail,totalPages,shopPage,setShopPage,onSidebarPick,wishlistIds,onWishlist}){
+function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,shopIsLoading,shopError,onRetryShop,isSearchActive,searchTotal,searchCardTotal,searchHasMore,onSearchMore,shopTotal,inStockOnly,setInStockOnly,search,sortBy,setSortBy,cart,addToCart,updQty,onDetail,totalPages,shopPage,setShopPage,onSidebarPick,wishlistIds,onWishlist}){
   const prods=visibleShopProds;
   const isLoading=shopIsLoading;
   const activeCatName=allCats.find(c=>c.id===activeCatId)?.name||'All Products';
@@ -728,7 +728,7 @@ function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,sh
           }
           {searchHasMore&&(
             <div className="flex justify-center mt-6">
-              <button onClick={onSearchMore} className="text-xs font-bold font-poppins px-4 py-2.5 rounded-xl" style={{border:'1.5px solid var(--primary-dark)',color:'var(--primary-dark)',background:'transparent',minHeight:40}}><span aria-hidden="true">⬇️</span> Aur results dikhayein ({prods.length} of {searchTotal})</button>
+              <button onClick={onSearchMore} className="text-xs font-bold font-poppins px-4 py-2.5 rounded-xl" style={{border:'1.5px solid var(--primary-dark)',color:'var(--primary-dark)',background:'transparent',minHeight:40}}><span aria-hidden="true">⬇️</span> Aur results dikhayein ({prods.length} of {searchCardTotal})</button>
             </div>
           )}
           {/* Ek-akshar search par list useProducts se aati hai (search hook
@@ -853,9 +853,13 @@ function WhyChooseUs({productCount=0,catCount=0,s}){
 }
 
 // ⭐ Customer Reviews — admin-approved reviews (reviews table) only.
+// Loading mein jhootha "koi review nahi" mat dikhao (useReviews ka
+// loading pehle phenk diya jaata tha) aur admin_reply home card par bhi
+// dikhao — data aata tha, map bhi hota tha, render hi nahi hota tha
+// (product detail par pehle se dikhta hai, wahi pattern).
 // #4 fix: fake fallback reviews hata diye — koi approved review nahi hai to
 // khaali state dikhta hai (nakli review dikhana galat hai).
-function CustomerReviews({reviews=[],reviewStats=null}){
+function CustomerReviews({reviews=[],reviewStats=null,loading=false}){
   // Heading ka average/count kul approved reviews par bane (reviewStats),
   // sirf dikh rahe naye 12 par nahi; stats na mile to purana list hisaab.
   const realAvg = reviewStats?.avg ?? (reviews.length
@@ -870,8 +874,10 @@ function CustomerReviews({reviews=[],reviewStats=null}){
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-base md:text-xl font-bold font-poppins" style={{color:'var(--dark)'}}>Kya Kehte Hain <span style={{color:'var(--primary)'}}>Hamare Customers?</span></h2>
         </div>
-        <div className="rounded-2xl p-5 text-center text-sm font-poppins" style={{background:'var(--card-bg)',color:'var(--muted)',boxShadow:'0 2px 10px rgba(0,0,0,0.06)'}}>
-          <span aria-hidden="true">⭐</span> Abhi tak koi review nahi hai — pehla order karein aur apna experience share karein!
+        <div className="rounded-2xl p-5 text-center text-sm font-poppins" style={{background:'var(--card-bg)',color:'var(--muted)',boxShadow:'0 2px 10px rgba(0,0,0,0.06)'}} role={loading?'status':undefined} aria-live={loading?'polite':undefined}>
+          {loading
+            ?<>Reviews load ho rahe hain…</>
+            :<><span aria-hidden="true">⭐</span> Abhi tak koi review nahi hai — pehla order karein aur apna experience share karein!</>}
         </div>
       </div>
     );
@@ -889,6 +895,12 @@ function CustomerReviews({reviews=[],reviewStats=null}){
           <div key={r.name+idx} className="rounded-2xl p-4 md:p-5" style={{background:'var(--card-bg)',boxShadow:'0 2px 10px rgba(0,0,0,0.06)'}}>
             <div className="text-[#B45309] text-sm tracking-tight" role="img" aria-label={`5 mein se ${r.stars} star rating`}>{"★★★★★".slice(0,r.stars)}{"☆".repeat(5-r.stars)}</div>
             <p className="mt-2.5 text-xs md:text-[13px] font-poppins leading-relaxed" style={{color:'var(--text)'}}>“{r.text}”</p>
+            {r.reply&&(
+              <div className="rounded-xl px-3 py-2.5 mt-2.5" style={{background:'var(--primary-light)'}}>
+                <p className="text-[10px] font-bold font-poppins" style={{color:'var(--primary-dark)'}}><span aria-hidden="true">🛡️</span> Store ka reply:</p>
+                <p className="text-xs font-poppins mt-0.5" style={{color:'var(--text)'}}>{r.reply}</p>
+              </div>
+            )}
             <div className="mt-3 flex items-center gap-2">
               <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{background:'linear-gradient(135deg,var(--primary),var(--accent-pink))'}}>{r.name[0]}</div>
               <div>
@@ -1616,6 +1628,9 @@ export default function App(){
       // Legal/info pages bhi deep-link ho sakte hain (index.html#about etc.)
       const legalHash=h.replace('#','');
       if(['about','privacy','terms','shipping'].includes(legalHash)) setPage(legalHash);
+      // Khaali/#home hash matlab home — pehle kuch nahi hota tha, isliye
+      // #about se home aakar refresh karne par phir About khul jaata tha.
+      if(h===''||h==='#home') setPage('home');
     };
     applyHash();
     // PWA Cart shortcut purane installed manifest se ?action=cart par aata
@@ -1633,6 +1648,22 @@ export default function App(){
     window.addEventListener('hashchange',applyHash);
     return()=>window.removeEventListener('hashchange',applyHash);
   },[]);
+
+  // In-app navigation par hash bhi sync karo — pehle hash sirf padha
+  // jaata tha, likha kabhi nahi: #about se home aane par URL mein
+  // #about reh jaata tha (refresh par phir About), aur footer se
+  // Privacy kholne par URL waisa hi rehta tha (refresh par home).
+  // Sirf hash-routed page (home/shop/legal) sync hote hain; detail/
+  // checkout/success par hash jaisa hai waisa rehta hai. replaceState
+  // hai isliye hashchange loop ya history spam nahi banta. Pehla run
+  // chhodo taaki deep-link (#about/#shop) wala page pehle set ho jaaye.
+  const hashSyncFirstRef=useRef(true);
+  useEffect(()=>{
+    if(hashSyncFirstRef.current){hashSyncFirstRef.current=false;return;}
+    const target=page==='home'?'':(['shop','about','privacy','terms','shipping'].includes(page)?'#'+page:null);
+    if(target===null||window.location.hash===target)return;
+    try{window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search+target);}catch(e){}
+  },[page]);
 
   // Esc se cart drawer / filter sheet band karo (keyboard users ke liye).
   // Tab bhi drawer/sheet ke andar hi ghume (focus trap, AuthModal jaisa) —
@@ -1699,14 +1730,20 @@ export default function App(){
   // Shop products (filtered)
   const shopOpts={
     categoryId:activeCatId==='all'?null:activeCatId,
-    search:search.trim().length>=1?search:'',
+    // 1-akshar search par useProducts ko search mat bhejo: isSearchActive
+    // (>1) band rehta hai isliye list useProducts se aati hai, aur uski
+    // or()/ilike query fail hokar "Products load nahi hue" dikha deti thi
+    // (live par "a" search par pakka reproduce hua; 2+ akshar par search
+    // hook ki list aati hai aur ye error chhupa rehta tha). 1 akshar par
+    // aam shop list hi dikhe, dusra akshar type hote hi search chalega.
+    search:search.trim().length>1?search:'',
     page:shopPage,pageSize:24,
     sort:sortBy,
     // Search active ho to list searchResults se aati hai aur wahi filter
     // hoti hai — useProducts ko full-list fetch par mat bhejo.
     inStockOnly:inStockOnly&&search.trim().length<=1,
   };
-  const {products:shopProds,loading:shopLoading,error:shopFetchError,total:shopTotal,totalPages,refetch:refetchShop}=useProducts(shopOpts);
+  const {products:shopProds,loading:shopLoading,error:shopFetchError,total:shopTotal,productTotal:shopProductTotal,totalPages,refetch:refetchShop}=useProducts(shopOpts);
 
   // Module 4: shared derived state for the listing page (desktop + mobile
   // both read from this so sort/filter/search logic isn't duplicated).
@@ -1725,6 +1762,12 @@ export default function App(){
   // Sort/filter poori search list par, phir screen ke liye kaato — warna
   // price sort sirf pehle 40 par lagta tha aur sasta product kat sakta tha.
   const sortedShopProds=sortFilterProds(rawShopProds);
+  // Header "X products / X in stock" asal products ginata hai, pack-
+  // cards nahi — cards ginne par split multi-pack product search/
+  // sort/filter mein kai baar gin jaata tha aur ginti kul products
+  // se zyada dikh sakti thi. Filter-sheet "N results" aur load-more
+  // cards hi gin-te hain, woh screen par dikhne wale results hain.
+  const searchProductTotal=new Set(sortedShopProds.map(p=>p.id)).size;
   const visibleShopProds=isSearchActive?sortedShopProds.slice(0,searchLimit):sortedShopProds;
   const searchHasMore=isSearchActive&&sortedShopProds.length>searchLimit;
   // Customer aakhiri page par ho aur realtime refetch mein products kam
@@ -1745,7 +1788,7 @@ export default function App(){
   const {sections:homeSections,loading:homeLoading}=useHomeSections();
   // Admin Homepage Builder: section order/visibility + approved reviews + live shop settings
   const {sections:homepageSections}=useHomepageConfig();
-  const {reviews:dbReviews,reviewStats:dbReviewStats}=useReviews();
+  const {reviews:dbReviews,reviewStats:dbReviewStats,loading:reviewsLoading}=useReviews();
   const {strips:adStrips}=useAdStrips();
   const {settings:shopSettings}=useShopSettings();
 
@@ -2637,12 +2680,13 @@ export default function App(){
                 </button>
               )}
 
-              <button onClick={()=>setCartOpen(true)} aria-haspopup="dialog" aria-expanded={cartOpen} aria-label={count?`Cart, ${count} items, ₹${total}`:'Cart is empty'}
+              {/* Cart total header/bottom-nav par bhi drawer wala hi round number: decimal daam par bina round ke float kachra (₹79.99×3 = ₹239.96999999999997) dikhta tha aur drawer ke ₹240 se alag bhi tha. */}
+              <button onClick={()=>setCartOpen(true)} aria-haspopup="dialog" aria-expanded={cartOpen} aria-label={count?`Cart, ${count} items, ₹${total.toFixed(0)}`:'Cart is empty'}
                 className="relative flex items-center gap-1.5 px-3 h-9 rounded-xl text-white font-poppins font-bold text-sm after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0"
                 style={{background:`linear-gradient(135deg, var(--primary), var(--primary-dark))`, boxShadow:'0 4px 12px rgba(211,47,47,0.3)',color:'var(--on-primary)'}}>
                 <ShoppingCart aria-hidden="true" size={17}/>
                 <span className="hidden md:inline">Cart</span>
-                {count>0&&<span className="hidden lg:inline text-[10px] font-semibold opacity-90 border-l border-white/25 pl-1.5">₹{total}</span>}
+                {count>0&&<span className="hidden lg:inline text-[10px] font-semibold opacity-90 border-l border-white/25 pl-1.5">₹{total.toFixed(0)}</span>}
                 {count>0&&<span className="absolute -top-1.5 -right-1.5 w-4 h-4 text-[9px] font-bold rounded-full flex items-center justify-center font-poppins" style={{background:'var(--accent-pink)',color:'#fff'}}>{count>9?'9+':count}</span>}
               </button>
 
@@ -2726,7 +2770,7 @@ export default function App(){
           cart={cart} addToCart={addToCart} updQty={updQty} onDetail={openDetail}
           cats={cats} catsLoading={catsLoading} catEmoji={catEmoji}
           sectionProds={sectionProds} sectionProdsReady={sectionProdsReady} sectionProdsError={sectionProdsError} onRetrySectionProds={retrySectionProds} featLoading={featLoading} featuredProds={featuredProds}
-          dbReviews={dbReviews} dbReviewStats={dbReviewStats} shopSettings={shopSettings} showToast={showToast}
+          dbReviews={dbReviews} dbReviewStats={dbReviewStats} reviewsLoading={reviewsLoading} shopSettings={shopSettings} showToast={showToast}
           setPage={setPage} onSeeAllShop={goShopAll}
           onPickCategory={(id)=>{setActiveCatId(id);setPage('shop');setShopPage(1);setSearch('');}}
           wishlistIds={wishlistIds} onWishlist={toggleWishlist}
@@ -2759,7 +2803,7 @@ export default function App(){
             <div className="d-view"><DesktopShop
               allCats={allCats} activeCatId={activeCatId} catEmoji={catEmoji} catCounts={catCounts}
               visibleShopProds={visibleShopProds} shopIsLoading={shopIsLoading} shopError={shopError} onRetryShop={retryShop}
-              isSearchActive={isSearchActive} searchTotal={sortedShopProds.length} searchHasMore={searchHasMore} onSearchMore={()=>setSearchLimit(l=>l+40)} shopTotal={shopTotal}
+              isSearchActive={isSearchActive} searchTotal={searchProductTotal} searchCardTotal={sortedShopProds.length} searchHasMore={searchHasMore} onSearchMore={()=>setSearchLimit(l=>l+40)} shopTotal={shopProductTotal}
               inStockOnly={inStockOnly} setInStockOnly={toggleInStockOnly} search={search}
               sortBy={sortBy} setSortBy={changeSort}
               cart={cart} addToCart={addToCart} updQty={updQty} onDetail={openDetail}
@@ -2778,7 +2822,7 @@ export default function App(){
                 <div className="flex items-center justify-between gap-2 mb-2.5">
                   <div className="min-w-0">
                     <div className="font-extrabold font-poppins text-sm" style={{color:'var(--dark)'}} role="status" aria-live="polite">
-                      {shopIsLoading?'Loading…':(shopError&&visibleShopProds.length===0?'Products load nahi hue':(inStockOnly?`${isSearchActive?sortedShopProds.length:shopTotal} in stock`:`${isSearchActive?sortedShopProds.length:shopTotal} products`))}
+                      {shopIsLoading?'Loading…':(shopError&&visibleShopProds.length===0?'Products load nahi hue':(inStockOnly?`${isSearchActive?searchProductTotal:shopProductTotal} in stock`:`${isSearchActive?searchProductTotal:shopProductTotal} products`))}
                     </div>
                     <div className="text-[11px] font-poppins truncate" style={{color:'var(--gray)'}}>{allCats.find(c=>c.id===activeCatId)?.name||'All'}{search?` • "${search}"`:''}</div>
                   </div>
@@ -2862,7 +2906,7 @@ export default function App(){
                   </label>
                   <button onClick={()=>setFilterDrawerOpen(false)}
                     className="w-full text-white font-bold font-poppins py-3 rounded-xl" style={{background:'var(--primary-dark)'}}>
-                    {isSearchActive?visibleShopProds.length:shopTotal} results dikhayein
+                    {isSearchActive?sortedShopProds.length:shopTotal} results dikhayein
                   </button>
                 </div>
               </div>
@@ -2880,8 +2924,18 @@ export default function App(){
           <div className="checkout-page">
             <button className="pdp-back" style={{marginBottom:6}} onClick={()=>setCartOpen(true)} aria-haspopup="dialog" aria-expanded={cartOpen}><span aria-hidden="true">🛒</span> Cart Dekhein</button>
             <h2><span aria-hidden="true">🚚</span> Checkout</h2>
-            <CheckoutForm cart={visibleCart} total={total} showToast={showToast} user={user}
-              onSuccess={(id,pay,adminReview)=>{setSuccess({id,pay,adminReview:!!adminReview});setPage('success');}}/>
+            {/* Cart khaali ho to checkout form mat dikhao — "Cart Dekhein"
+                drawer se saare item hata kar band karne par khaali summary
+                ke saath sirf delivery charge wala Total aur chalu Order
+                button dikhta tha, item add karne ka raasta bhi nahi tha. */}
+            {visibleCart.length===0
+              ?<div className="text-center py-10">
+                <div className="text-5xl" aria-hidden="true">🛒</div>
+                <p className="mt-3 text-sm font-bold font-poppins" style={{color:'var(--gray)'}}>Cart khali hai — pehle kuch item add karein.</p>
+                <button className="home-btn" onClick={goShopAll}>Shop par jao</button>
+              </div>
+              :<CheckoutForm cart={visibleCart} total={total} showToast={showToast} user={user}
+                onSuccess={(id,pay,adminReview)=>{setSuccess({id,pay,adminReview:!!adminReview});setPage('success');}}/>}
           </div>
         )}
 
@@ -2928,6 +2982,9 @@ export default function App(){
                 ?<div className="text-center py-10">
                   <div className="text-5xl animate-bounce" aria-hidden="true">🛒</div>
                   <p className="mt-3 text-sm font-bold font-poppins" style={{color:'var(--gray)'}}>Cart khali hai!</p>
+                  {/* Checkout wale khaali-cart guard jaisa hi Shop button —
+                      drawer khaali ho to sirf ✕ band karna hi raasta tha. */}
+                  <button className="home-btn" onClick={()=>{setCartOpen(false);goShopAll();}}>Shop par jao</button>
                 </div>
                 :visibleCart.map((i,idx)=>{
                   // Bug fix #1 (preserved): resolve a known stock_quantity for this cart
@@ -3039,7 +3096,7 @@ export default function App(){
             <span className="text-[10px] font-bold font-poppins" style={{color:'var(--primary)'}}>Get App</span>
           </div>
         )}
-        <div className="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" role="button" tabIndex={0} aria-haspopup="dialog" aria-expanded={cartOpen} aria-label={count?`Cart, ${count} items, ₹${total}`:'Cart is empty'} onClick={()=>setCartOpen(true)}
+        <div className="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" role="button" tabIndex={0} aria-haspopup="dialog" aria-expanded={cartOpen} aria-label={count?`Cart, ${count} items, ₹${total.toFixed(0)}`:'Cart is empty'} onClick={()=>setCartOpen(true)}
           onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setCartOpen(true);}}}>
           {count>0&&<span className="absolute top-1 right-1/4 w-4 h-4 text-[9px] font-bold rounded-full flex items-center justify-center font-poppins" style={{background:'var(--accent-pink)',color:'#fff'}}>{count>9?'9+':count}</span>}
           <ShoppingCart aria-hidden="true" size={21} strokeWidth={cartOpen?2.5:1.8} style={{color:cartOpen?'var(--primary)':'var(--gray)'}}/>
