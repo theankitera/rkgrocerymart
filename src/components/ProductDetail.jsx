@@ -305,7 +305,15 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
             style={{background:'var(--photo-bg,#FFFFFF)',border:'1.5px solid var(--border)'}}
             onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}
             onMouseDown={handleMouseDown} onMouseUp={handleMouseUp} onMouseLeave={handleMouseLeave}>
-            <ProdImg src={mainSrc} alt={product.name} eager className={oos?'grayscale':''}/>
+            {/* Gallery image badalne par screen-reader ko koi feedback
+                nahi milta tha — alt har image par sirf product naam tha
+                aur arrow/thumbnail dabane ke baad kaunsi image khuli hai
+                (kitni mein se kaunsi) pata hi nahi chalta tha. Ab alt mein
+                position hai aur sr-only live region wahi announce karta
+                hai; selImg -1 (pack photo na ho) par pehli position
+                gin-te hain taaki 'image 0' na bole. Dikhna waisa hi. */}
+            <ProdImg src={mainSrc} alt={images.length>1?`${product.name} — image ${Math.max(selImg,0)+1} of ${images.length}`:product.name} eager className={oos?'grayscale':''}/>
+            {images.length>1&&<span className="sr-only" role="status" aria-live="polite">{product.name} image {Math.max(selImg,0)+1} of {images.length}</span>}
             {disc&&!oos&&(
               <span className="absolute top-3 left-3 text-white text-xs font-bold font-poppins px-2.5 py-1 rounded-lg" style={{background:'var(--red)'}}>{disc}% OFF</span>
             )}
@@ -330,7 +338,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
           {images.length>1&&(
             <div className="flex gap-2 mt-3 overflow-x-auto scrollbar-hide">
               {images.map((img,i)=>(
-                <button key={img.id||i} onClick={()=>setSelImg(i)} aria-label={`${product.name} image ${i+1}`} aria-current={selImg===i?'true':undefined}
+                <button key={img.id||i} onClick={()=>setSelImg(i)} aria-label={`${product.name} image ${i+1} of ${images.length}`} aria-current={selImg===i?'true':undefined}
                   className="w-14 h-14 rounded-xl overflow-hidden flex-shrink-0"
                   style={{border:`2px solid ${selImg===i?'var(--primary)':'var(--border)'}`}}>
                   {/* thumbnails: fixed h-14 + overflow-hidden — portrait images yahan bhi

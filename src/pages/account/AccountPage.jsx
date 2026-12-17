@@ -514,11 +514,11 @@ function OrdersTab({ state, showToast, setState }) {
       )}
 
       {modal && (
-        <div ref={orderModalRef} className="fixed inset-0 z-[90] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-label={`Order ${modal.o.order_number} details`} onClick={()=>setModal(null)}>
+        <div ref={orderModalRef} className="fixed inset-0 z-[90] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="acc-order-modal-title" onClick={()=>setModal(null)}>
           <div className="absolute inset-0" style={{background:'rgba(15,23,42,0.55)'}}/>
           <div onClick={e=>e.stopPropagation()} className="relative w-full md:w-[520px] max-h-[88vh] overflow-y-auto overscroll-contain rounded-t-2xl md:rounded-2xl" style={{background:'var(--card-bg)'}}>
             <div className="flex items-center justify-between px-5 py-4 sticky top-0 z-10" style={{background:'var(--card-bg)', borderBottom:'1px solid var(--border)'}}>
-              <div className="text-sm font-extrabold font-poppins" style={{color:'var(--dark)'}}>Order {modal.o.order_number}</div>
+              <h2 id="acc-order-modal-title" className="text-sm font-extrabold font-poppins m-0" style={{color:'var(--dark)'}}>Order {modal.o.order_number}</h2>
               <button onClick={()=>setModal(null)} aria-label="Band karein" className="relative w-8 h-8 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{background:'var(--light)', color:'var(--gray)'}}><X aria-hidden="true" size={16}/></button>
             </div>
             <div className="p-5">
@@ -1622,11 +1622,11 @@ function ChangePasswordModal({ onClose, showToast }) {
   const inputStyle = { width:'100%', background:'var(--light)', border:'1.5px solid var(--border)', borderRadius:12, padding:'10px 12px', fontSize:13, fontFamily:'Poppins', color:'var(--dark)', outline:'none' };
 
   return (
-    <div ref={pwModalRef} className="fixed inset-0 z-[95] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-label="Change Password" onClick={onClose}
+    <div ref={pwModalRef} className="fixed inset-0 z-[95] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="acc-pw-modal-title" onClick={onClose}
       style={{ background:'rgba(0,0,0,0.5)' }}>
       <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-sm max-h-[92vh] overflow-y-auto overscroll-contain p-5" style={{ background:'var(--card-bg)' }} onClick={e=>e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
-          <div className="text-sm font-extrabold font-poppins" style={{ color:'var(--dark)' }}><span aria-hidden="true">🔒</span> Change Password</div>
+          <h2 id="acc-pw-modal-title" className="text-sm font-extrabold font-poppins m-0" style={{ color:'var(--dark)' }}><span aria-hidden="true">🔒</span> Change Password</h2>
           <button onClick={onClose} aria-label="Band karein" className="relative w-8 h-8 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{ background:'var(--light)', color:'var(--gray)' }}><X aria-hidden="true" size={16}/></button>
         </div>
         <form onSubmit={submit}>
@@ -2092,7 +2092,11 @@ export default function AccountPage() {
         <div className="grid md:grid-cols-[220px_1fr] gap-5 md:gap-6 mt-5">
           {/* Desktop sidebar */}
           <aside className="hidden md:block">
-            <nav className="rounded-2xl p-2 sticky top-24" style={{background:'var(--card-bg)', boxShadow:'0 2px 12px rgba(0,0,0,0.06)', border:'1px solid var(--border)'}}>
+            {/* Teeno nav ko naam: bina aria-label screen reader landmark list mein
+              teeno ko ek jaisa "navigation" bolta tha — customer ko pata hi
+              nahi chalta tha account sections wala hai ya neeche wala main
+              navigation (shop home ke bottom-nav par label pehle se hai). */}
+            <nav aria-label="Account sections" className="rounded-2xl p-2 sticky top-24" style={{background:'var(--card-bg)', boxShadow:'0 2px 12px rgba(0,0,0,0.06)', border:'1px solid var(--border)'}}>
               {TABS.map(t=>{
                 const Icon=t.icon; const active=activeTab===t.id;
                 return (
@@ -2107,7 +2111,7 @@ export default function AccountPage() {
           </aside>
 
           {/* Mobile tab strip */}
-          <nav className="md:hidden -mx-4 px-4 flex items-center gap-2 overflow-x-auto pb-1" style={{scrollbarWidth:'none'}}>
+          <nav aria-label="Account sections" className="md:hidden -mx-4 px-4 flex items-center gap-2 overflow-x-auto pb-1" style={{scrollbarWidth:'none'}}>
             {TABS.map(t=>{
               const Icon=t.icon; const active=activeTab===t.id;
               return (
@@ -2143,7 +2147,7 @@ export default function AccountPage() {
 
       {/* Mobile bottom nav — KEEPS the "bottom-nav" class (ananya-ai.js
           does querySelector('.bottom-nav') to position the chat widget). */}
-      <nav className="bottom-nav md:hidden" style={{background:'var(--card-bg)'}}>
+      <nav aria-label="Main navigation" className="bottom-nav md:hidden" style={{background:'var(--card-bg)'}}>
         {/* Fix: index.html#shop / #cart ab App.jsx hash-routing se kaam karte hain (pehle dead links the) */}
         <a href="index.html" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}><Home aria-hidden="true" size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Home</span></a>
         <a href="index.html#shop" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}><Package aria-hidden="true" size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Shop</span></a>

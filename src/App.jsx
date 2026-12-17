@@ -477,9 +477,15 @@ function ProductRail({title,loading,products,onSeeAll,cart,addToCart,updQty,onDe
 
 function DesktopSidebar({allCats,activeCatId,catEmoji,onPick,counts}){
   return(
-    <div className="sticky rounded-2xl p-3 mr-4 my-4 flex-shrink-0"
+    // Asal nav landmark + h2: pehle sidebar plain div tha aur 'Categories'
+    // title bhi plain div — screen-reader customer landmark/heading
+    // navigation se category list tak seedha ja hi nahi sakta tha
+    // (account/auth page wali hi kami). mt-0 isliye ki Tailwind
+    // preflight band hai aur browser ka default h2 upar-margin layout
+    // badal deta — classes wahi, dikhna bilkul waisa hi.
+    <nav aria-label="Categories" className="sticky rounded-2xl p-3 mr-4 my-4 flex-shrink-0"
       style={{width:200,background:'var(--card-bg)',top:'var(--header-h)',boxShadow:'0 2px 10px rgba(0,0,0,0.06)',maxHeight:'calc(100vh - var(--header-h) - 20px)',overflowY:'auto'}}>
-      <div className="text-[11px] font-bold font-poppins uppercase tracking-wide pb-2 mb-1.5" style={{color:'var(--gray)',borderBottom:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))'}}>Categories</div>
+      <h2 className="text-[11px] font-bold font-poppins uppercase tracking-wide pb-2 mb-1.5 mt-0" style={{color:'var(--gray)',borderBottom:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))'}}>Categories</h2>
       {allCats.map(c=>{
         const active=activeCatId===c.id;
         return(
@@ -496,7 +502,7 @@ function DesktopSidebar({allCats,activeCatId,catEmoji,onPick,counts}){
           </div>
         );
       })}
-    </div>
+    </nav>
   );
 }
 
@@ -573,11 +579,15 @@ function Footer({shopSettings,onNav}){
           ))}
         </div>
       )}
-      <div className="flex items-center justify-center gap-3 flex-wrap" style={{margin:'6px 0'}}>
+      {/* nav landmark: legal links plain div mein the — screen-reader
+          customer landmark navigation se seedha in links tak ja hi
+          nahi sakta tha, category sidebar/account nav wali hi kami.
+          Class/style wahi, dikhna bilkul waisa hi. */}
+      <nav aria-label="Footer" className="flex items-center justify-center gap-3 flex-wrap" style={{margin:'6px 0'}}>
         {legal.map(x=>x.k==='support'
           ?<a key={x.k} href="support.html" style={{color:'#fff',textDecoration:'underline'}}>{x.l}</a>
           :<button key={x.k} onClick={()=>onNav(x.k)} style={{color:'#fff',textDecoration:'underline',background:'none'}}>{x.l}</button>)}
-      </div>
+      </nav>
       <a href="support.html"
         style={{display:'inline-flex',alignItems:'center',gap:7,color:'#fff',background:'rgba(255,255,255,0.16)',padding:'9px 20px',borderRadius:50,fontWeight:700,fontSize:'.78rem',textDecoration:'none',marginTop:10,transition:'transform .15s'}}>
         <MessageCircle aria-hidden="true" size={15}/> Help &amp; Support — RK Mart Assistant
@@ -2921,11 +2931,11 @@ export default function App(){
                 dabane par dialog khulega; assistant FAQ par aria-expanded
                 pattern pehle se tha, ye trigger reh gaye the. */}
             {filterDrawerOpen&&(
-              <div ref={filterSheetRef} className="fixed inset-0 z-[1010] flex items-end md:hidden" role="dialog" aria-modal="true" aria-label="Filters aur sort" onClick={()=>setFilterDrawerOpen(false)}>
+              <div ref={filterSheetRef} className="fixed inset-0 z-[1010] flex items-end md:hidden" role="dialog" aria-modal="true" aria-labelledby="filter-sheet-title" onClick={()=>setFilterDrawerOpen(false)}>
                 <div className="absolute inset-0" style={{background:'rgba(0,0,0,0.4)'}}/>
                 <div className="relative w-full rounded-t-2xl p-4 overscroll-contain" style={{background:'var(--card-bg)',maxHeight:'80vh',overflowY:'auto'}} onClick={e=>e.stopPropagation()}>
                   <div className="flex items-center justify-between mb-4">
-                    <div className="text-sm font-bold font-poppins" style={{color:'var(--dark)'}}>Filters &amp; Sort</div>
+                    <h2 id="filter-sheet-title" className="text-sm font-bold font-poppins m-0" style={{color:'var(--dark)'}}>Filters &amp; Sort</h2>
                     <button ref={filterCloseRef} onClick={()=>setFilterDrawerOpen(false)} aria-label="Band karein" className="relative w-9 h-9 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1"><X aria-hidden="true" size={20} style={{color:'var(--gray)'}}/></button>
                   </div>
                   <div className="mb-5">
@@ -3010,10 +3020,10 @@ export default function App(){
       {cartOpen&&(
         <>
           <div className="drawer-bg" onClick={()=>setCartOpen(false)}/>
-          <div ref={cartDrawerRef} className="cart-drawer flex flex-col" role="dialog" aria-modal="true" aria-label="Mera cart" style={{background:'var(--card-bg)'}}>
+          <div ref={cartDrawerRef} className="cart-drawer flex flex-col" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title" style={{background:'var(--card-bg)'}}>
             <div className="w-10 h-1 rounded-full mx-auto mt-3 flex-shrink-0" style={{background:'var(--border)'}}/>
             <div className="flex items-center justify-between px-5 pt-3 pb-2.5 flex-shrink-0" style={{borderBottom:'1px solid var(--border)'}}>
-              <div className="font-extrabold font-poppins text-base" style={{color:'var(--dark)'}}><span aria-hidden="true">🛒</span> Mera Cart ({count} items)</div>
+              <h2 id="cart-drawer-title" className="font-extrabold font-poppins text-base m-0" style={{color:'var(--dark)'}}><span aria-hidden="true">🛒</span> Mera Cart ({count} items)</h2>
               <button ref={cartCloseRef} aria-label="Cart band karein" onClick={()=>setCartOpen(false)}
                 className="relative w-9 h-9 rounded-full flex items-center justify-center text-lg after:absolute after:content-[''] after:-inset-1" style={{color:'var(--gray)'}}>✕</button>
             </div>

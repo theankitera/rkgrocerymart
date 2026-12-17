@@ -199,7 +199,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
 
   return (
     <div className="fixed inset-0 z-[1100] flex items-end sm:items-center justify-center"
-      style={{ background: 'rgba(0,0,0,0.45)' }} role="dialog" aria-modal="true" aria-label={isLogin ? 'Login' : 'Signup'}
+      style={{ background: 'rgba(0,0,0,0.45)' }} role="dialog" aria-modal="true" aria-labelledby="auth-modal-title"
       onClick={onClose}>
       <div ref={scrollRef} className="w-full sm:max-w-sm max-h-[92vh] overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-2xl"
         style={{ background: 'var(--card-bg)' }} onClick={e => e.stopPropagation()}>
@@ -224,9 +224,9 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
             <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg" style={{ background: 'var(--primary-light)' }}>
               {isLogin ? '🔑' : '✨'}
             </div>
-            <p className="font-extrabold font-poppins text-sm" style={{ color: 'var(--dark)' }}>
+            <h2 id="auth-modal-title" className="font-extrabold font-poppins text-sm m-0" style={{ color: 'var(--dark)' }}>
               {isLogin ? 'Wapas Aao!' : (emailSent ? 'Email Verify Karein!' : 'Account Banayein')}
-            </p>
+            </h2>
           </div>
           <button onClick={onClose} aria-label="Band karein" className="relative w-8 h-8 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{ color: 'var(--gray)' }}>
             <X size={18} />

@@ -133,11 +133,20 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
           style={{background:'rgba(255,243,205,0.95)',color:'#6d4c00'}}><span aria-hidden="true">🔐</span> Kharid ₹{costPrice}</span>}
       </div>
       <div className="p-2.5 flex-1 flex flex-col">
-        <button type="button" aria-label={`${ariaName} details dekhein`}
-          onClick={e=>{e.stopPropagation();openDetail();}}
-          className="text-left w-full bg-transparent p-0 cursor-pointer">
-          <span className="block text-xs font-semibold font-poppins line-clamp-2 leading-snug" style={{color:'var(--dark)'}}>{displayName}</span>
-        </button>
+        {/* Product naam asal h3 heading hai (section ke h2 ke neeche) —
+            pehle plain span tha, screen-reader customer heading
+            navigation se products ke beech ja hi nahi sakta tha, har
+            card ek-ek karke sunna padta tha. Button heading ke andar
+            hai (heading button ke andar invalid hota hai). m-0 isliye
+            ki Tailwind preflight band hai aur browser ka default h3
+            margin layout badal deta — classes wahi, dikhna waisa hi. */}
+        <h3 className="m-0">
+          <button type="button" aria-label={`${ariaName} details dekhein`}
+            onClick={e=>{e.stopPropagation();openDetail();}}
+            className="text-left w-full bg-transparent p-0 cursor-pointer">
+            <span className="block text-xs font-semibold font-poppins line-clamp-2 leading-snug" style={{color:'var(--dark)'}}>{displayName}</span>
+          </button>
+        </h3>
         <div className="text-[10px] font-poppins mt-0.5" style={{color:'var(--gray)'}}>
           {displayUnit}
           {/* Split tick wale product ke alag cards par "2 sizes" badge nahi

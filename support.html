@@ -193,8 +193,11 @@ window.__RK_CONFIG__={
     </div>
 
     <!-- ── Popular Help Topics ── -->
-    <section class="sp-section" style="margin-top:22px">
-      <h2><span aria-hidden="true">🧭</span> Aam Help Topics</h2>
+    <!-- aria-labelledby: bina naam wala section screen reader ke region
+         navigation mein aata hi nahi tha — customer ko poora page shuru se
+         sunna padta tha. Ab teeno section apne h2 se jude hain. -->
+    <section class="sp-section" style="margin-top:22px" aria-labelledby="sp-topics-title">
+      <h2 id="sp-topics-title"><span aria-hidden="true">🧭</span> Aam Help Topics</h2>
       <p class="sp-sub">Sabse zyada poochhe jaane wale topics — ek tap mein poora jawab.</p>
       <div class="sp-topics">
         <a class="sp-topic" href="index.html#shipping">
@@ -231,8 +234,8 @@ window.__RK_CONFIG__={
     </section>
 
     <!-- ── FAQ ── -->
-    <section class="sp-section sp-faq">
-      <h2><span aria-hidden="true">❓</span> Aksar Poochhe Jaane Wale Sawaal</h2>
+    <section class="sp-section sp-faq" aria-labelledby="sp-faq-title">
+      <h2 id="sp-faq-title"><span aria-hidden="true">❓</span> Aksar Poochhe Jaane Wale Sawaal</h2>
       <p class="sp-sub" id="sp-hours-faq">Jawab nahi mila? Upar wale chat box mein RK Mart Assistant se seedha poochhein — RK Mart Assistant se kabhi bhi pooch sakte hain; human support subah 5:30 se raat 12 (5:30 AM – 12:00 AM).</p>
 
       <details open>
@@ -296,8 +299,8 @@ window.__RK_CONFIG__={
     </section>
 
     <!-- ── Legal / policy quick links ── -->
-    <section class="sp-section">
-      <h2><span aria-hidden="true">📄</span> Policies aur Jaankari</h2>
+    <section class="sp-section" aria-labelledby="sp-policies-title">
+      <h2 id="sp-policies-title"><span aria-hidden="true">📄</span> Policies aur Jaankari</h2>
       <p class="sp-sub">Saari jaankari ek hi jagah — sab kuch saaf-saaf likha hai.</p>
       <div class="sp-legal">
         <a href="index.html#about">Hamare Baare Mein</a>

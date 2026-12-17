@@ -5,11 +5,16 @@ export default function AuthLayout({ children }) {
         <div className="grid-overlay"/>
         <div className="orb-3"/>
       </div>
-      <div className="auth-page">
+      {/* Asal <main> landmark: shop/account/support/offline sab par main
+          hai, sirf chaaron auth page (login/signup/forgot/reset) par koi
+          landmark hi nahi tha — screen-reader customer landmark
+          navigation se seedha form tak ja hi nahi sakta tha. Class wahi,
+          auth.css class-selector hai, dikhna bilkul waisa hi. */}
+      <main className="auth-page">
         <div className="auth-container">
           {children}
         </div>
-      </div>
+      </main>
     </>
   );
 }
