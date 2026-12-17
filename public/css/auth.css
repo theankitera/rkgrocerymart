@@ -284,6 +284,7 @@ body {
   font-weight: 900;
   color: var(--dark);
   letter-spacing: -0.5px;
+  margin-top: 0;
   margin-bottom: 4px;
 }
 
@@ -645,6 +646,7 @@ body {
   font-size: 1.2rem;
   font-weight: 900;
   color: var(--dark);
+  margin-top: 0;
   margin-bottom: 8px;
 }
 

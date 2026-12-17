@@ -414,6 +414,23 @@
 
 .ananya-tab .tab-icon { font-size: 14px; }
 
+/* Chat tab par naye (unread) jawab ki ginti — FAQ/Store Info tab par
+   hote hue admin reply aaye to yahi sanket deta hai. */
+.ananya-tab-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--an-r-full);
+  background: #EF4444;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.ananya-tab-badge.hidden { display: none; }
+
 .ananya-tab.active {
   color: var(--an-tab-active);
   border-bottom-color: var(--an-tab-active);

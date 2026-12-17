@@ -94,7 +94,7 @@ export default function ResetPasswordPage() {
           <>
             <div className="card-head">
               <div className="head-icon">🔍</div>
-              <div className="card-title">Link Verify Ho Raha Hai</div>
+              <h1 className="card-title">Link Verify Ho Raha Hai</h1>
               <div className="card-subtitle">Ek second ruko, hum aapka reset link check kar rahe hain…</div>
             </div>
             <div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:16,padding:'22px 4px 8px'}}>
@@ -108,7 +108,7 @@ export default function ResetPasswordPage() {
           <>
             <div className="card-head" style={{textAlign:'center'}}>
               <div style={{fontSize:'2.4rem',lineHeight:1,marginBottom:6}}>⚠️</div>
-              <div className="card-title">Link Expired Ya Invalid Hai</div>
+              <h1 className="card-title">Link Expired Ya Invalid Hai</h1>
               <div className="card-subtitle">
                 Yeh reset link kaam nahi kar raha — ho sakta hai ye 1 ghante se purana ho,
                 pehle use ho chuka ho, ya kisi purane email se khula ho.
@@ -124,7 +124,7 @@ export default function ResetPasswordPage() {
           <>
             <div className="card-head">
               <div className="head-icon">🔑</div>
-              <div className="card-title">Naya Password Set Karein</div>
+              <h1 className="card-title">Naya Password Set Karein</h1>
               <div className="card-subtitle">Apna naya strong password chunein</div>
             </div>
 
@@ -184,7 +184,7 @@ export default function ResetPasswordPage() {
                 animation:'rk-pop 0.4s cubic-bezier(.34,1.56,.64,1)'}}>✅</div>
             </div>
             <div className="card-head" style={{textAlign:'center',marginTop:10}}>
-              <div className="card-title">Password Update Ho Gaya! 🎉</div>
+              <h1 className="card-title">Password Update Ho Gaya! 🎉</h1>
               <div className="card-subtitle">Login page par redirect ho rahe hain…</div>
             </div>
           </>

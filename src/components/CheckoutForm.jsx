@@ -225,7 +225,12 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     // Validator ne isi cart par category match pakka kiya hai — wahi
     // haalat yaad rakho taaki apply hote hi dobara jaanch/flicker na ho.
     setCouponCatState({key:result.code+'|'+[...new Set(cart.map(i=>i.id))].sort().join(','),ok:true});
-    showToast(`✅ Coupon applied — ₹${result.discount} OFF`);
+    // Validator discount ko cartTotal par cap karta hai — decimal daam
+    // par flat coupon cart se bada ho to result.discount float kachra
+    // (₹239.96999999999997) ban jaata tha, jabki neeche banner aur
+    // Order Summary wahi discount toFixed(0) se ₹240 dikhate hain.
+    // Toast bhi wahi round number bolega; hisaab bilkul waisa hi.
+    showToast(`✅ Coupon applied — ₹${Number(result.discount).toFixed(0)} OFF`);
     // Keyboard se Apply/Enter par safalta mein Apply button DOM se hat
     // jaata hai aur focus body par gir jaata tha. Sirf tab jab focus
     // body par gira ho, coupon hatane wale button par le jaao.
@@ -644,7 +649,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   return(
     <>
       <div className={`co-card ${cardCls}`} style={cardStyle}>
-        <div className="co-card-title font-extrabold font-poppins text-sm mb-2.5" style={{color:'var(--dark)'}}><span aria-hidden="true">📋</span> Order Summary</div>
+        <h3 className="co-card-title font-extrabold font-poppins text-sm mt-0 mb-2.5" style={{color:'var(--dark)'}}><span aria-hidden="true">📋</span> Order Summary</h3>
         {cart.slice(0,showAllItems?cart.length:4).map(i=>(
           // Key line key (k) se — ek hi product ke do pack (500ml + 1L) ki
           // alag cart line hoti hain, sirf id key par dono ki key ek ho
@@ -673,7 +678,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
                 ?<><span aria-hidden="true">🎟️</span> <b>{appliedCoupon.code}</b> — ye coupon ab is cart/account par nahi chalta, abhi discount nahi laga</>
                 :couponBelowMin
                 ?<><span aria-hidden="true">🎟️</span> <b>{appliedCoupon.code}</b> — ye coupon ₹{appliedCoupon.min} ya zyada ke order par chalega, abhi discount nahi laga</>
-                :<><span aria-hidden="true">🎟️</span> <b>{appliedCoupon.code}</b> applied — ₹{couponDiscount} OFF</>}</span>
+                :<><span aria-hidden="true">🎟️</span> <b>{appliedCoupon.code}</b> applied — ₹{couponDiscount.toFixed(0)} OFF</>}</span>
               <button type="button" data-coupon-remove aria-label="Coupon hatayein" onClick={e=>handleRemoveCoupon(e.detail===0)} style={{background:'none',border:'none',color:'var(--gray)',cursor:'pointer',padding:'6px 10px',minHeight:40,minWidth:40,margin:'-4px -6px -4px 4px',flexShrink:0}}>✕</button>
             </div>
           )}
@@ -724,7 +729,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
       </div>
 
       <div className={`co-card ${cardCls}`} style={cardStyle}>
-        <div className="co-card-title font-extrabold font-poppins text-sm mb-2.5" style={{color:'var(--dark)'}}><span aria-hidden="true">🙋</span> Contact Details</div>
+        <h3 className="co-card-title font-extrabold font-poppins text-sm mt-0 mb-2.5" style={{color:'var(--dark)'}}><span aria-hidden="true">🙋</span> Contact Details</h3>
         <label className={labelCls} htmlFor="co-name" style={{color:'var(--gray)'}}>Aapka naam *</label>
         <input id="co-name" name="name" autoComplete="name" autoCapitalize="words" className={inputCls} style={inputStyle} placeholder="Aapka naam *" value={f.name} aria-invalid={nameTouched&&!isValidPersonName(f.name)?true:undefined} aria-describedby={nameTouched&&!isValidPersonName(f.name)?'co-name-error':undefined} onChange={e=>setF({...f,name:e.target.value})} onBlur={()=>setNameTouched(true)} required/>
         {nameTouched&&!isValidPersonName(f.name)&&<div id="co-name-error" className="text-[11px] font-poppins font-semibold -mt-2 mb-3" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> {f.name.trim()?'Sahi naam daalein — sirf ank/symbol nahi chalega':'Naam zaroori hai'}</div>}
@@ -734,7 +739,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
       </div>
 
       <div className={`co-card ${cardCls}`} style={cardStyle}>
-        <div className="co-card-title font-extrabold font-poppins text-sm mb-2.5" style={{color:'var(--dark)'}}><span aria-hidden="true">📍</span> Delivery Address</div>
+        <h3 className="co-card-title font-extrabold font-poppins text-sm mt-0 mb-2.5" style={{color:'var(--dark)'}}><span aria-hidden="true">📍</span> Delivery Address</h3>
         {/* Location ka result (charge/distance/ETA ya range se bahar) card
             mein chup-chaap aa jaata tha — screen-reader customer ko pata
             hi nahi chalta tha, sirf button ka naam badalta tha. Ye
@@ -844,7 +849,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
       </div>
 
       <div className={`co-card ${cardCls}`} style={cardStyle}>
-        <div className="co-card-title font-extrabold font-poppins text-sm mb-2.5" style={{color:'var(--dark)'}}><span aria-hidden="true">💳</span> Payment Method</div>
+        <h3 className="co-card-title font-extrabold font-poppins text-sm mt-0 mb-2.5" style={{color:'var(--dark)'}}><span aria-hidden="true">💳</span> Payment Method</h3>
         <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Payment method">
           <div data-co-pay onClick={()=>setPay('razorpay')} role="radio" aria-checked={pay==='razorpay'} tabIndex={pay==='cod'?-1:0} onKeyDown={e=>{if(radioArrowKeys(e))return;if(e.key==='Enter'||e.key===' '){e.preventDefault();setPay('razorpay');}}} className="rounded-xl p-3 text-center cursor-pointer"
             style={{border:`1.5px solid ${pay==='razorpay'?'var(--primary)':'var(--border)'}`,background:pay==='razorpay'?'var(--primary-light)':'transparent'}}>

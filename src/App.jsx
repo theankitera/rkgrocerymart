@@ -48,11 +48,18 @@ function CategoryRail({cats,catsLoading,catEmoji,onClick,activeCatId=null,headin
   // settle hota hai jab tiles render ho jate hain).
   useEffect(()=>{update();},[cats.length,catsLoading,update]);
   const scrollBy=dir=>ref.current?.scrollBy({left:dir*250,behavior:'smooth'});
-  const arrow=(dir,shown,edge)=>{
-    if(!shown)return null;
+  // Rail scrollable ho to dono arrow hamesha rakho: kinare wala gayab hone par
+  // keyboard focus body par gir jaata tha (Agli categories dabakar aakhir tak
+  // pahunchte hi button DOM se hat jaata tha). Kinare par aria-disabled +
+  // faded, click guard se scroll nahi hota — gallery/AdStrip/pagination wala
+  // hi pattern. Rail scrollable hi na ho to dono chhupana sahi hai.
+  const scrollable=canLeft||canRight;
+  const arrow=(dir,enabled,edge)=>{
+    if(!scrollable)return null;
     return(
-      <button onClick={()=>scrollBy(dir)} aria-label={dir<0?'Pichli categories':'Agli categories'}
-        className={`absolute top-1/2 -translate-y-1/2 z-10 w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center shadow-md transition-transform hover:scale-110 active:scale-90 after:absolute after:content-[''] after:-inset-1 md:after:-inset-0.5 ${edge}`}
+      <button onClick={()=>{if(enabled)scrollBy(dir);}} aria-label={dir<0?'Pichli categories':'Agli categories'}
+        aria-disabled={!enabled||undefined}
+        className={`absolute top-1/2 -translate-y-1/2 z-10 w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center shadow-md transition-transform after:absolute after:content-[''] after:-inset-1 md:after:-inset-0.5 ${enabled?'hover:scale-110 active:scale-90':'opacity-40 cursor-default'} ${edge}`}
         style={{background:'var(--card-bg)',color:'var(--primary)',border:'1px solid var(--border)'}}>
         {dir<0?'◀':'▶'}
       </button>
@@ -147,7 +154,16 @@ function HeroBanner({banners,bannersLoading,bannerIdx,setBannerIdx,wrapRef,heroR
         {bannersLoading
           ?<SkelBanner/>
           :banners.map((b,bi)=>(
-            <div key={b.id}
+            /* Sirf dikh rahi slide keyboard/screen-reader ke liye hai: baaki
+               slides ke Shop Now button bhi Tab order mein the — Tab dabate
+               hi browser chhupe slide ko scroll karke laata tha, dot/index
+               peeche reh jaata tha, aur screen reader saare banner ek ke
+               baad ek padhta tha chahe dikh ek hi raha ho. Ab ghair-active
+               slide aria-hidden + button tabIndex -1 (AdStrip clone wala hi
+               pattern); mouse/touch click aur dot se badalna waisa hi.
+               Dot ke naam mein banner title bhi hai taaki screen-reader
+               customer ko pata chale kis banner par ja raha hai. */
+            <div key={b.id} aria-hidden={bi!==bannerIdx||undefined}
               className="relative w-full h-full flex-shrink-0 snap-start snap-always cursor-pointer"
               style={{background:b.bg_gradient||'linear-gradient(135deg,#7F1D1D,#B91C1C)'}}
               onClick={()=>handleBannerClick(b)}>
@@ -169,7 +185,7 @@ function HeroBanner({banners,bannersLoading,bannerIdx,setBannerIdx,wrapRef,heroR
                   {(/off|offer|discount|%|sale|deal|free|bachat|chhoot/i.test((b.title||'')+' '+(b.subtitle||'')))&&<span className="inline-block bg-white/20 text-white text-[10px] md:text-xs font-bold font-poppins px-2 py-1 rounded-lg mb-1 w-fit">LIMITED OFFER</span>}
                   <p className="text-white font-bold text-base md:text-3xl font-poppins leading-tight">{b.title}</p>
                   {b.subtitle&&<p className="text-white/80 text-xs md:text-base mt-0.5">{b.subtitle}</p>}
-                  <button type="button" aria-label={`${b.button_text||'Shop Now'}${b.title?': '+b.title:''}${opensNewTab(b)?' (nayi tab mein khulega)':''}`} onClick={e=>{e.stopPropagation();handleBannerClick(b);}}
+                  <button type="button" tabIndex={bi===bannerIdx?0:-1} aria-label={`${b.button_text||'Shop Now'}${b.title?': '+b.title:''}${opensNewTab(b)?' (nayi tab mein khulega)':''}`} onClick={e=>{e.stopPropagation();handleBannerClick(b);}}
                     className="mt-2 md:mt-4 inline-flex w-fit items-center gap-1 bg-white text-charcoal text-xs md:text-sm font-bold font-poppins px-3 py-1.5 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80">
                     {b.button_text||'Shop Now'} →
                   </button>
@@ -181,13 +197,13 @@ function HeroBanner({banners,bannersLoading,bannerIdx,setBannerIdx,wrapRef,heroR
       </div>
       {banners.length>1&&(
         <div className="absolute bottom-3 right-4 flex">
-          {banners.map((_,i)=>(
+          {banners.map((b,i)=>(
             /* Tap area: dot sirf 6px ka hai, pehle button bhi ~14px hi tha —
                mobile par banner badalne ke liye dot par ungli theek se padti
                hi nahi thi. Padding se tap area ~26x30px hai, -my-2 se layout
                height pehle jitni hi rehti hai isliye dot apni jagah se hilta
                nahi aur banner ki height/text par koi asar nahi. */
-            <button key={i} type="button" aria-label={`Banner ${i+1} dikhayein`} aria-current={i===bannerIdx?'true':undefined} onClick={()=>setBannerIdx(i)}
+            <button key={i} type="button" aria-label={`Banner ${i+1} dikhayein${b.title?': '+b.title:''}`} aria-current={i===bannerIdx?'true':undefined} onClick={()=>setBannerIdx(i)}
               className="px-2.5 py-3 -my-2 flex items-center justify-center bg-transparent rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80">
               <span className={`block h-1.5 rounded-full transition-all ${i===bannerIdx?'w-5 bg-white':'w-1.5 bg-white/50'}`}/>
             </button>
@@ -384,13 +400,18 @@ function AdStripSection({strip,onAdClick}){
           actually scroll ho (n > visible). */}
       {canScroll&&(
         <>
-          <button type="button" aria-label="Pichli ad" onClick={()=>stepBy(-1)}
-            className="hidden md:flex absolute left-1 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full items-center justify-center shadow-md transition-transform hover:scale-110 active:scale-90 after:absolute after:content-[''] after:-inset-1"
+          {/* Kinare par arrow pehle bhi active dikhta tha lekin stepBy clamp
+              se click chup-chaap no-op tha — customer ko pata hi nahi chalta
+              tha strip khatm ho gayi. Gallery wala hi pattern: disabled ki
+              jagah aria-disabled (keyboard focus body par na gire) + faded,
+              hover/active scale bhi sirf chalu arrow par. */}
+          <button type="button" aria-label="Pichli ad" aria-disabled={pos<=0} onClick={()=>stepBy(-1)}
+            className={`hidden md:flex absolute left-1 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full items-center justify-center shadow-md transition after:absolute after:content-[''] after:-inset-1 ${pos<=0?'opacity-40':'hover:scale-110 active:scale-90'}`}
             style={{background:'var(--card-bg)',color:'var(--text)',border:'1px solid var(--border)'}}>
             <ChevronLeft aria-hidden="true" size={18}/>
           </button>
-          <button type="button" aria-label="Agli ad" onClick={()=>stepBy(1)}
-            className="hidden md:flex absolute right-1 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full items-center justify-center shadow-md transition-transform hover:scale-110 active:scale-90 after:absolute after:content-[''] after:-inset-1"
+          <button type="button" aria-label="Agli ad" aria-disabled={pos>=maxPos} onClick={()=>stepBy(1)}
+            className={`hidden md:flex absolute right-1 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full items-center justify-center shadow-md transition after:absolute after:content-[''] after:-inset-1 ${pos>=maxPos?'opacity-40':'hover:scale-110 active:scale-90'}`}
             style={{background:'var(--card-bg)',color:'var(--text)',border:'1px solid var(--border)'}}>
             <ChevronRight aria-hidden="true" size={18}/>
           </button>
@@ -683,7 +704,7 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
   );
 }
 
-function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,shopIsLoading,shopError,onRetryShop,isSearchActive,searchTotal,searchCardTotal,searchHasMore,onSearchMore,shopTotal,inStockOnly,setInStockOnly,search,sortBy,setSortBy,cart,addToCart,updQty,onDetail,totalPages,shopPage,setShopPage,onSidebarPick,wishlistIds,onWishlist}){
+function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,shopIsLoading,shopError,onRetryShop,isSearchActive,searchTotal,searchCardTotal,searchHasMore,searchLimit,onSearchMore,shopTotal,inStockOnly,setInStockOnly,search,sortBy,setSortBy,cart,addToCart,updQty,onDetail,totalPages,shopPage,setShopPage,onSidebarPick,onShowAll,wishlistIds,onWishlist}){
   const prods=visibleShopProds;
   const isLoading=shopIsLoading;
   const activeCatName=allCats.find(c=>c.id===activeCatId)?.name||'All Products';
@@ -722,21 +743,35 @@ function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,sh
                 :<div className="text-center py-16">
                   <div style={{fontSize:'3rem'}} aria-hidden="true">🔍</div>
                   <p className="mt-2.5 font-semibold font-poppins text-sm" style={{color:'var(--gray)'}}>"{search||activeCatName}" mein koi product nahi mila</p>
-                  {inStockOnly&&<button onClick={()=>setInStockOnly(false)} className="text-xs font-bold font-poppins mt-2" style={{color:'var(--primary)'}}>"In stock only" filter hataayein</button>}
+                  {/* Khaali search/category par aage ka raasta yahi mile —
+                      pehle sirf message tha, customer ko khud header ka ✕
+                      ya sidebar ki All category dhoondhni padti thi. */}
+                  {(search||activeCatId!=='all')&&<div><button onClick={onShowAll} className="text-xs font-bold font-poppins mt-3 px-4 py-2 rounded-xl text-white" style={{background:'var(--primary-dark)'}}>Saare products dekhein</button></div>}
+                  {inStockOnly&&<div><button onClick={()=>setInStockOnly(false)} className="text-xs font-bold font-poppins mt-2" style={{color:'var(--primary)'}}>"In stock only" filter hataayein</button></div>}
                 </div>
               :<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4">{prods.map(p=><PCard key={p._cardKey||p.id} p={p} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>)}</div>
           }
-          {searchHasMore&&(
+          {/* Aakhiri "Aur results" click par button DOM se hat jaata tha —
+              keyboard focus body par gir jaata tha aur customer ko phir
+              shuru se Tab karna padta tha; pagination/gallery wala hi
+              pattern: ek baar load-more chala ho (limit 40 se aage) to
+              button rehta hai, saare results aa jaane par aria-disabled
+              + faded "Saare results dikh rahe hain". */}
+          {isSearchActive&&(searchHasMore||searchLimit>40)&&(
             <div className="flex justify-center mt-6">
-              <button onClick={onSearchMore} className="text-xs font-bold font-poppins px-4 py-2.5 rounded-xl" style={{border:'1.5px solid var(--primary-dark)',color:'var(--primary-dark)',background:'transparent',minHeight:40}}><span aria-hidden="true">⬇️</span> Aur results dikhayein ({prods.length} of {searchCardTotal})</button>
+              <button onClick={()=>{if(searchHasMore)onSearchMore();}} aria-disabled={!searchHasMore} className={`text-xs font-bold font-poppins px-4 py-2.5 rounded-xl ${searchHasMore?'':'opacity-40'}`} style={{border:'1.5px solid var(--primary-dark)',color:'var(--primary-dark)',background:'transparent',minHeight:40}}>{searchHasMore?<><span aria-hidden="true">⬇️</span> Aur results dikhayein ({prods.length} of {searchCardTotal})</>:<><span aria-hidden="true">✅</span> Saare results dikh rahe hain ({prods.length} of {searchCardTotal})</>}</button>
             </div>
           )}
           {/* Ek-akshar search par list useProducts se aati hai (search hook
               2+ akshar par chalta hai) — pagination wahan bhi dikhe, warna
               pehle 24 ke aage ke products tak pahuncha hi nahi ja sakta tha. */}
+          {/* Pichhla/Agla kinare par DOM se gayab ho jaata tha — layout
+              shift hota tha aur keyboard se aakhri page par pahunchte hi
+              button hatne se focus body par gir jaata tha. Gallery/AdStrip
+              wala pattern: button hamesha, kinare par aria-disabled+faded. */}
           {!isSearchActive&&totalPages>1&&(
             <div className="flex justify-center items-center flex-wrap gap-2 mt-6">
-              {shopPage>1&&<button onClick={()=>setShopPage(p=>p-1)} aria-label="Pichhla page" className="relative w-8 h-8 rounded-lg font-bold font-poppins text-sm flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{border:'1.5px solid var(--border)',background:'transparent',color:'var(--dark)'}}>←</button>}
+              <button onClick={()=>{if(shopPage>1)setShopPage(p=>p-1);}} aria-label="Pichhla page" aria-disabled={shopPage<=1} className={`relative w-8 h-8 rounded-lg font-bold font-poppins text-sm flex items-center justify-center after:absolute after:content-[''] after:-inset-1 ${shopPage<=1?'opacity-40':''}`} style={{border:'1.5px solid var(--border)',background:'transparent',color:'var(--dark)'}}>←</button>
               {pageWindow(totalPages,shopPage).map((p,i)=>p==='…' ? (
                   <span key={'e'+i} className="w-8 h-8 flex items-center justify-center text-[13px] font-bold" style={{color:'var(--gray)'}}>…</span>
                 ) : (
@@ -746,7 +781,7 @@ function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,sh
                     {p}
                   </button>
                 ))}
-              {shopPage<totalPages&&<button onClick={()=>setShopPage(p=>p+1)} aria-label="Agla page" className="relative w-8 h-8 rounded-lg font-bold font-poppins text-sm text-white flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{border:'1.5px solid var(--primary-dark)',background:'var(--primary-dark)'}}>→</button>}
+              <button onClick={()=>{if(shopPage<totalPages)setShopPage(p=>p+1);}} aria-label="Agla page" aria-disabled={shopPage>=totalPages} className={`relative w-8 h-8 rounded-lg font-bold font-poppins text-sm text-white flex items-center justify-center after:absolute after:content-[''] after:-inset-1 ${shopPage>=totalPages?'opacity-40':''}`} style={{border:'1.5px solid var(--primary-dark)',background:'var(--primary-dark)'}}>→</button>
             </div>
           )}
         </div>
@@ -2803,12 +2838,13 @@ export default function App(){
             <div className="d-view"><DesktopShop
               allCats={allCats} activeCatId={activeCatId} catEmoji={catEmoji} catCounts={catCounts}
               visibleShopProds={visibleShopProds} shopIsLoading={shopIsLoading} shopError={shopError} onRetryShop={retryShop}
-              isSearchActive={isSearchActive} searchTotal={searchProductTotal} searchCardTotal={sortedShopProds.length} searchHasMore={searchHasMore} onSearchMore={()=>setSearchLimit(l=>l+40)} shopTotal={shopProductTotal}
+              isSearchActive={isSearchActive} searchTotal={searchProductTotal} searchCardTotal={sortedShopProds.length} searchHasMore={searchHasMore} searchLimit={searchLimit} onSearchMore={()=>setSearchLimit(l=>l+40)} shopTotal={shopProductTotal}
               inStockOnly={inStockOnly} setInStockOnly={toggleInStockOnly} search={search}
               sortBy={sortBy} setSortBy={changeSort}
               cart={cart} addToCart={addToCart} updQty={updQty} onDetail={openDetail}
               totalPages={totalPages} shopPage={shopPage} setShopPage={setShopPage}
               onSidebarPick={(id)=>{setActiveCatId(id);setShopPage(1);setSearch('');}}
+              onShowAll={()=>{setActiveCatId('all');clearSearch(desktopSearchRef);}}
               wishlistIds={wishlistIds} onWishlist={toggleWishlist}
             /></div>
             <div className="m-view">
@@ -2848,26 +2884,30 @@ export default function App(){
                         :<div className="text-center py-10">
                           <div style={{fontSize:'3rem'}} aria-hidden="true">🔍</div>
                           <p className="mt-2 text-[0.88rem] font-semibold font-poppins" style={{color:'var(--gray)'}}>Koi product nahi mila</p>
-                          {inStockOnly&&<button onClick={()=>toggleInStockOnly(false)} className="text-xs font-bold font-poppins mt-2" style={{color:'var(--primary)'}}>"In stock only" filter hataayein</button>}
+                          {(search||activeCatId!=='all')&&<div><button onClick={()=>{setActiveCatId('all');clearSearch(mobileSearchRef);}} className="text-xs font-bold font-poppins mt-3 px-4 py-2 rounded-xl text-white" style={{background:'var(--primary-dark)'}}>Saare products dekhein</button></div>}
+                          {inStockOnly&&<div><button onClick={()=>toggleInStockOnly(false)} className="text-xs font-bold font-poppins mt-2" style={{color:'var(--primary)'}}>"In stock only" filter hataayein</button></div>}
                         </div>
                     }
                   </>
                 }
-                {searchHasMore&&(
+                {/* Desktop wala hi niyam: aakhiri click par button gayab
+                    nahi hoga, faded aria-disabled "Saare results" dikhega
+                    taaki keyboard focus body par na gire. */}
+                {isSearchActive&&(searchHasMore||searchLimit>40)&&(
                   <div className="flex justify-center py-3">
-                    <button onClick={()=>setSearchLimit(l=>l+40)} className="text-xs font-bold font-poppins px-4 py-2.5 rounded-xl" style={{border:'1.5px solid var(--primary-dark)',color:'var(--primary-dark)',background:'transparent',minHeight:40}}><span aria-hidden="true">⬇️</span> Aur results dikhayein ({visibleShopProds.length} of {sortedShopProds.length})</button>
+                    <button onClick={()=>{if(searchHasMore)setSearchLimit(l=>l+40);}} aria-disabled={!searchHasMore} className={`text-xs font-bold font-poppins px-4 py-2.5 rounded-xl ${searchHasMore?'':'opacity-40'}`} style={{border:'1.5px solid var(--primary-dark)',color:'var(--primary-dark)',background:'transparent',minHeight:40}}>{searchHasMore?<><span aria-hidden="true">⬇️</span> Aur results dikhayein ({visibleShopProds.length} of {sortedShopProds.length})</>:<><span aria-hidden="true">✅</span> Saare results dikh rahe hain ({visibleShopProds.length} of {sortedShopProds.length})</>}</button>
                   </div>
                 )}
                 {/* Ek-akshar search par bhi pagination (desktop jaisa hi niyam) */}
                 {!isSearchActive&&totalPages>1&&(
                   <div className="flex justify-center items-center flex-wrap gap-1.5 py-3">
-                    {shopPage>1&&<button onClick={()=>setShopPage(p=>p-1)} aria-label="Pichhla page" className="relative px-3 py-2 rounded-lg font-bold font-poppins text-sm after:absolute after:content-[''] after:-inset-y-1 after:-inset-x-[3px]" style={{border:'1.5px solid var(--border)',background:'transparent',color:'var(--dark)'}}>←</button>}
+                    <button onClick={()=>{if(shopPage>1)setShopPage(p=>p-1);}} aria-label="Pichhla page" aria-disabled={shopPage<=1} className={`relative px-3 py-2 rounded-lg font-bold font-poppins text-sm after:absolute after:content-[''] after:-inset-y-1 after:-inset-x-[3px] ${shopPage<=1?'opacity-40':''}`} style={{border:'1.5px solid var(--border)',background:'transparent',color:'var(--dark)'}}>←</button>
                     {pageWindow(totalPages,shopPage).map((p,i)=>p==='…' ? (
                       <span key={'e'+i} className="px-1 text-sm font-bold" style={{color:'var(--gray)'}}>…</span>
                     ) : (
                       <button key={p} onClick={()=>setShopPage(p)} aria-label={`Page ${p}`} aria-current={shopPage===p?'page':undefined} className="relative w-9 h-9 rounded-lg text-[13px] font-bold font-poppins flex items-center justify-center after:absolute after:content-[''] after:-inset-y-1 after:-inset-x-[3px]" style={{border:`1.5px solid ${shopPage===p?'var(--primary)':'var(--border)'}`,background:shopPage===p?'var(--primary-dark)':'transparent',color:shopPage===p?'#fff':'var(--gray)'}}>{p}</button>
                     ))}
-                    {shopPage<totalPages&&<button onClick={()=>setShopPage(p=>p+1)} aria-label="Agla page" className="relative px-3 py-2 rounded-lg font-bold font-poppins text-sm text-white after:absolute after:content-[''] after:-inset-y-1 after:-inset-x-[3px]" style={{border:'1.5px solid var(--primary-dark)',background:'var(--primary-dark)'}}>→</button>}
+                    <button onClick={()=>{if(shopPage<totalPages)setShopPage(p=>p+1);}} aria-label="Agla page" aria-disabled={shopPage>=totalPages} className={`relative px-3 py-2 rounded-lg font-bold font-poppins text-sm text-white after:absolute after:content-[''] after:-inset-y-1 after:-inset-x-[3px] ${shopPage>=totalPages?'opacity-40':''}`} style={{border:'1.5px solid var(--primary-dark)',background:'var(--primary-dark)'}}>→</button>
                   </div>
                 )}
               </div>

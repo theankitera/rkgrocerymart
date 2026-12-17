@@ -452,16 +452,16 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
 
           {product.description&&(
             <div className="mt-6 pt-6" style={{borderTop:'1px solid var(--border)'}}>
-              <p className="text-sm font-bold font-poppins mb-2" style={{color:'var(--dark)'}}>Product Description</p>
+              <h2 className="text-sm font-bold font-poppins mt-0 mb-2" style={{color:'var(--dark)'}}>Product Description</h2>
               <p className="text-sm font-poppins leading-relaxed" style={{color:'var(--gray)'}}>{product.description}</p>
             </div>
           )}
 
           {/* ── Customer Reviews ── */}
           <div className="mt-6 pt-6" style={{borderTop:'1px solid var(--border)'}}>
-            <p className="text-sm font-bold font-poppins mb-1" style={{color:'var(--dark)'}}>
+            <h2 className="text-sm font-bold font-poppins mt-0 mb-1" style={{color:'var(--dark)'}}>
               <span aria-hidden="true">⭐</span> Customer Reviews {(!rvLoading&&!rvLoadError||reviews.length>0)&&<span style={{color:'var(--gray)',fontWeight:600}}>({rvTotal??reviews.length})</span>}
-            </p>
+            </h2>
 
             {/* Submit form (login required) */}
             <div className="rounded-2xl p-4 mt-3" style={{background:'var(--light)',border:'1.5px solid var(--border)'}}>
@@ -543,7 +543,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
           dikhti rehti hai (useProducts error par list mitaata nahi). */}
       {(relatedLoading||related.length>0||relatedError)&&(
         <div className="mt-10 pt-6" style={{borderTop:'1px solid var(--border)'}}>
-          <p className="text-base font-bold font-poppins mb-4" style={{color:'var(--dark)'}}>Aapko Ye Bhi Pasand Aa Sakta Hai</p>
+          <h2 className="text-base font-bold font-poppins mt-0 mb-4" style={{color:'var(--dark)'}}>Aapko Ye Bhi Pasand Aa Sakta Hai</h2>
           {relatedLoading
             ?<div className="flex gap-3 md:gap-4 overflow-x-auto pb-1 snap-x scrollbar-hide" aria-busy="true">
               <span className="sr-only" role="status" aria-live="polite">Related products load ho rahe hain…</span>

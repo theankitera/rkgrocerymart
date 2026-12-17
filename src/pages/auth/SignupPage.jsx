@@ -98,7 +98,7 @@ export default function SignupPage() {
         <div className="glass-card">
           <div className="email-sent-wrap">
             <div className="email-sent-icon">📧</div>
-            <div className="email-sent-title">Email Verify Karein!</div>
+            <h1 className="email-sent-title">Email Verify Karein!</h1>
             <div className="email-sent-body">
               <b>{email}</b> par ek verification link bheja gaya hai.<br/>
               Link pe click karein, phir wapas aayein aur login karein.
@@ -129,7 +129,7 @@ export default function SignupPage() {
       <div className="glass-card">
         <div className="card-head">
           <div className="head-icon">✨</div>
-          <div className="card-title">Account Banayein</div>
+          <h1 className="card-title">Account Banayein</h1>
           <div className="card-subtitle">Bilkul free • 30 seconds mein ready<br/>Jaldi order karo — 20-55 minute delivery</div>
         </div>
 

@@ -114,9 +114,16 @@ function Card({ title, icon, action, children, noBody }) {
       {title && (
         <>
           <div className="flex items-center justify-between px-4 md:px-5 py-3.5">
-            <div className="flex items-center gap-2 text-sm font-extrabold font-poppins" style={{color:'var(--dark)'}}>
+            {/* Card title asal h2 hai: account page par pehle ek bhi
+                heading nahi thi, isliye screen-reader customer heading
+                navigation (H key) se Recent Orders/Wishlist/Addresses
+                jaise section tak seedha ja hi nahi sakta tha — poora
+                page shuru se sunna padta tha. m-0 isliye ki Tailwind
+                preflight band hai aur browser ka default h2 margin
+                layout badal deta; classes wahi hain, dikhna waisa hi. */}
+            <h2 className="flex items-center gap-2 text-sm font-extrabold font-poppins m-0" style={{color:'var(--dark)'}}>
               {icon && <span className="text-base leading-none" aria-hidden="true">{icon}</span>} {title}
-            </div>
+            </h2>
             {action}
           </div>
           <div className="h-px" style={{background:'var(--border)'}}/>
@@ -2040,7 +2047,10 @@ export default function AccountPage() {
         <button onClick={()=>window.location.href='index.html'} aria-label="Back" className="relative w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 after:absolute after:content-[''] after:-inset-1" style={{background:'var(--light)', border:'1.5px solid var(--border)', color:'var(--gray)'}}>
           <ChevronLeft aria-hidden="true" size={18}/>
         </button>
-        <span className="text-sm font-extrabold font-poppins flex-1" style={{color:'var(--dark)'}}>My Account</span>
+        {/* Page ka h1: pehle account page par koi heading hi nahi thi
+            (upar Card wala note dekhein). m-0 — preflight band hai,
+            default h1 margin/size layout badal deta; dikhna waisa hi. */}
+        <h1 className="text-sm font-extrabold font-poppins flex-1 m-0" style={{color:'var(--dark)'}}>My Account</h1>
         <a href="index.html" className="flex items-center gap-2 text-lg font-black font-poppins" style={{color:'var(--primary)'}}>
           <SafeImg src="/icons/rk-logo.svg" alt="" style={{width:30,height:30,borderRadius:9}}/> RK Grocery Mart
         </a>
@@ -2137,7 +2147,10 @@ export default function AccountPage() {
         {/* Fix: index.html#shop / #cart ab App.jsx hash-routing se kaam karte hain (pehle dead links the) */}
         <a href="index.html" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}><Home aria-hidden="true" size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Home</span></a>
         <a href="index.html#shop" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}><Package aria-hidden="true" size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Shop</span></a>
-        <a href="index.html#cart" aria-label={state.cartCount?`Cart, ${state.cartCount} items, ₹${state.cartTotal}`:'Cart is empty'} className="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}>{state.cartCount>0&&<span aria-hidden="true" className="absolute top-1 right-1/4 w-4 h-4 text-[9px] font-bold rounded-full flex items-center justify-center font-poppins" style={{background:'var(--accent-pink)',color:'#fff'}}>{state.cartCount>9?'9+':state.cartCount}</span>}<ShoppingCart aria-hidden="true" size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Cart</span></a>
+        {/* Cart total yahan bhi shop header/drawer wala round number:
+            decimal daam par bina round ke screen reader ko
+            ₹239.96999999999997 sunai deta tha (79.99×3), shop par ₹240. */}
+        <a href="index.html#cart" aria-label={state.cartCount?`Cart, ${state.cartCount} items, ₹${state.cartTotal.toFixed(0)}`:'Cart is empty'} className="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--gray)'}}>{state.cartCount>0&&<span aria-hidden="true" className="absolute top-1 right-1/4 w-4 h-4 text-[9px] font-bold rounded-full flex items-center justify-center font-poppins" style={{background:'var(--accent-pink)',color:'#fff'}}>{state.cartCount>9?'9+':state.cartCount}</span>}<ShoppingCart aria-hidden="true" size={20} strokeWidth={1.8}/><span className="text-[10px] font-medium font-poppins">Cart</span></a>
         <a href="account.html" aria-current="page" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" style={{color:'var(--primary)'}}><User aria-hidden="true" size={20} strokeWidth={2.5}/><span className="text-[10px] font-bold font-poppins">Account</span></a>
       </nav>
 

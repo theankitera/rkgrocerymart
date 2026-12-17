@@ -49,7 +49,7 @@ export default function ForgotPasswordPage() {
           <>
             <div className="card-head">
               <div className="head-icon">🔓</div>
-              <div className="card-title">Password Reset</div>
+              <h1 className="card-title">Password Reset</h1>
               <div className="card-subtitle">Apna registered email daalein.<br/>Hum ek reset link bhej denge.</div>
             </div>
 
@@ -80,7 +80,7 @@ export default function ForgotPasswordPage() {
         ) : (
           <div className="email-sent-wrap">
             <div className="email-sent-icon">📬</div>
-            <div className="email-sent-title">Link Bhej Diya!</div>
+            <h1 className="email-sent-title">Link Bhej Diya!</h1>
             <div className="email-sent-body">
               <b>{email}</b> par ek password reset link bheja gaya hai.<br/><br/>
               Link pe click karein → naya password set karein → wapas login karein.<br/>

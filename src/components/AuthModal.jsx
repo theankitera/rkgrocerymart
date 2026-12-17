@@ -178,7 +178,13 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
     // Modal khula ho to peeche ki page scroll na ho.
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    el?.querySelector('input,button')?.focus();
+    // 'input,button' ek saath dhoondhne par document-order se pehla
+    // match milta hai — modal mein sabse pehle Login/Signup tab button
+    // hain, isliye focus hamesha Login tab par jaata tha (signup khulne
+    // par bhi), pehle input par kabhi nahi. Input ko alag se pehle
+    // dhoondho (login = email, signup = pehla naam); email-sent screen
+    // par input nahi hota, wahan pehla button hi focus hoga.
+    (el?.querySelector('input') || el?.querySelector('button'))?.focus();
     const h = e => {
       if (e.key === 'Escape') { onClose(); return; }
       if (e.key !== 'Tab' || !el) return;

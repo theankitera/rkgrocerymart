@@ -103,7 +103,7 @@ export default function LoginPage() {
       <div className="glass-card">
         <div className="card-head">
           <div className="head-icon">🔑</div>
-          <div className="card-title">Wapas Aao!</div>
+          <h1 className="card-title">Wapas Aao!</h1>
           <div className="card-subtitle">Apne account mein login karein<br/>aur grocery order karo</div>
         </div>
 

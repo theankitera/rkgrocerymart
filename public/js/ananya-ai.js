@@ -748,7 +748,7 @@
         // Our own user/bot messages are already appended locally the
         // moment they're sent, so re-rendering them here would duplicate.
         if (m.role === 'admin') {
-          appendMessage('bot', m.content, { senderLabel: '🛡️ Support Agent', createdAt: m.created_at });
+          appendMessage('bot', m.content, { senderLabel: '🛡️ Support Agent', createdAt: m.created_at, live: true });
         }
       })
       .subscribe();
@@ -1001,7 +1001,13 @@
 
     state.messages.push({ role, text, time: Date.now() });
 
-    if (role === 'bot' && !state.isOpen) {
+    // Unread sirf LIVE naye jawab par (admin realtime / bot reply) aur
+    // sirf tab jab woh dikh nahi raha ho. Widget inline hai — isOpen
+    // hamesha true rehta hai, isliye FAQ/Store Info tab par hote hue
+    // aaya admin reply pehle chup-chaap chat panel mein gir jaata tha,
+    // customer ko pata hi nahi chalta tha. History/welcome live nahi
+    // hain, woh unread nahi badhate.
+    if (role === 'bot' && opts.live && (!state.isOpen || state.activeTab !== 'chat')) {
       state.unread++;
       updateBadge();
     }
@@ -1031,13 +1037,27 @@
   }
 
   function updateBadge() {
+    const label = state.unread > 9 ? '9+' : String(state.unread);
     const badge = document.getElementById('ananya-badge');
-    if (!badge) return;
-    if (state.unread > 0) {
-      badge.textContent = state.unread > 9 ? '9+' : state.unread;
-      badge.classList.remove('hidden');
-    } else {
-      badge.classList.add('hidden');
+    if (badge) {
+      if (state.unread > 0) {
+        badge.textContent = label;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+    // Chat tab wala badge: FAQ/Info tab par hote hue aaye naye jawab
+    // ka sanket yahi deta hai (floating trigger ab hai hi nahi).
+    const tabBadge = document.getElementById('ananya-tab-badge');
+    if (tabBadge) {
+      tabBadge.textContent = label;
+      tabBadge.classList.toggle('hidden', state.unread === 0);
+    }
+    const chatTab = document.getElementById('ananya-tab-chat');
+    if (chatTab) {
+      if (state.unread > 0) chatTab.setAttribute('aria-label', `Chat, ${state.unread} naye message`);
+      else chatTab.removeAttribute('aria-label');
     }
   }
 
@@ -1103,7 +1123,7 @@
     removeTyping();
     state.isTyping = false;
 
-    appendMessage('bot', reply);
+    appendMessage('bot', reply, { live: true });
     saveMessage('assistant', reply);
 
     if (failed) {
@@ -1204,7 +1224,7 @@
 
       <div class="ananya-tabs" role="tablist">
         <button type="button" class="ananya-tab active" data-tab="chat" role="tab" id="ananya-tab-chat" aria-selected="true" aria-controls="ananya-panel-chat">
-          <span class="tab-icon" aria-hidden="true">💬</span>Chat
+          <span class="tab-icon" aria-hidden="true">💬</span>Chat<span class="ananya-tab-badge hidden" id="ananya-tab-badge" aria-hidden="true"></span>
         </button>
         <button type="button" class="ananya-tab" data-tab="faq" role="tab" id="ananya-tab-faq" aria-selected="false" aria-controls="ananya-panel-faq" tabindex="-1">
           <span class="tab-icon" aria-hidden="true">❓</span>FAQ
@@ -1442,6 +1462,11 @@
     });
     document.querySelectorAll('.ananya-panel').forEach(p =>
       p.classList.toggle('active', p.dataset.panel === tabName));
+    // Chat tab khulte hi naye jawab dikh jaate hain — unread saaf.
+    if (tabName === 'chat' && state.unread > 0) {
+      state.unread = 0;
+      updateBadge();
+    }
   }
 
   /* ══════════════════════════════════════════
