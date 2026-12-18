@@ -156,7 +156,12 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
         </div>
         <div className="flex items-end justify-between mt-auto pt-2 gap-1">
           <div className="min-w-0">
-            {displayMrp&&Number(displayMrp)>Number(displayPrice)&&<div className="text-[10px] line-through font-poppins" style={{color:'var(--gray)'}}>₹{displayMrp}</div>}
+            {/* Kata hua MRP sirf dikhne se samajh aata tha — screen reader
+                do daam ek ke baad ek bolta tha, kaun sa MRP hai pata nahi
+                chalta tha. sr-only "MRP" prefix se naam saaf hai; yahi
+                pattern ProductDetail (pack chip/main/sticky bar) aur
+                account wishlist par bhi hai. Dikhna bilkul waisa hi. */}
+            {displayMrp&&Number(displayMrp)>Number(displayPrice)&&<div className="text-[10px] line-through font-poppins" style={{color:'var(--gray)'}}><span className="sr-only">MRP </span>₹{displayMrp}</div>}
             <div className="text-sm font-extrabold font-poppins" style={{color:'var(--dark)'}}>₹{displayPrice}</div>
           </div>
           {/* Cart mein qty ho aur stock 0 ho jaaye to bhi stepper dikhe —

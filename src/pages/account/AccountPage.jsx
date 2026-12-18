@@ -163,7 +163,9 @@ const TABS = [
        same convention as CheckoutForm.jsx / App.jsx) ─────────── */
 const cardWrap  = "rounded-2xl mb-3.5 overflow-hidden";
 const cardStyle = { background:'var(--card-bg)', boxShadow:'0 2px 10px rgba(0,0,0,0.05)', border:'1px solid var(--border)' };
-const inputCls  = "w-full rounded-xl px-3.5 py-2.5 text-[15px] font-poppins outline-none";
+// outline-none ke saath focus-visible ring zaroor: warna keyboard user ko
+// pata hi nahi chalta focus kis field par hai (checkout/auth wala hi pattern).
+const inputCls  = "w-full rounded-xl px-3.5 py-2.5 text-[15px] font-poppins outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]";
 const inputStyle= { background:'var(--light)', border:'1.5px solid var(--border)', color:'var(--dark)' };
 const labelCls  = "text-[10px] font-bold font-poppins uppercase tracking-wide block mb-1.5";
 const btnPrimaryStyle   = { background:'linear-gradient(135deg, var(--primary), var(--primary-dark))', boxShadow:'0 4px 16px rgba(211,47,47,0.3)' };
@@ -920,8 +922,13 @@ function AddressesTab({ state, setState, showToast }) {
       {form!==null && (
         <Card title={f.id?<><span aria-hidden="true">✏️</span> Edit Address</>:<><span aria-hidden="true">➕</span> New Address</>}>
           <div className="mb-3">
-            <label className={labelCls} style={{color:'var(--gray)'}}>Label</label>
-            <input className={inputCls} style={inputStyle} name="address-label" aria-label="Address label" autoComplete="off" placeholder="e.g. Home / Office" readOnly={addrBusy} value={f.label||''} onChange={e=>upd({label:e.target.value})}/>
+            {/* Label asal mein input se juda hai (htmlFor+id, baaki
+                field jaisa): pehle label par click karne se field
+                focus hi nahi hota tha aur aria-label "Address label"
+                dikhai dene wale "Label" se alag tha — voice-control
+                se "Label" bolkar field chuna nahi ja sakta tha. */}
+            <label className={labelCls} htmlFor="acc-addr-label" style={{color:'var(--gray)'}}>Label</label>
+            <input id="acc-addr-label" className={inputCls} style={inputStyle} name="address-label" autoComplete="off" placeholder="e.g. Home / Office" readOnly={addrBusy} value={f.label||''} onChange={e=>upd({label:e.target.value})}/>
           </div>
           <div className="mb-3">
             <label className={labelCls} htmlFor="acc-addr-line1" style={{color:'var(--gray)'}}>Address Line 1 *</label>
@@ -1085,8 +1092,8 @@ function ProfileTab({ state, setState, showToast }) {
         {errField==='name'&&<div id="acc-profile-name-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> {name.trim()?'Sahi naam daalein — sirf ank/symbol nahi chalega':'Naam zaroori hai'}</div>}
       </div>
       <div className="mb-3">
-        <label className={labelCls} style={{color:'var(--gray)'}}>Email</label>
-        <input className={inputCls} style={{...inputStyle, background:'var(--light)', color:'var(--gray)', cursor:'not-allowed'}} name="email" aria-label="Email" autoComplete="email" type="email" value={p.email||''} readOnly placeholder="Email"/>
+        <label className={labelCls} htmlFor="acc-profile-email" style={{color:'var(--gray)'}}>Email</label>
+        <input id="acc-profile-email" className={inputCls} style={{...inputStyle, background:'var(--light)', color:'var(--gray)', cursor:'not-allowed'}} name="email" autoComplete="email" type="email" value={p.email||''} readOnly placeholder="Email"/>
       </div>
       <div className="mb-3">
         <label className={labelCls} htmlFor="acc-profile-phone" style={{color:'var(--gray)'}}>Phone Number</label>
@@ -1351,7 +1358,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
               <div className="flex-1 min-w-0">
                 <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{dName}{f&&isAdminOnlyProduct(f)&&<span className="ml-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded-md align-middle" style={{background:'rgba(16,32,39,0.92)',color:'#fff'}}><span aria-hidden="true">🔒</span> Sirf Admin</span>}</div>
                 <div className="text-[11px] font-poppins mt-0.5" style={{color:'var(--muted)'}}>{dUnit}</div>
-                {!hiddenAdmin&&<div className="text-sm font-extrabold font-poppins mt-0.5" style={{color:'var(--primary)'}}>₹{dPrice}{dMrp&&Number(dMrp)>Number(dPrice)&&<span className="text-[11px] font-semibold line-through ml-1.5" style={{color:'var(--muted)'}}>₹{dMrp}</span>}{costPrice!=null&&costPrice!==''&&<span className="text-[10px] font-bold ml-1.5 px-1.5 py-0.5 rounded-md whitespace-nowrap" style={{background:'rgba(255,243,205,0.95)',color:'#6d4c00'}}><span aria-hidden="true">🔐</span> Kharid ₹{costPrice}</span>}</div>}
+                {!hiddenAdmin&&<div className="text-sm font-extrabold font-poppins mt-0.5" style={{color:'var(--primary)'}}>₹{dPrice}{dMrp&&Number(dMrp)>Number(dPrice)&&<span className="text-[11px] font-semibold line-through ml-1.5" style={{color:'var(--muted)'}}><span className="sr-only">MRP </span>₹{dMrp}</span>}{costPrice!=null&&costPrice!==''&&<span className="text-[10px] font-bold ml-1.5 px-1.5 py-0.5 rounded-md whitespace-nowrap" style={{background:'rgba(255,243,205,0.95)',color:'#6d4c00'}}><span aria-hidden="true">🔐</span> Kharid ₹{costPrice}</span>}</div>}
                 {(unavailable||oos)&&<div className="text-[11px] font-bold font-poppins mt-0.5" style={{color:'var(--red)'}}>{unavailable?'Ab available nahi hai':'Stock khatm hai'}</div>}
               </div>
               <div className="flex flex-col gap-1.5">
@@ -1718,15 +1725,15 @@ function ChangePasswordModal({ onClose, showToast }) {
         <form onSubmit={submit}>
           <div className="mb-3">
             <label htmlFor="acc-pw-current" className="block text-[11px] font-bold font-poppins mb-1" style={{ color:'var(--muted)' }}>Current Password</label>
-            <input id="acc-pw-current" type={showPw ? 'text' : 'password'} value={cur} onChange={e=>{setCur(e.target.value);if(errField==='cur')setErrField('');}} name="current-password" aria-invalid={errField==='cur'?true:undefined} aria-describedby={errField==='cur'?'acc-pw-error':undefined} placeholder="Abhi wala password" style={inputStyle} autoComplete="current-password"/>
+            <input id="acc-pw-current" className="focus-visible:ring-2 focus-visible:ring-[var(--primary)]" type={showPw ? 'text' : 'password'} value={cur} onChange={e=>{setCur(e.target.value);if(errField==='cur')setErrField('');}} name="current-password" aria-invalid={errField==='cur'?true:undefined} aria-describedby={errField==='cur'?'acc-pw-error':undefined} placeholder="Abhi wala password" style={inputStyle} autoComplete="current-password"/>
           </div>
           <div className="mb-3">
             <label htmlFor="acc-pw-new" className="block text-[11px] font-bold font-poppins mb-1" style={{ color:'var(--muted)' }}>Naya Password</label>
-            <input id="acc-pw-new" type={showPw ? 'text' : 'password'} value={pw} onChange={e=>{setPw(e.target.value);if(errField==='pw')setErrField('');}} name="new-password" aria-invalid={errField==='pw'?true:undefined} aria-describedby={errField==='pw'?'acc-pw-error':undefined} placeholder="Kam se kam 6 characters" style={inputStyle} autoComplete="new-password"/>
+            <input id="acc-pw-new" className="focus-visible:ring-2 focus-visible:ring-[var(--primary)]" type={showPw ? 'text' : 'password'} value={pw} onChange={e=>{setPw(e.target.value);if(errField==='pw')setErrField('');}} name="new-password" aria-invalid={errField==='pw'?true:undefined} aria-describedby={errField==='pw'?'acc-pw-error':undefined} placeholder="Kam se kam 6 characters" style={inputStyle} autoComplete="new-password"/>
           </div>
           <div className="mb-3">
             <label htmlFor="acc-pw-confirm" className="block text-[11px] font-bold font-poppins mb-1" style={{ color:'var(--muted)' }}>Dobara Password</label>
-            <input id="acc-pw-confirm" type={showPw ? 'text' : 'password'} value={pw2} onChange={e=>{setPw2(e.target.value);if(errField==='pw2')setErrField('');}} name="confirm-password" aria-invalid={errField==='pw2'?true:undefined} aria-describedby={errField==='pw2'?'acc-pw-error':undefined} placeholder="Wahi password likhein" style={inputStyle} autoComplete="new-password"/>
+            <input id="acc-pw-confirm" className="focus-visible:ring-2 focus-visible:ring-[var(--primary)]" type={showPw ? 'text' : 'password'} value={pw2} onChange={e=>{setPw2(e.target.value);if(errField==='pw2')setErrField('');}} name="confirm-password" aria-invalid={errField==='pw2'?true:undefined} aria-describedby={errField==='pw2'?'acc-pw-error':undefined} placeholder="Wahi password likhein" style={inputStyle} autoComplete="new-password"/>
           </div>
           <label className="flex items-center gap-2 mb-3 cursor-pointer" style={{ fontSize:12, color:'var(--muted)', fontFamily:'Poppins' }}>
             <input type="checkbox" checked={showPw} onChange={e=>setShowPw(e.target.checked)}/> Password dikhayein
@@ -1924,8 +1931,14 @@ export default function AccountPage() {
   // zaroori message padhne se pehle hi mit jaata tha). App.jsx jaisa hi
   // timer ref rakho, naya toast purana timer radd kar de.
   const toastTimerRef = useRef(null);
+  // toastSeq: App.jsx jaisa hi — ek hi message dobara aaye to live
+  // region ka text na badalne se screen reader dusri baar chup reh
+  // jaata tha. Har toast par seq badhta hai aur text mein baari-baari
+  // zero-width space judta hai, announcement har baar hoti hai.
+  const [toastSeq, setToastSeq] = useState(0);
   function showToast(msg) {
     setToast(msg);
+    setToastSeq(n=>n+1);
     clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(()=>setToast(''),2600);
   }
@@ -2264,7 +2277,7 @@ export default function AccountPage() {
           boxShadow:'0 8px 32px rgba(0,0,0,0.25)',
           display:toast?'block':'none',
         }}>
-        {toast}
+        {toast?(toastSeq%2?toast+'\u200B':toast):''}
       </div>
     </div>
   );

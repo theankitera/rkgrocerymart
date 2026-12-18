@@ -48,13 +48,13 @@ export default function ForgotPasswordPage() {
         {!sent ? (
           <>
             <div className="card-head">
-              <div className="head-icon">🔓</div>
+              <div className="head-icon" aria-hidden="true">🔓</div>
               <h1 className="card-title">Password Reset</h1>
               <div className="card-subtitle">Apna registered email daalein.<br/>Hum ek reset link bhej denge.</div>
             </div>
 
             <div className="info-strip">
-              <span className="is-icon">💡</span>
+              <span className="is-icon" aria-hidden="true">💡</span>
               <span>Reset link sirf <b>1 ghante</b> tak valid rahega. Email aate hi turant click karein!</span>
             </div>
 
@@ -62,9 +62,9 @@ export default function ForgotPasswordPage() {
 
             <form onSubmit={e => { e.preventDefault(); handleReset(); }}>
             <div className="field-group">
-              <label className="field-label" htmlFor="forgot-email">📧 Registered Email</label>
+              <label className="field-label" htmlFor="forgot-email"><span aria-hidden="true">📧</span> Registered Email</label>
               <div className="field-wrap">
-                <span className="field-icon">✉️</span>
+                <span className="field-icon" aria-hidden="true">✉️</span>
                 <input className="field-input" type="email" inputMode="email" autoComplete="email" name="email" id="forgot-email" aria-label="Registered Email"
                   placeholder="aapka@email.com" value={email} aria-invalid={errField==='email'?true:undefined} aria-describedby={errField==='email'?'auth-error':undefined} onChange={e => { setEmail(e.target.value); if (errField==='email') setErrField(''); }}/>
               </div>
@@ -79,7 +79,7 @@ export default function ForgotPasswordPage() {
           </>
         ) : (
           <div className="email-sent-wrap">
-            <div className="email-sent-icon">📬</div>
+            <div className="email-sent-icon" aria-hidden="true">📬</div>
             <h1 className="email-sent-title">Link Bhej Diya!</h1>
             <div className="email-sent-body">
               <b>{email}</b> par ek password reset link bheja gaya hai.<br/><br/>

@@ -726,6 +726,11 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
           <span>Total</span><span style={{color:'var(--primary)'}}>₹{finalAmount.toFixed(0)}</span>
         </div>
         {shopSettings.min_order!=null && finalAmount < shopSettings.min_order && <div className="text-[11px] font-bold font-poppins mt-1.5" style={{color:'var(--accent-pink)'}}><span aria-hidden="true">⚠️</span> Minimum order ₹{shopSettings.min_order} hai — ₹{(shopSettings.min_order-finalAmount).toFixed(0)} aur add karein.</div>}
+        {/* Screen-reader: coupon/points/delivery charge badalne par
+            total chup-chaap badal jaata tha, announce nahi hota tha.
+            Ye sr-only status naya total (aur minimum-order kam ho to
+            kitna aur chahiye) announce karega; dikhna waisa hi. */}
+        <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{`Total ₹${finalAmount.toFixed(0)}.${shopSettings.min_order!=null&&finalAmount<shopSettings.min_order?` Minimum order ₹${shopSettings.min_order} hai — ₹${(shopSettings.min_order-finalAmount).toFixed(0)} aur add karein.`:''}`}</span>
       </div>
 
       <div className={`co-card ${cardCls}`} style={cardStyle}>

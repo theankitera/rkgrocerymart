@@ -221,7 +221,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
         {/* Header */}
         <div className="flex items-center justify-between px-5 pt-4 pb-3">
           <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg" style={{ background: 'var(--primary-light)' }}>
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg" style={{ background: 'var(--primary-light)' }} aria-hidden="true">
               {isLogin ? '🔑' : '✨'}
             </div>
             <h2 id="auth-modal-title" className="font-extrabold font-poppins text-sm m-0" style={{ color: 'var(--dark)' }}>
@@ -236,7 +236,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
         <div className="px-5 pt-4 pb-6">
           {error && (
             <div id="auth-modal-error" role="alert" className="flex items-start gap-2 rounded-xl px-3 py-2.5 mb-3 text-xs font-poppins font-semibold" style={{ background: 'var(--tint-red-bg)', color: 'var(--tint-red-text)' }}>
-              <span>⚠️</span>
+              <span aria-hidden="true">⚠️</span>
               <span>{typeof error === 'string' ? error : (
                 <>{error.text} {error.link && <button type="button" onClick={() => switchTo('login')} className="underline font-bold">Login karein →</button>}</>
               )}</span>
@@ -244,7 +244,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
           )}
           {success && (
             <div role="status" className="flex items-center gap-2 rounded-xl px-3 py-2.5 mb-3 text-xs font-poppins font-semibold" style={{ background: 'var(--primary-light)', color: 'var(--primary-dark)' }}>
-              <span>✅</span><span>{success}</span>
+              <span aria-hidden="true">✅</span><span>{success}</span>
             </div>
           )}
 
@@ -302,7 +302,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
           {/* ── SIGNUP: email-sent confirmation ── */}
           {!isLogin && emailSent && (
             <div className="text-center py-2">
-              <div className="text-4xl mb-3">📧</div>
+              <div className="text-4xl mb-3" aria-hidden="true">📧</div>
               <p className="text-sm font-poppins" style={{ color: 'var(--dark)' }}>
                 <b>{suEmail}</b> par verification link bheja gaya hai.<br />Link pe click karke wapas login karein.
               </p>

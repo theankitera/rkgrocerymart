@@ -93,7 +93,7 @@ export default function ResetPasswordPage() {
         {state === 'checking' && (
           <>
             <div className="card-head">
-              <div className="head-icon">🔍</div>
+              <div className="head-icon" aria-hidden="true">🔍</div>
               <h1 className="card-title">Link Verify Ho Raha Hai</h1>
               <div className="card-subtitle">Ek second ruko, hum aapka reset link check kar rahe hain…</div>
             </div>
@@ -123,7 +123,7 @@ export default function ResetPasswordPage() {
         {state === 'form' && (
           <>
             <div className="card-head">
-              <div className="head-icon">🔑</div>
+              <div className="head-icon" aria-hidden="true">🔑</div>
               <h1 className="card-title">Naya Password Set Karein</h1>
               <div className="card-subtitle">Apna naya strong password chunein</div>
             </div>
@@ -132,9 +132,9 @@ export default function ResetPasswordPage() {
 
             <form onSubmit={e => { e.preventDefault(); handleNewPassword(); }}>
             <div className="field-group">
-              <label className="field-label" htmlFor="rp-pass1">🔒 Naya Password</label>
+              <label className="field-label" htmlFor="rp-pass1"><span aria-hidden="true">🔒</span> Naya Password</label>
               <div className="field-wrap">
-                <span className="field-icon">🔐</span>
+                <span className="field-icon" aria-hidden="true">🔐</span>
                 <input className="field-input" type={showPw1 ? 'text' : 'password'} autoComplete="new-password" id="rp-pass1" name="newPassword"
                   placeholder="Naya strong password" value={newPass} aria-invalid={errField==='newPass'?true:undefined} aria-describedby={errField==='newPass'?'auth-error':undefined} onChange={e => { setNewPass(e.target.value); if (errField==='newPass') setErrField(''); }}
                   style={{paddingRight:44}}/>
@@ -156,9 +156,9 @@ export default function ResetPasswordPage() {
             </div>
 
             <div className="field-group">
-              <label className="field-label" htmlFor="rp-pass2">✅ Password Confirm</label>
+              <label className="field-label" htmlFor="rp-pass2"><span aria-hidden="true">✅</span> Password Confirm</label>
               <div className="field-wrap">
-                <span className="field-icon">✅</span>
+                <span className="field-icon" aria-hidden="true">✅</span>
                 <input className="field-input" type={showPw2 ? 'text' : 'password'} autoComplete="new-password" id="rp-pass2" name="confirmPassword"
                   placeholder="Wahi password dobara" value={confirm} aria-invalid={errField==='confirm'?true:undefined} aria-describedby={errField==='confirm'?'auth-error':undefined} onChange={e => { setConfirm(e.target.value); if (errField==='confirm') setErrField(''); }}
                   style={{paddingRight:44}}/>

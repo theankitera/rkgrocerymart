@@ -96,13 +96,13 @@ export default function LoginPage() {
 
       <div className="illus-strip">
         {[['🥦','Sabzi'],['🥛','Dairy'],['🌾','Atta'],['🍿','Snacks'],['🥤','Drinks']].map(([e,l]) => (
-          <div key={l} className="illus-item"><div className="illus-emoji">{e}</div><div className="illus-label">{l}</div></div>
+          <div key={l} className="illus-item"><div className="illus-emoji" aria-hidden="true">{e}</div><div className="illus-label">{l}</div></div>
         ))}
       </div>
 
       <div className="glass-card">
         <div className="card-head">
-          <div className="head-icon">🔑</div>
+          <div className="head-icon" aria-hidden="true">🔑</div>
           <h1 className="card-title">Wapas Aao!</h1>
           <div className="card-subtitle">Apne account mein login karein<br/>aur grocery order karo</div>
         </div>
@@ -128,18 +128,18 @@ export default function LoginPage() {
 
         <form onSubmit={handleLogin}>
         <div className="field-group">
-          <label className="field-label" htmlFor="login-email">📧 Email Address</label>
+          <label className="field-label" htmlFor="login-email"><span aria-hidden="true">📧</span> Email Address</label>
           <div className="field-wrap">
-            <span className="field-icon">✉️</span>
+            <span className="field-icon" aria-hidden="true">✉️</span>
             <input className="field-input" type="email" inputMode="email" autoComplete="email" id="login-email" name="email"
               placeholder="aapka@email.com" value={email} aria-invalid={errField==='email'?true:undefined} aria-describedby={errField==='email'?'auth-error':undefined} onChange={e => { setEmail(e.target.value); if (errField==='email') setErrField(''); }}/>
           </div>
         </div>
 
         <div className="field-group">
-          <label className="field-label" htmlFor="login-password">🔒 Password</label>
+          <label className="field-label" htmlFor="login-password"><span aria-hidden="true">🔒</span> Password</label>
           <div className="field-wrap">
-            <span className="field-icon">🔐</span>
+            <span className="field-icon" aria-hidden="true">🔐</span>
             <input className="field-input" type={showPw ? 'text' : 'password'} autoComplete="current-password" id="login-password" name="password"
               placeholder="Apna password daalein" value={password} aria-invalid={errField==='password'?true:undefined} aria-describedby={errField==='password'?'auth-error':undefined} onChange={e => { setPassword(e.target.value); if (errField==='password') setErrField(''); }} style={{paddingRight:44}}/>
             <button className="pass-toggle" type="button" aria-label={showPw ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw} onClick={() => setShowPw(v => !v)}>

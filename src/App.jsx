@@ -98,8 +98,14 @@ function CategoryRail({cats,catsLoading,catEmoji,onClick,activeCatId=null,headin
             ))
             :cats.map(c=>{
               const active=activeCatId===c.id;
+              // aria-current, aria-pressed nahi: category ek single-select
+              // filter hai, toggle nahi — chuni category ko dobara dabane
+              // se wo band nahi hoti, isliye 'pressed/not pressed' jhooth
+              // bolta tha. Home par activeCatId null hai (click shop par
+              // le jaata hai), wahan koi current nahi banta; mobile shop
+              // rail par chuni category 'current' announce hogi.
               return(
-                <button key={c.id} onClick={()=>onClick(c.id)} title={c.name} aria-pressed={active}
+                <button key={c.id} type="button" onClick={()=>onClick(c.id)} title={c.name} aria-current={active?'true':undefined}
                   className={`flex-shrink-0 ${tileClass} snap-start flex flex-col items-center gap-1.5 group outline-none rounded-2xl focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2`}>
                   {/* Blinkit-style image-first rounded card */}
                   <div className="relative w-full aspect-square rounded-2xl overflow-hidden transition-all duration-200 group-active:scale-95 group-hover:-translate-y-1 group-hover:shadow-lg"
@@ -496,7 +502,12 @@ function DesktopSidebar({allCats,activeCatId,catEmoji,onPick,counts}){
           // band karti hai, isliye focus-visible ring yahi diya hai
           // (category rail wala hi pattern). Dikhna waisa hi — w-full
           // + text-left div wali chaudaai/alignment ke liye.
-          <button key={c.id} type="button" aria-label={c.admin_only===true?`${c.name} (sirf admin ke liye)`:c.name} aria-pressed={active} onClick={()=>onPick(c.id)}
+          // aria-current, aria-pressed nahi: category single-select filter
+          // hai, toggle nahi — chuni category dobara dabane se band nahi
+          // hoti. Naam mein count badge bhi: aria-label content ko
+          // override karta hai, isliye badge ki ginti screen reader ko
+          // kabhi sunai hi nahi deti thi.
+          <button key={c.id} type="button" aria-label={`${c.name}${c.admin_only===true?' (sirf admin ke liye)':''}${counts&&typeof counts[c.id]==='number'?`, ${counts[c.id]} products`:''}`} aria-current={active?'true':undefined} onClick={()=>onPick(c.id)}
             className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-xl cursor-pointer text-[13px] font-semibold font-poppins active:scale-[0.97] hover:bg-black/[0.03] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2"
             style={{color:active?'var(--primary)':'var(--dark)',background:active?'var(--primary-light)':'transparent'}}>
             <SafeImg src={c.display_image||c.image_url} alt="" width={28} height={28} loading="lazy" decoding="async" className="w-7 h-7 rounded-lg object-cover flex-shrink-0"
@@ -621,10 +632,17 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
         const ownCatIds=new Set((homepageSections||[]).filter(s=>typeof s==='object'&&s?.key==='category_sections'&&s?.category_id).map(s=>s.category_id));
         const catRail=(c)=>{
           const items=sectionProds[c.id];
+          // Heading ka 🔒 sajawat hai, asal matlab 'sirf admin ke liye' hai —
+          // raw emoji string mein screen reader sirf 'locked' bolta tha aur
+          // matlab gayab tha (category rail/sidebar par ye pehle se sahi
+          // hai, sirf ye do home heading bache the). Dikhna bilkul waisa hi.
+          const catTitle=c.admin_only===true
+            ?<><span aria-hidden="true">🔒 </span><span className="sr-only">(sirf admin ke liye) </span>{c.name}</>
+            :c.name;
           if(sectionProdsReady&&(!items||items.length===0)){
             return(
               <div key={c.id}>
-                <h2 className="mb-3"><TitlePill>{c.admin_only===true?'🔒 ':''}{c.name}</TitlePill></h2>
+                <h2 className="mb-3"><TitlePill>{catTitle}</TitlePill></h2>
                 <div className="rounded-2xl p-5 text-center" style={{background:'var(--card-bg)'}}>
                   {sectionProdsError
                     ?<>
@@ -637,7 +655,7 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
             );
           }
           return(
-            <ProductRail key={c.id} title={(c.admin_only===true?'🔒 ':'')+c.name} loading={!sectionProdsReady} products={items}
+            <ProductRail key={c.id} title={catTitle} loading={!sectionProdsReady} products={items}
               onSeeAll={()=>onPickCategory(c.id)} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail}
               titlePill wishlistIds={wishlistIds} onWishlist={onWishlist}/>
           );
@@ -2229,7 +2247,15 @@ export default function App(){
   },[user]);
 
   const toastTimer=useRef(null);
-  const showToast=(msg,ms=2200)=>{setToast(msg);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),ms);};
+  // toastSeq: ek hi message dobara aaye (jaise 'Ye product ab available
+  // nahi hai' do baar) to live region ka text badalta hi nahi tha aur
+  // screen reader dusri baar chup reh jaata tha — customer ko lagta tha
+  // tap ka koi asar hi nahi hua. Har toast par seq badhta hai aur
+  // sr-only announcement mein baari-baari zero-width space judta hai,
+  // isliye text har baar badla hua milta hai aur announcement dobara
+  // hoti hai. Dikhai dene wala pill bilkul waisa hi hai.
+  const [toastSeq,setToastSeq]=useState(0);
+  const showToast=(msg,ms=2200)=>{setToast(msg);setToastSeq(n=>n+1);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),ms);};
   // V4.1: dark-mode toggle moved to Account → Settings → Appearance (see
   // AccountPage.jsx SettingsTab). The main page keeps the saved theme applied
   // via the useEffect above, but no longer shows the header switch.
@@ -2712,9 +2738,13 @@ export default function App(){
               </button>
             </div>
 
-            {/* Search — desktop only, center (mobile gets a full-width row below) */}
+            {/* Search — desktop only, center (mobile gets a full-width row below).
+                Input par outline-none hai aur box par focus ka koi nishan nahi tha —
+                keyboard se Tab karke aane par pata hi nahi chalta tha search chuna
+                gaya hai. Ab dono (desktop+mobile) box par focus-within ring hai,
+                baaki inputs wala hi brand red. Bina focus ke dikhna bilkul waisa hi. */}
             <div className="hidden md:block flex-1 max-w-xl mx-auto">
-              <div className="search-box w-full flex items-center gap-3 rounded-2xl p-2.5"
+              <div className="search-box w-full flex items-center gap-3 rounded-2xl p-2.5 focus-within:ring-2 focus-within:ring-[var(--primary)]"
                 style={{background:'var(--light)',border:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))',opacity:searchDisabled?0.5:1}}>
                 <Search aria-hidden="true" size={18} style={{color:'var(--gray)'}} className="flex-shrink-0"/>
                 <input ref={desktopSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
@@ -2763,7 +2793,7 @@ export default function App(){
 
           {/* Mobile search — full width row below logo/actions */}
           <div className="md:hidden w-full mt-3">
-            <div className="search-box w-full flex items-center gap-3 rounded-2xl p-3"
+            <div className="search-box w-full flex items-center gap-3 rounded-2xl p-3 focus-within:ring-2 focus-within:ring-[var(--primary)]"
               style={{background:'var(--light)',border:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))',opacity:searchDisabled?0.5:1}}>
               <Search aria-hidden="true" size={16} style={{color:'var(--gray)'}} className="flex-shrink-0"/>
               <input ref={mobileSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
@@ -3126,6 +3156,12 @@ export default function App(){
                   </div>
                 }
                 <div className="total-row font-poppins" style={{color:'var(--dark)'}}><span>Total</span><span style={{color:'var(--primary)'}}>₹{total.toFixed(0)}</span></div>
+                {/* Screen-reader: quantity +/- par sirf quantity announce
+                    hoti thi, naya total aur minimum-order poora hua ya
+                    kitna aur chahiye ye chup-chaap badal jaata tha. Ye
+                    sr-only status total/min-order badalte hi announce
+                    karega; dikhna bilkul waisa hi. */}
+                <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{`Cart total ₹${total.toFixed(0)}.${shopSettings.min_order!=null?(total>=shopSettings.min_order?` Minimum order ₹${shopSettings.min_order} poora ho gaya.`:` Minimum order ₹${shopSettings.min_order} hai — ₹${(shopSettings.min_order-total).toFixed(0)} aur add karein.`):''}`}</span>
                 <div className="mt-2 text-[11px] leading-relaxed" style={{color:'var(--muted)'}}>
                   <span aria-hidden="true">🚚</span> Delivery: {deliveryChargeText(shopSettings)} — final charge checkout par aapke location se pata chalega.
                 </div>
@@ -3202,7 +3238,7 @@ export default function App(){
           wala live region (content ke saath DOM mein aana) screen reader par
           aksar announce hi nahi hota tha. */}
       {toast&&<div className="toast" aria-hidden="true">{toast}</div>}
-      <div className="sr-only" role="status" aria-live="polite">{toast}</div>
+      <div className="sr-only" role="status" aria-live="polite">{toast?(toastSeq%2?toast+'\u200B':toast):''}</div>
 
       {/* ── AUTH MODAL (Module 7) ── */}        {authModal&&(
           <AuthModal mode={authModal} onClose={()=>setAuthModal(null)} onSwitchMode={m=>setAuthModal(m)}/>

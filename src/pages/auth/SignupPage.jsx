@@ -97,7 +97,7 @@ export default function SignupPage() {
         <BrandBar badge1="🎁 Roz naye deals" badge2="⚡ Free signup"/>
         <div className="glass-card">
           <div className="email-sent-wrap">
-            <div className="email-sent-icon">📧</div>
+            <div className="email-sent-icon" aria-hidden="true">📧</div>
             <h1 className="email-sent-title">Email Verify Karein!</h1>
             <div className="email-sent-body">
               <b>{email}</b> par ek verification link bheja gaya hai.<br/>
@@ -122,19 +122,19 @@ export default function SignupPage() {
 
       <div className="illus-strip">
         {[['🥭','Fruits'],['🧈','Dairy'],['🫙','Masale'],['🍞','Bread'],['🥚','Eggs']].map(([e,l]) => (
-          <div key={l} className="illus-item"><div className="illus-emoji">{e}</div><div className="illus-label">{l}</div></div>
+          <div key={l} className="illus-item"><div className="illus-emoji" aria-hidden="true">{e}</div><div className="illus-label">{l}</div></div>
         ))}
       </div>
 
       <div className="glass-card">
         <div className="card-head">
-          <div className="head-icon">✨</div>
+          <div className="head-icon" aria-hidden="true">✨</div>
           <h1 className="card-title">Account Banayein</h1>
           <div className="card-subtitle">Bilkul free • 30 seconds mein ready<br/>Jaldi order karo — 20-55 minute delivery</div>
         </div>
 
         <div className="delivery-badge">
-          <div className="db-icon">🚴</div>
+          <div className="db-icon" aria-hidden="true">🚴</div>
           <div>
             <div className="db-title">20–55 Minute Delivery!</div>
             <div className="db-sub">Signup karo, order karo — hum ghar pahuncha denge</div>
@@ -163,17 +163,17 @@ export default function SignupPage() {
         <form onSubmit={e => { e.preventDefault(); handleSignup(); }}>
         <div className="field-row" style={{marginBottom:14}}>
           <div className="field-group" style={{marginBottom:0}}>
-            <label className="field-label" htmlFor="su-first">👤 Pehla Naam</label>
+            <label className="field-label" htmlFor="su-first"><span aria-hidden="true">👤</span> Pehla Naam</label>
             <div className="field-wrap">
-              <span className="field-icon">🧑</span>
+              <span className="field-icon" aria-hidden="true">🧑</span>
               <input className="field-input" type="text" autoComplete="given-name" id="su-first" name="firstName" placeholder="Rahul"
                 value={firstName} aria-invalid={errField==='firstName'?true:undefined} aria-describedby={errField==='firstName'?'auth-error':undefined} onChange={e => { setFirstName(e.target.value); if (errField==='firstName') setErrField(''); }}/>
             </div>
           </div>
           <div className="field-group" style={{marginBottom:0}}>
-            <label className="field-label" htmlFor="su-last">👤 Aakhri Naam</label>
+            <label className="field-label" htmlFor="su-last"><span aria-hidden="true">👤</span> Aakhri Naam</label>
             <div className="field-wrap">
-              <span className="field-icon">🧑</span>
+              <span className="field-icon" aria-hidden="true">🧑</span>
               <input className="field-input" type="text" autoComplete="family-name" id="su-last" name="lastName" placeholder="Gupta"
                 value={lastName} onChange={e => setLastName(e.target.value)}/>
             </div>
@@ -181,18 +181,18 @@ export default function SignupPage() {
         </div>
 
         <div className="field-group">
-          <label className="field-label" htmlFor="su-email">📧 Email Address</label>
+          <label className="field-label" htmlFor="su-email"><span aria-hidden="true">📧</span> Email Address</label>
           <div className="field-wrap">
-            <span className="field-icon">✉️</span>
+            <span className="field-icon" aria-hidden="true">✉️</span>
             <input className="field-input" type="email" inputMode="email" autoComplete="email" id="su-email" name="email"
               placeholder="aapka@email.com" value={email} aria-invalid={errField==='email'?true:undefined} aria-describedby={errField==='email'?'auth-error':undefined} onChange={e => { setEmail(e.target.value); if (errField==='email') setErrField(''); }}/>
           </div>
         </div>
 
         <div className="field-group">
-          <label className="field-label" htmlFor="su-pass1">🔒 Password</label>
+          <label className="field-label" htmlFor="su-pass1"><span aria-hidden="true">🔒</span> Password</label>
           <div className="field-wrap">
-            <span className="field-icon">🔐</span>
+            <span className="field-icon" aria-hidden="true">🔐</span>
             <input className="field-input" type={showPw1 ? 'text' : 'password'} autoComplete="new-password" id="su-pass1" name="password"
               placeholder="Naya strong password" value={password} aria-invalid={errField==='password'?true:undefined} aria-describedby={errField==='password'?'auth-error':undefined} onChange={e => { setPassword(e.target.value); if (errField==='password') setErrField(''); }}
               style={{paddingRight:44}}/>
@@ -216,9 +216,9 @@ export default function SignupPage() {
         </div>
 
         <div className="field-group">
-          <label className="field-label" htmlFor="su-pass2">🔒 Password Confirm</label>
+          <label className="field-label" htmlFor="su-pass2"><span aria-hidden="true">🔒</span> Password Confirm</label>
           <div className="field-wrap">
-            <span className="field-icon">✅</span>
+            <span className="field-icon" aria-hidden="true">✅</span>
             <input className="field-input" type={showPw2 ? 'text' : 'password'} autoComplete="new-password" id="su-pass2" name="confirmPassword"
               placeholder="Wahi password dobara" value={confirm} aria-invalid={errField==='confirm'?true:undefined} aria-describedby={errField==='confirm'?'auth-error':undefined} onChange={e => { setConfirm(e.target.value); if (errField==='confirm') setErrField(''); }}
               style={{paddingRight:44}}/>
@@ -229,9 +229,9 @@ export default function SignupPage() {
         </div>
 
         <div className="field-group">
-          <label className="field-label" htmlFor="su-phone">📱 Mobile Number <span style={{fontSize:'.62rem',color:'#64748B',fontWeight:400}}>(optional)</span></label>
+          <label className="field-label" htmlFor="su-phone"><span aria-hidden="true">📱</span> Mobile Number <span style={{fontSize:'.62rem',color:'#64748B',fontWeight:400}}>(optional)</span></label>
           <div className="field-wrap">
-            <span className="field-icon">📞</span>
+            <span className="field-icon" aria-hidden="true">📞</span>
             <input className="field-input" type="tel" inputMode="tel" autoComplete="tel" id="su-phone" name="phone"
               placeholder="9876543210" value={phone} aria-invalid={errField==='phone'?true:undefined} aria-describedby={errField==='phone'?'auth-error':undefined} onChange={e => { setPhone(e.target.value); if (errField==='phone') setErrField(''); }}/>
           </div>

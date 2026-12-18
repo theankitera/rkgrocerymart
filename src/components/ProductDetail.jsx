@@ -424,7 +424,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                         :{background:'var(--light)',color:'var(--dark)',border:'1.5px solid var(--border)'}}>
                       <div className="text-xs font-extrabold font-poppins">{u.label}</div>
                       <div className="text-[11px] font-bold font-poppins" style={{color:active?'rgba(255,255,255,0.9)':'var(--primary)'}}>
-                        ₹{u.price}{u.mrp&&u.mrp>u.price?<span className="line-through ml-1 font-normal" style={{color:active?'rgba(255,255,255,0.7)':'var(--gray)'}}>₹{u.mrp}</span>:null}
+                        ₹{u.price}{u.mrp&&u.mrp>u.price?<span className="line-through ml-1 font-normal" style={{color:active?'rgba(255,255,255,0.7)':'var(--gray)'}}><span className="sr-only">MRP </span>₹{u.mrp}</span>:null}
                       </div>
                       {uOos&&<div className="text-[9px] font-bold mt-0.5" style={{color:active?'rgba(255,255,255,0.85)':'var(--red)'}}>Out of stock</div>}
                     </button>
@@ -438,7 +438,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
             <span className="text-2xl md:text-3xl font-extrabold font-poppins" style={{color:'var(--dark)'}}>₹{price}</span>
             {mrp&&mrp>price&&(
               <>
-                <span className="text-sm font-poppins line-through" style={{color:'var(--gray)'}}>₹{mrp}</span>
+                <span className="text-sm font-poppins line-through" style={{color:'var(--gray)'}}><span className="sr-only">MRP </span>₹{mrp}</span>
                 {savings>0&&<span className="text-sm font-bold font-poppins" style={{color:'var(--primary)'}}>Save ₹{savings}</span>}
               </>
             )}
@@ -631,7 +631,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
           <div className="text-right flex-shrink-0">
             <div className="font-extrabold font-poppins text-base" style={{color:'var(--primary)'}}>₹{price}</div>
             {mrp&&mrp>price&&
-              <div className="text-[10px] font-poppins line-through" style={{color:'var(--gray)'}}>₹{mrp}</div>}
+              <div className="text-[10px] font-poppins line-through" style={{color:'var(--gray)'}}><span className="sr-only">MRP </span>₹{mrp}</div>}
             {atMax&&!oos&&<div role="status" className="text-[10px] font-bold font-poppins" style={{color:'var(--red)'}}>Sirf {stockQty} stock mein hai</div>}
           </div>
         </div>

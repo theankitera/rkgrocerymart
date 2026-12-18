@@ -30,8 +30,15 @@ export function BrandBar({ badge1, badge2 }) {
         </div>
       </a>
       <div className="trust-badges">
-        {badge1 && <div className="badge-item">{badge1}</div>}
-        {badge2 && <div className="badge-item">{badge2}</div>}
+        {/* Badge ka pehla hissa sajawati emoji hai — screen reader use
+            naam se bolta tha ("locked Secure Reset"), matlab text mein
+            pehle se hai. Sirf emoji aria-hidden, dikhna waisa hi. */}
+        {[badge1, badge2].filter(Boolean).map((b, i) => {
+          const sp = b.indexOf(' ');
+          return sp > 0
+            ? <div key={i} className="badge-item"><span aria-hidden="true">{b.slice(0, sp)}</span>{b.slice(sp)}</div>
+            : <div key={i} className="badge-item">{b}</div>;
+        })}
       </div>
     </div>
   );
