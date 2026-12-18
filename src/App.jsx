@@ -112,7 +112,7 @@ function CategoryRail({cats,catsLoading,catEmoji,onClick,activeCatId=null,headin
                     {active&&<div className="absolute inset-0 pointer-events-none" style={{boxShadow:'inset 0 0 0 3px var(--primary)',borderRadius:16}}/>}
                   </div>
                   <span className={`${labelClass} font-poppins text-center leading-tight max-w-full font-semibold`}
-                    style={{color:'var(--dark)'}}>{c.admin_only===true&&<span aria-label="Sirf admin ke liye">🔒 </span>}{c.name}</span>
+                    style={{color:'var(--dark)'}}>{c.admin_only===true&&<><span aria-hidden="true">🔒 </span><span className="sr-only">(sirf admin ke liye) </span></>}{c.name}</span>
                 </button>
               );
             })
@@ -489,17 +489,23 @@ function DesktopSidebar({allCats,activeCatId,catEmoji,onPick,counts}){
       {allCats.map(c=>{
         const active=activeCatId===c.id;
         return(
-          <div key={c.id} role="button" tabIndex={0} aria-label={c.name} aria-pressed={active} onClick={()=>onPick(c.id)}
-            onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onPick(c.id);}}}
-            className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl cursor-pointer text-[13px] font-semibold font-poppins active:scale-[0.97] hover:bg-black/[0.03] transition-colors"
+          // Asal <button>: pehle div role="button" tha — keyboard par
+          // Space dabane se page scroll hone ka risk handler se rukta
+          // tha lekin button wali pehchan (form/voice-control/SR
+          // button-list) nahi milti thi. Global CSS button outline
+          // band karti hai, isliye focus-visible ring yahi diya hai
+          // (category rail wala hi pattern). Dikhna waisa hi — w-full
+          // + text-left div wali chaudaai/alignment ke liye.
+          <button key={c.id} type="button" aria-label={c.admin_only===true?`${c.name} (sirf admin ke liye)`:c.name} aria-pressed={active} onClick={()=>onPick(c.id)}
+            className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-xl cursor-pointer text-[13px] font-semibold font-poppins active:scale-[0.97] hover:bg-black/[0.03] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2"
             style={{color:active?'var(--primary)':'var(--dark)',background:active?'var(--primary-light)':'transparent'}}>
             <SafeImg src={c.display_image||c.image_url} alt="" width={28} height={28} loading="lazy" decoding="async" className="w-7 h-7 rounded-lg object-cover flex-shrink-0"
               fallback={<div className="w-7 h-7 rounded-lg flex items-center justify-center text-base flex-shrink-0" style={{background:'var(--primary-light)'}} aria-hidden="true">{catEmoji(c)}</div>}/>
-            <span className="truncate flex-1">{c.admin_only===true&&<span aria-label="Sirf admin ke liye">🔒 </span>}{c.name}</span>
+            <span className="truncate flex-1">{c.admin_only===true&&<span aria-hidden="true">🔒 </span>}{c.name}</span>
             {counts&&typeof counts[c.id]==='number'&&(
               <span className="text-[10px] font-bold font-poppins rounded-full px-1.5 py-0.5 flex-shrink-0" style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>{counts[c.id]}</span>
             )}
-          </div>
+          </button>
         );
       })}
     </nav>
@@ -779,11 +785,16 @@ function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,sh
               shift hota tha aur keyboard se aakhri page par pahunchte hi
               button hatne se focus body par gir jaata tha. Gallery/AdStrip
               wala pattern: button hamesha, kinare par aria-disabled+faded. */}
+          {/* Pagination asal nav landmark (desktop+mobile dono): plain
+              div mein tha — screen-reader customer landmark navigation
+              se seedha page buttons tak ja hi nahi sakta tha, footer/
+              category nav wali hi kami. Ellipsis sirf dikhawa hai, isliye
+              aria-hidden. Class wahi, dikhna bilkul waisa hi. */}
           {!isSearchActive&&totalPages>1&&(
-            <div className="flex justify-center items-center flex-wrap gap-2 mt-6">
+            <nav aria-label="Products pages" className="flex justify-center items-center flex-wrap gap-2 mt-6">
               <button onClick={()=>{if(shopPage>1)setShopPage(p=>p-1);}} aria-label="Pichhla page" aria-disabled={shopPage<=1} className={`relative w-8 h-8 rounded-lg font-bold font-poppins text-sm flex items-center justify-center after:absolute after:content-[''] after:-inset-1 ${shopPage<=1?'opacity-40':''}`} style={{border:'1.5px solid var(--border)',background:'transparent',color:'var(--dark)'}}>←</button>
               {pageWindow(totalPages,shopPage).map((p,i)=>p==='…' ? (
-                  <span key={'e'+i} className="w-8 h-8 flex items-center justify-center text-[13px] font-bold" style={{color:'var(--gray)'}}>…</span>
+                  <span aria-hidden="true" key={'e'+i} className="w-8 h-8 flex items-center justify-center text-[13px] font-bold" style={{color:'var(--gray)'}}>…</span>
                 ) : (
                   <button key={p} onClick={()=>setShopPage(p)} aria-label={`Page ${p}`} aria-current={shopPage===p?'page':undefined}
                     className="relative w-8 h-8 rounded-lg text-[13px] font-bold font-poppins flex items-center justify-center after:absolute after:content-[''] after:-inset-1"
@@ -792,7 +803,7 @@ function DesktopShop({allCats,activeCatId,catEmoji,catCounts,visibleShopProds,sh
                   </button>
                 ))}
               <button onClick={()=>{if(shopPage<totalPages)setShopPage(p=>p+1);}} aria-label="Agla page" aria-disabled={shopPage>=totalPages} className={`relative w-8 h-8 rounded-lg font-bold font-poppins text-sm text-white flex items-center justify-center after:absolute after:content-[''] after:-inset-1 ${shopPage>=totalPages?'opacity-40':''}`} style={{border:'1.5px solid var(--primary-dark)',background:'var(--primary-dark)'}}>→</button>
-            </div>
+            </nav>
           )}
         </div>
       </div>
@@ -2691,7 +2702,8 @@ export default function App(){
           <div className="flex items-center justify-between gap-3 md:gap-6">
             {/* Logo + location */}
             <div className="min-w-0">
-              <button onClick={()=>setPage('home')} className="relative flex items-center gap-2 text-left after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 md:after:inset-y-0" style={{background:'none'}}>
+              {/* aria-label isliye: bina iske button ka naam content se banta hai — shop naam ke saath neeche wali tagline ("Delivery in 5 minutes") bhi naam mein ghus jaati thi, screen reader poora naam+tagline bolta tha aur voice-control se "RK Grocery Mart" bolkar dabana mushkil hota tha. Ab naam sirf shop naam + home hai; dikhna bilkul waisa hi. */}
+              <button onClick={()=>setPage('home')} aria-label={`${shopSettings.shop_name||'RK Grocery Mart'} — home`} className="relative flex items-center gap-2 text-left after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 md:after:inset-y-0" style={{background:'none'}}>
                 <SafeImg src={shopSettings.logo_url||'/icons/rk-logo.svg'} fallbackSrc="/icons/rk-logo.svg" alt="" width={36} height={36} className="w-9 h-9 md:w-10 md:h-10 rounded-xl flex-shrink-0"/>
                 <span className="flex flex-col min-w-0">
                   <span className="text-[13px] sm:text-base md:text-lg font-extrabold font-poppins leading-none truncate" style={{color:'var(--dark)'}}><MultiColorName name={shopSettings.shop_name||'RK Grocery Mart'}/></span>
@@ -2711,7 +2723,7 @@ export default function App(){
                   onKeyDown={e=>{if(e.key==='Escape'&&search&&!searchDisabled){e.preventDefault();clearSearch(desktopSearchRef);}}}
                   onChange={e=>onSearchChange(e.target.value)}
                   className="search-input flex-1 bg-transparent text-sm font-poppins outline-none" style={{color:'var(--dark)'}}/>
-                {search&&!searchDisabled&&<button type="button" aria-label="Search saaf karein" onClick={()=>clearSearch(desktopSearchRef)} className="flex-shrink-0 flex items-center justify-center min-w-8 min-h-8 -my-1 rounded-full" style={{color:'#A0AEC0',background:'none'}}><span aria-hidden="true">✕</span></button>}
+                {search&&!searchDisabled&&<button type="button" aria-label="Search saaf karein" onClick={()=>clearSearch(desktopSearchRef)} className="relative flex-shrink-0 flex items-center justify-center min-w-8 min-h-8 -my-1 rounded-full after:absolute after:content-[''] after:-inset-1" style={{color:'#A0AEC0',background:'none'}}><span aria-hidden="true">✕</span></button>}
               </div>
             </div>
 
@@ -2760,7 +2772,7 @@ export default function App(){
                 onKeyDown={e=>{if(e.key==='Escape'&&search&&!searchDisabled){e.preventDefault();clearSearch(mobileSearchRef);}}}
                 onChange={e=>onSearchChange(e.target.value)}
                 className="search-input flex-1 bg-transparent text-sm font-poppins outline-none" style={{color:'var(--dark)',fontSize:16}}/>
-              {search&&!searchDisabled&&<button type="button" aria-label="Search saaf karein" onClick={()=>clearSearch(mobileSearchRef)} className="flex-shrink-0 flex items-center justify-center min-w-9 min-h-9 -my-1.5 rounded-full" style={{color:'#A0AEC0',background:'none'}}><span aria-hidden="true">✕</span></button>}
+              {search&&!searchDisabled&&<button type="button" aria-label="Search saaf karein" onClick={()=>clearSearch(mobileSearchRef)} className="relative flex-shrink-0 flex items-center justify-center min-w-9 min-h-9 -my-1.5 rounded-full after:absolute after:content-[''] after:-inset-1" style={{color:'#A0AEC0',background:'none'}}><span aria-hidden="true">✕</span></button>}
             </div>
           </div>
         </div>
@@ -2910,15 +2922,15 @@ export default function App(){
                 )}
                 {/* Ek-akshar search par bhi pagination (desktop jaisa hi niyam) */}
                 {!isSearchActive&&totalPages>1&&(
-                  <div className="flex justify-center items-center flex-wrap gap-1.5 py-3">
+                  <nav aria-label="Products pages" className="flex justify-center items-center flex-wrap gap-1.5 py-3">
                     <button onClick={()=>{if(shopPage>1)setShopPage(p=>p-1);}} aria-label="Pichhla page" aria-disabled={shopPage<=1} className={`relative px-3 py-2 rounded-lg font-bold font-poppins text-sm after:absolute after:content-[''] after:-inset-y-1 after:-inset-x-[3px] ${shopPage<=1?'opacity-40':''}`} style={{border:'1.5px solid var(--border)',background:'transparent',color:'var(--dark)'}}>←</button>
                     {pageWindow(totalPages,shopPage).map((p,i)=>p==='…' ? (
-                      <span key={'e'+i} className="px-1 text-sm font-bold" style={{color:'var(--gray)'}}>…</span>
+                      <span aria-hidden="true" key={'e'+i} className="px-1 text-sm font-bold" style={{color:'var(--gray)'}}>…</span>
                     ) : (
                       <button key={p} onClick={()=>setShopPage(p)} aria-label={`Page ${p}`} aria-current={shopPage===p?'page':undefined} className="relative w-9 h-9 rounded-lg text-[13px] font-bold font-poppins flex items-center justify-center after:absolute after:content-[''] after:-inset-y-1 after:-inset-x-[3px]" style={{border:`1.5px solid ${shopPage===p?'var(--primary)':'var(--border)'}`,background:shopPage===p?'var(--primary-dark)':'transparent',color:shopPage===p?'#fff':'var(--gray)'}}>{p}</button>
                     ))}
                     <button onClick={()=>{if(shopPage<totalPages)setShopPage(p=>p+1);}} aria-label="Agla page" aria-disabled={shopPage>=totalPages} className={`relative px-3 py-2 rounded-lg font-bold font-poppins text-sm text-white after:absolute after:content-[''] after:-inset-y-1 after:-inset-x-[3px] ${shopPage>=totalPages?'opacity-40':''}`} style={{border:'1.5px solid var(--primary-dark)',background:'var(--primary-dark)'}}>→</button>
-                  </div>
+                  </nav>
                 )}
               </div>
             </div>
@@ -2939,10 +2951,30 @@ export default function App(){
                     <button ref={filterCloseRef} onClick={()=>setFilterDrawerOpen(false)} aria-label="Band karein" className="relative w-9 h-9 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1"><X aria-hidden="true" size={20} style={{color:'var(--gray)'}}/></button>
                   </div>
                   <div className="mb-5">
-                    <div className="text-xs font-bold font-poppins mb-2 uppercase tracking-wide" style={{color:'var(--gray)'}}>Sort by</div>
-                    <div className="flex flex-col gap-1.5">
-                      {SORT_OPTIONS.map(o=>(
-                        <button key={o.v} onClick={()=>changeSort(o.v)} aria-pressed={sortBy===o.v}
+                    <div id="filter-sort-label" className="text-xs font-bold font-poppins mb-2 uppercase tracking-wide" style={{color:'var(--gray)'}}>Sort by</div>
+                    {/* Radiogroup: sort ek-hi-chuna-jaata-hai wala chunav hai,
+                        alag-alag toggle button nahi (pack chips/star rating
+                        wala hi pattern; desktop par native select pehle se
+                        sahi hai) — screen reader ab "Price: Low to High,
+                        radio button, 2 of 3, checked" bolta hai. Roving
+                        tabindex: Tab se sirf chuna hua sort aata hai, baaki
+                        Arrow/Home/End se. */}
+                    <div className="flex flex-col gap-1.5" role="radiogroup" aria-labelledby="filter-sort-label">
+                      {SORT_OPTIONS.map((o,i)=>(
+                        <button key={o.v} type="button" role="radio" aria-checked={sortBy===o.v} tabIndex={sortBy===o.v?0:-1} onClick={()=>changeSort(o.v)}
+                          onKeyDown={(e)=>{
+                            const keys=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp','Home','End'];
+                            if(!keys.includes(e.key))return;
+                            e.preventDefault();
+                            let n=i;
+                            if(e.key==='Home')n=0;
+                            else if(e.key==='End')n=SORT_OPTIONS.length-1;
+                            else{const d=(e.key==='ArrowRight'||e.key==='ArrowDown')?1:-1;n=(i+d+SORT_OPTIONS.length)%SORT_OPTIONS.length;}
+                            changeSort(SORT_OPTIONS[n].v);
+                            const grp=e.currentTarget.closest('[role="radiogroup"]');
+                            const btn=grp&&grp.children[n];
+                            if(btn)btn.focus();
+                          }}
                           className="text-left text-sm font-poppins px-3 py-2.5 rounded-xl"
                           style={{background:sortBy===o.v?'var(--primary-light)':'transparent',color:sortBy===o.v?'var(--primary-dark)':'var(--dark)',fontWeight:sortBy===o.v?700:500}}>
                           {o.l}
@@ -2954,6 +2986,12 @@ export default function App(){
                     <input type="checkbox" checked={inStockOnly} onChange={e=>toggleInStockOnly(e.target.checked)} style={{accentColor:'var(--primary)',width:16,height:16}}/>
                     In stock only
                   </label>
+                  {/* aria-live: sort/in-stock badalne par results count
+                      screen reader ko announce hoga — pehle count sirf
+                      neeche wale button ke text mein badalta tha, SR
+                      customer ko filter lagne ka asar pata hi nahi
+                      chalta tha. */}
+                  <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{isSearchActive?sortedShopProds.length:shopTotal} results milenge</span>
                   <button onClick={()=>setFilterDrawerOpen(false)}
                     className="w-full text-white font-bold font-poppins py-3 rounded-xl" style={{background:'var(--primary-dark)'}}>
                     {isSearchActive?sortedShopProds.length:shopTotal} results dikhayein
@@ -3119,45 +3157,44 @@ export default function App(){
           bottom navigation dikhta hi nahi tha (account page par nav pehle
           se hai). Class wahi hai, CSS class par hi hai, dikhne mein same. */}
       <nav className="bottom-nav flex" aria-label="Main navigation" style={{background:'var(--card-bg)'}}>
+        {/* Asal <button>: pehle paanchon div role="button" the — SR/voice-control
+            ko button pehchan nahi milti thi, Space/Enter haath ke handler par tha.
+            Global CSS button outline band karti hai, isliye focus-visible ring
+            inset diya hai (nav ke andar hi rahe). Dikhna waisa hi. */}
         {[
           {id:'home',icon:Home,l:'Home'},
           {id:'shop',icon:ShoppingBag,l:'Shop'},
         ].map(n=>{
           const Icon=n.icon;const active=page===n.id;
           return(
-            <div key={n.id} role="button" tabIndex={0} aria-label={n.l} aria-current={active?'page':undefined} className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5"
-              onClick={()=>setPage(n.id)}
-              onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setPage(n.id);}}}>
+            <button key={n.id} type="button" aria-label={n.l} aria-current={active?'page':undefined} className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)]"
+              onClick={()=>setPage(n.id)}>
               <Icon aria-hidden="true" size={21} strokeWidth={active?2.5:1.8} style={{color:active?'var(--primary)':'var(--gray)'}}/>
               <span className="text-[10px] font-medium font-poppins" style={{color:active?'var(--primary)':'var(--gray)'}}>{n.l}</span>
-            </div>
+            </button>
           );
         })}
-        <div className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" role="button" tabIndex={0} aria-label="Help"
-          onClick={()=>window.location.href='support.html'}
-          onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();window.location.href='support.html';}}}>
+        <button type="button" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)]" aria-label="Help"
+          onClick={()=>window.location.href='support.html'}>
           <Headphones aria-hidden="true" size={21} strokeWidth={1.8} style={{color:'var(--gray)'}}/>
           <span className="text-[10px] font-medium font-poppins" style={{color:'var(--gray)'}}>Help</span>
-        </div>
+        </button>
         {!isPWA&&(
-          <div className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" role="button" tabIndex={0} aria-label="Get App" onClick={()=>openAppDownload(showToast)}
-            onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openAppDownload(showToast);}}}>
+          <button type="button" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)]" aria-label="Get App" onClick={()=>openAppDownload(showToast)}>
             <Download aria-hidden="true" size={21} strokeWidth={1.8} style={{color:'var(--primary)'}}/>
             <span className="text-[10px] font-bold font-poppins" style={{color:'var(--primary)'}}>Get App</span>
-          </div>
+          </button>
         )}
-        <div className="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" role="button" tabIndex={0} aria-haspopup="dialog" aria-expanded={cartOpen} aria-label={count?`Cart, ${count} items, ₹${total.toFixed(0)}`:'Cart is empty'} onClick={()=>setCartOpen(true)}
-          onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setCartOpen(true);}}}>
+        <button type="button" className="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)]" aria-haspopup="dialog" aria-expanded={cartOpen} aria-label={count?`Cart, ${count} items, ₹${total.toFixed(0)}`:'Cart is empty'} onClick={()=>setCartOpen(true)}>
           {count>0&&<span className="absolute top-1 right-1/4 w-4 h-4 text-[9px] font-bold rounded-full flex items-center justify-center font-poppins" style={{background:'var(--accent-pink)',color:'#fff'}}>{count>9?'9+':count}</span>}
           <ShoppingCart aria-hidden="true" size={21} strokeWidth={cartOpen?2.5:1.8} style={{color:cartOpen?'var(--primary)':'var(--gray)'}}/>
           <span className="text-[10px] font-medium font-poppins" style={{color:cartOpen?'var(--primary)':'var(--gray)'}}>Cart</span>
-        </div>
-        <div className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5" role="button" tabIndex={0} aria-haspopup={!user?'dialog':undefined} aria-expanded={!user?!!authModal:undefined} aria-label={user?'Account':'Login'}
-          onClick={()=>{if(user)window.location.href='account.html';else openLogin();}}
-          onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(user)window.location.href='account.html';else openLogin();}}}>
+        </button>
+        <button type="button" className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)]" aria-haspopup={!user?'dialog':undefined} aria-expanded={!user?!!authModal:undefined} aria-label={user?'Account':'Login'}
+          onClick={()=>{if(user)window.location.href='account.html';else openLogin();}}>
           <User aria-hidden="true" size={21} strokeWidth={1.8} style={{color:'var(--gray)'}}/>
           <span className="text-[10px] font-medium font-poppins" style={{color:'var(--gray)'}}>{user?'Account':'Login'}</span>
-        </div>
+        </button>
       </nav>
 
       {/* Toast: dikhai dene wala pill aria-hidden hai aur asal announcement

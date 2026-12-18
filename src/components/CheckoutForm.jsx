@@ -642,7 +642,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   // that any external script depends on are touched here).
   const cardCls="rounded-2xl p-4 mb-3.5";
   const cardStyle={background:'var(--card-bg)',boxShadow:'0 2px 10px rgba(0,0,0,0.05)'};
-  const inputCls="w-full mt-1 mb-3 px-3.5 py-2.5 rounded-xl text-sm font-poppins outline-none";
+  const inputCls="w-full mt-1 mb-3 px-3.5 py-2.5 rounded-xl text-sm font-poppins outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]";
   const inputStyle={background:'var(--light)',border:'1.5px solid var(--border)',color:'var(--dark)'};
   const labelCls="text-xs font-semibold font-poppins block";
 
@@ -669,7 +669,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
         <div className="mt-2.5 pt-2 " style={{borderTop:'1px dashed var(--border)'}}>
           {!appliedCoupon?(
             <div className="flex gap-2">
-              <input className="flex-1 min-w-0 px-3 py-2 rounded-xl text-xs font-poppins outline-none" style={inputStyle} placeholder="Coupon code" name="coupon" data-coupon-input autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="go" aria-label="Coupon code" aria-invalid={couponError?true:undefined} aria-describedby={couponError?'co-coupon-error':undefined} value={couponCode} onChange={e=>{setCouponCode(e.target.value.toUpperCase());setCouponError('');}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();handleApplyCoupon(true);}}}/>
+              <input className="flex-1 min-w-0 px-3 py-2 rounded-xl text-xs font-poppins outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]" style={inputStyle} placeholder="Coupon code" name="coupon" data-coupon-input autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="go" aria-label="Coupon code" aria-invalid={couponError?true:undefined} aria-describedby={couponError?'co-coupon-error':undefined} value={couponCode} onChange={e=>{setCouponCode(e.target.value.toUpperCase());setCouponError('');}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();handleApplyCoupon(true);}}}/>
               <button type="button" className="addr-add-btn px-3.5 rounded-xl text-xs font-bold font-poppins flex-shrink-0" style={{background:'var(--primary-light)',color:'var(--primary-dark)',width:'auto',flexShrink:0}} aria-disabled={couponChecking||!couponCode.trim()} aria-busy={couponChecking} onClick={e=>handleApplyCoupon(e.detail===0)}>{couponChecking?'...':'Apply'}</button>
             </div>
           ):(

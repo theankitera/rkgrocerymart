@@ -72,6 +72,73 @@ const trapTabKey = (e, el) => {
   else if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length-1].focus(); }
   else if (!e.shiftKey && document.activeElement === f[f.length-1]) { e.preventDefault(); f[0].focus(); }
 };
+/* ─── Confirm modal (native confirm() ka badal) ───────────
+   Pehle order cancel / address delete / logout par browser ka
+   window.confirm() chalta tha — bina brand style ke, screen reader
+   ko dialog ka koi naam/title nahi sunta tha, aur kuch mobile
+   browsers par confirm dabne par hi page atak jaata tha. Ab Change
+   Password modal wala hi pattern: Escape/backdrop = cancel, Tab
+   trap, peeche ki scroll band, focus surakshit Cancel button par
+   shuru hota hai aur band hone par wapas usi button par jaata hai
+   jahan se khula tha (native confirm bhi waisa hi karta tha).
+   useConfirm promise deta hai taaki purane confirm() wale flow
+   bilkul waisi hi rahein (haan = true, cancel = false). */
+let confirmSeq = 0;
+function ConfirmModal({ title, message, confirmLabel='Haan, Pakka', cancelLabel='Cancel', onConfirm, onClose }) {
+  const ref = useRef(null);
+  const cancelBtnRef = useRef(null);
+  const [uid] = useState(() => ++confirmSeq);
+  const titleId = `acc-confirm-title-${uid}`;
+  const msgId = `acc-confirm-msg-${uid}`;
+  // Capture phase + stopPropagation: neeche khula order-detail modal
+  // apna Escape/Tab handler bhi chalata tha — bina iske Escape dabane
+  // par dono band ho jaate the aur Tab focus order modal mein ghumta
+  // tha. Confirm sabse upar hai, isliye iske key pehle yahi sambhalta hai.
+  useEffect(()=>{
+    const h=e=>{
+      if(e.key==='Escape'){ e.stopPropagation(); onClose(); }
+      else if(e.key==='Tab'){ trapTabKey(e,ref.current); e.stopPropagation(); }
+    };
+    window.addEventListener('keydown',h,true);
+    const prev=document.body.style.overflow;
+    document.body.style.overflow='hidden';
+    cancelBtnRef.current?.focus();
+    return ()=>{window.removeEventListener('keydown',h,true);document.body.style.overflow=prev;};
+  },[onClose]);
+
+  return (
+    <div ref={ref} className="fixed inset-0 z-[95] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={message?msgId:undefined} onClick={onClose}
+      style={{ background:'rgba(0,0,0,0.5)' }}>
+      <div className="rounded-t-2xl md:rounded-2xl w-full max-w-sm p-5" style={{ background:'var(--card-bg)' }} onClick={e=>e.stopPropagation()}>
+        <h2 id={titleId} className="text-sm font-extrabold font-poppins m-0 mb-2" style={{ color:'var(--dark)' }}>{title}</h2>
+        {message&&<p id={msgId} className="text-[13px] font-poppins leading-relaxed m-0 mb-4" style={{ color:'var(--muted)' }}>{message}</p>}
+        <div className="grid grid-cols-2 gap-2.5">
+          <button ref={cancelBtnRef} onClick={onClose} className="w-full font-bold font-poppins rounded-xl py-3 text-sm focus-visible:ring-2 focus-visible:ring-[var(--primary)]" style={btnSecondaryStyle}>{cancelLabel}</button>
+          <button onClick={onConfirm} className="w-full text-white font-extrabold font-poppins rounded-xl py-3 text-sm focus-visible:ring-2 focus-visible:ring-[var(--primary)]" style={btnPrimaryStyle}>{confirmLabel}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+function useConfirm() {
+  const [opts, setOpts] = useState(null);
+  const resolverRef = useRef(null);
+  const returnFocusRef = useRef(null);
+  function ask(o) {
+    returnFocusRef.current = document.activeElement;
+    return new Promise(res => { resolverRef.current = res; setOpts(o); });
+  }
+  function done(v) {
+    if (resolverRef.current) { const r = resolverRef.current; resolverRef.current = null; r(v); }
+    setOpts(null);
+    const t = returnFocusRef.current;
+    returnFocusRef.current = null;
+    if (t && t.isConnected && typeof t.focus === 'function') requestAnimationFrame(()=>t.focus());
+  }
+  const modal = opts ? <ConfirmModal {...opts} onConfirm={()=>done(true)} onClose={()=>done(false)}/> : null;
+  return [ask, modal];
+}
+
 const addrIcon    = l => { const s=(l||'').toLowerCase(); if(s.includes('home')) return '🏠'; if(s.includes('office')||s.includes('work')) return '🏢'; return '📍'; };
 // Bottom-nav cart badge bhi shop drawer jaisa visibleCart par bane:
 // purane guest cart mein sirf chhupi admin-only line padi ho to badge
@@ -297,6 +364,9 @@ function OrdersTab({ state, showToast, setState }) {
   // (double-cancel guard cancellingRef pehle se hai) aur keyboard safalta
   // par focus Close button par jaata hai, sirf tab jab focus khoya ho.
   const cancelKeyboardRef=useRef(false);
+  // Order cancel ka confirm ab apne modal mein (native confirm() hata) —
+  // upar wale ConfirmModal/useConfirm dekho.
+  const [askConfirm, confirmModal] = useConfirm();
   function focusOrderCloseIfKeyboard(){
     if(!cancelKeyboardRef.current)return;
     cancelKeyboardRef.current=false;
@@ -439,7 +509,12 @@ function OrdersTab({ state, showToast, setState }) {
     cancellingRef.current=true;
     // COD par paise diye hi nahi hote — refund ka vaada galat tha.
     const isCod=o.payment_method==='cod';
-    if(!window.confirm(isCod?'Kya aap ye order cancel karna chahte hain?':'Kya aap ye order cancel karna chahte hain? Paise wapas mil jayenge (refund 3-5 working days).')){cancellingRef.current=false;cancelKeyboardRef.current=false;return;}
+    const confirmed = await askConfirm({
+      title:'Order Cancel Karein',
+      message:isCod?'Kya aap ye order cancel karna chahte hain?':'Kya aap ye order cancel karna chahte hain? Paise wapas mil jayenge (refund 3-5 working days).',
+      confirmLabel:'Haan, Order Cancel Karo',
+    });
+    if(!confirmed){cancellingRef.current=false;cancelKeyboardRef.current=false;return;}
     setCancelling(true);
     // Exception (network throw/abort) par pehle try/catch hi nahi tha —
     // setCancelling(false) kabhi chalta hi nahi tha, isliye button hamesha
@@ -593,6 +668,8 @@ function OrdersTab({ state, showToast, setState }) {
           </div>
         </div>
       )}
+
+      {confirmModal}
     </>
   );
 }
@@ -607,6 +684,8 @@ function AddressesTab({ state, setState, showToast }) {
   // tha — naya address do baar insert hokar duplicate ban sakta tha.
   // Ref click ke saath hi lagta hai; teeno kaam ek hi guard share karte hain.
   const addrBusyRef = useRef(false);
+  // Address delete ka confirm ab apne modal mein (native confirm() hata).
+  const [askConfirm, confirmModal] = useConfirm();
   // Save chalte samay form editable tha — dheema save pura hone par
   // setForm(null) beech mein kiye sudhaar mita deta tha, aur customer
   // doosra address Edit/Add khol le to woh naya form band ho jaata tha.
@@ -731,7 +810,12 @@ function AddressesTab({ state, setState, showToast }) {
     const keyboard = e?.detail===0;
     if (addrBusyRef.current) return;
     addrBusyRef.current = true;
-    if (!confirm('Yeh address delete karein?')) { addrBusyRef.current = false; return; }
+    const confirmed = await askConfirm({
+      title:'Address Delete Karein',
+      message:'Yeh address delete karein? Ye wapas nahi aayega.',
+      confirmLabel:'Haan, Delete Karo',
+    });
+    if (!confirmed) { addrBusyRef.current = false; return; }
     setAddrBusy(true);
     try {
       // Pehle result dekhe bina hi local list se hata kar success toast
@@ -867,6 +951,8 @@ function AddressesTab({ state, setState, showToast }) {
           <button className={`w-full font-bold font-poppins rounded-xl py-3 text-sm ${addrBusy?'opacity-60':''}`} style={btnSecondaryStyle} aria-disabled={addrBusy} onClick={e=>{ if(addrBusyRef.current) return; setForm(null); setAddrErrField(''); if(e.detail===0) focusAddrAfter(null); }}>Cancel</button>
         </Card>
       )}
+
+      {confirmModal}
     </>
   );
 }
@@ -1661,6 +1747,8 @@ function SettingsTab({ switchTab, user, showToast }) {
   const {settings:shopSettings}=useShopSettings();
   const [dark, setDark] = useState(document.documentElement.getAttribute('data-theme')==='dark');
   const [pwModal, setPwModal] = useState(false);
+  // Logout ka confirm ab apne modal mein (native confirm() hata).
+  const [askConfirm, confirmModal] = useConfirm();
   // ── Web push notifications toggle (real, fix 2026-08-13) ──
   const [notifOn, setNotifOn] = useState(false);
   const [notifBusy, setNotifBusy] = useState(false);
@@ -1727,7 +1815,12 @@ function SettingsTab({ switchTab, user, showToast }) {
   }
 
   async function logout() {
-    if (!confirm('Logout karna chahte hain?')) return;
+    const confirmed = await askConfirm({
+      title:'Logout Karein',
+      message:'Logout karna chahte hain?',
+      confirmLabel:'Haan, Logout Karo',
+    });
+    if (!confirmed) return;
     await supabase.auth.signOut();
     window.location.href='index.html';
   }
@@ -1799,6 +1892,7 @@ function SettingsTab({ switchTab, user, showToast }) {
       </div>
 
       {pwModal && <ChangePasswordModal onClose={()=>setPwModal(false)} showToast={showToast}/>}
+      {confirmModal}
     </>
   );
 }

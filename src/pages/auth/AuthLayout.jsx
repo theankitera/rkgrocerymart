@@ -45,7 +45,7 @@ export function MsgBox({ type, html, id }) {
   if (!html) return null;
   return (
     <div id={id} className={`msg-box ${type}`} style={{display:'flex'}} role={type === 'error' ? 'alert' : 'status'}>
-      <span className="msg-icon">{type === 'error' ? '⚠️' : '✅'}</span>
+      <span className="msg-icon" aria-hidden="true">{type === 'error' ? '⚠️' : '✅'}</span>
       <span dangerouslySetInnerHTML={{__html: html}}/>
     </div>
   );
@@ -56,7 +56,7 @@ export function FeatureChips({ chips }) {
     <div className="features-row">
       {chips.map(c => (
         <div key={c.label} className="feat-chip">
-          <span className="fc-icon">{c.icon}</span> {c.label}
+          <span className="fc-icon" aria-hidden="true">{c.icon}</span> {c.label}
         </div>
       ))}
     </div>

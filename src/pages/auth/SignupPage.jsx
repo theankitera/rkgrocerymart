@@ -201,7 +201,7 @@ export default function SignupPage() {
             </button>
           </div>
           {password && (
-            <div className="strength-bar-wrap" style={{marginTop:7}}>
+            <div className="strength-bar-wrap" style={{marginTop:7}} aria-hidden="true">
               {[1,2,3,4,5].map(i => (
                 <div key={i} className="strength-seg"
                   style={{background: i <= strength ? STR_COLORS[strength] : '#E2E8F0'}}/>
@@ -209,8 +209,8 @@ export default function SignupPage() {
             </div>
           )}
           {password && (
-            <div className="strength-label" style={{color: STR_COLORS[strength]}}>
-              {STR_LABELS[strength]}
+            <div className="strength-label" role="status" aria-live="polite" aria-atomic="true" style={{color: STR_COLORS[strength]}}>
+              <span style={{position:'absolute',width:1,height:1,padding:0,margin:-1,overflow:'hidden',clip:'rect(0,0,0,0)',whiteSpace:'nowrap',border:0}}>Password strength: </span>{STR_LABELS[strength]}
             </div>
           )}
         </div>

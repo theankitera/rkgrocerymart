@@ -68,6 +68,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   // product.original_price lekar cart mein jhoothi/ulti bachat daal deta
   // tha. MRP na ho to old = pack price, bachat 0.
   const addPayload=sel?{...product,_variant:sel.label,selling_price:sel.price??product.selling_price,unit_value:sel.label,original_price:sel.mrp??sel.price??product.selling_price,stock_quantity:stockQty,primary_image:packImageUrl(product,sel),name:sel.title||product.name}:product;
+  const titleRef=useRef(null); // mount par focus yahan — neeche effect dekho
   const touchStartX=useRef(null);
   const touchStartY=useRef(null);
   const isDragging=useRef(false);
@@ -100,7 +101,14 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   // Component is remounted (via key={product.id} at the call site) whenever a
   // different product is opened — e.g. from "Related products" below — so
   // this just scrolls back to the top on that fresh mount.
-  useEffect(()=>{ window.scrollTo(0,0); },[]);
+  // A11y: sirf scroll kaafi nahi tha — card ka naam-button dabane par wo
+  // unmount ho jaata hai aur keyboard focus <body> par gir jaata tha;
+  // screen-reader customer ko naya product khula hi nahi pata chalta tha,
+  // Tab dabakar poora header/nav ghoomna padta tha. Ab focus product naam
+  // wale h1 par jaata hai (tabIndex -1, Tab order mein nahi aata) —
+  // screen reader naam sunata hai, agla Tab gallery/back par. Mouse click
+  // par dikhne mein koi farak nahi (heading par ring nahi aati).
+  useEffect(()=>{ window.scrollTo(0,0); titleRef.current?.focus({preventScroll:true}); },[]);
 
   // Related products: same category, same useProducts() hook already used by
   // the Shop page — no new backend query shape, just a different call site.
@@ -363,7 +371,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
         {/* ── Info ── */}
         <div className="min-w-0">
           {product.categories&&<div className="text-[11px] font-bold font-poppins uppercase tracking-wide mb-1.5" style={{color:'var(--primary)'}}>{product.categories.name}</div>}
-          <h1 className="text-xl md:text-2xl font-extrabold font-poppins leading-snug" style={{color:'var(--dark)'}}>{(sel&&sel.title)||product.name}</h1>
+          <h1 ref={titleRef} tabIndex={-1} className="text-xl md:text-2xl font-extrabold font-poppins leading-snug focus:outline-none" style={{color:'var(--dark)'}}>{(sel&&sel.title)||product.name}</h1>
           {product.admin_only===true&&<div className="mt-1.5"><span className="inline-block text-[10px] font-bold font-poppins px-2 py-1 rounded-md" style={{background:'rgba(16,32,39,0.92)',color:'#fff'}}><span aria-hidden="true">🔒</span> Sirf Admin — customer ko nahi dikhta</span></div>}
           <div className="text-xs font-poppins mt-1" style={{color:'var(--gray)'}}>{unitLabel}</div>
           {typeof window!=='undefined'&&window.__rkCanSeeCost&&window.__rkUnitCosts&&window.__rkUnitCosts[`${product.id}::${sel?sel.label:(product.unit_value||'1 pack')}`]!=null&&(
@@ -373,8 +381,12 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
           {/* Unit selector — multi-unit products ke liye chips */}
           {units&&units.length>1&&(
             <div className="mt-4">
-              <div className="text-xs font-bold font-poppins mb-2" style={{color:'var(--gray)'}}>Size / Pack chunein:</div>
-              <div className="flex flex-wrap gap-2">
+              <div id="pdp-pack-label" className="text-xs font-bold font-poppins mb-2" style={{color:'var(--gray)'}}>Size / Pack chunein:</div>
+              {/* Radiogroup: pack ek-hi-chuna-jaata-hai wala chunav hai, alag-alag
+                  toggle button nahi — screen reader ab "radio button, 2 of 4,
+                  checked" bolta hai. Roving tabindex: Tab se sirf chuna hua
+                  pack aata hai, baaki Arrow keys se (neeche handler). */}
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="pdp-pack-label">
                 {units.map((u,i)=>{
                   const uStock=typeof u.stock==='number'?u.stock:product.stock_quantity;
                   const active=i===selUnit;
@@ -386,7 +398,26 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                   // stock" padha jaata hai; click guard selection rokta hai,
                   // isliye OOS pack chuna ab bhi nahi ja sakta.
                   return(
-                    <button key={i} aria-disabled={uOos} onClick={()=>{if(!uOos)setSelUnit(i);}} aria-pressed={active}
+                    <button key={i} type="button" role="radio" aria-checked={active} tabIndex={active?0:-1} aria-disabled={uOos} onClick={()=>{if(!uOos)setSelUnit(i);}}
+                      onKeyDown={(e)=>{
+                        // Arrow/Home/End: agla uplabdh pack chuno + focus wahi
+                        // le jao (radiogroup ka aam keyboard vyavhaar). OOS pack
+                        // skip hote hain — click guard ki tarah chune nahi ja sakte.
+                        const keys=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp','Home','End'];
+                        if(!keys.includes(e.key))return;
+                        e.preventDefault();
+                        const n=units.length;
+                        const oos=(j)=>{const s=typeof units[j].stock==='number'?units[j].stock:product.stock_quantity;return s<=0;};
+                        let j=i;
+                        if(e.key==='Home'){j=0;while(j<n&&oos(j))j++;}
+                        else if(e.key==='End'){j=n-1;while(j>=0&&oos(j))j--;}
+                        else{const d=(e.key==='ArrowRight'||e.key==='ArrowDown')?1:-1;for(let k=0;k<n;k++){j=(j+d+n)%n;if(!oos(j))break;}}
+                        if(j<0||j>=n||oos(j))return;
+                        setSelUnit(j);
+                        const grp=e.currentTarget.closest('[role="radiogroup"]');
+                        const btn=grp&&grp.children[j];
+                        if(btn)btn.focus();
+                      }}
                       className={`rounded-xl px-3.5 py-2 text-left transition-all ${uOos?'opacity-45 cursor-not-allowed':''}`}
                       style={active
                         ?{background:'var(--primary-dark)',color:'#fff',boxShadow:'0 4px 12px rgba(211,47,47,0.3)'}
@@ -474,9 +505,27 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
             {/* Submit form (login required) */}
             <div className="rounded-2xl p-4 mt-3" style={{background:'var(--light)',border:'1.5px solid var(--border)'}}>
               <p className="text-xs font-bold font-poppins mb-2" style={{color:'var(--dark)'}}>Apna review likhein:</p>
-              <div className="flex items-center gap-1 mb-2">
+              {/* Radiogroup: star rating ek-hi-chuna-jaata-hai wala chunav hai,
+                  alag-alag toggle button nahi (pack chips wala hi pattern) —
+                  screen reader ab "3 star rating, radio button, 3 of 5,
+                  checked" bolta hai. Roving tabindex: Tab se sirf chuna hua
+                  star aata hai, baaki Arrow/Home/End se. */}
+              <div className="flex items-center gap-1 mb-2" role="radiogroup" aria-label="Star rating chunein">
                 {[1,2,3,4,5].map(s=>(
-                  <button key={s} type="button" aria-disabled={rvSending} onClick={()=>{if(!rvSending)setRvRating(s);}} aria-label={`${s} star rating`} aria-pressed={s===rvRating}
+                  <button key={s} type="button" role="radio" aria-checked={s===rvRating} tabIndex={s===rvRating?0:-1} aria-disabled={rvSending} onClick={()=>{if(!rvSending)setRvRating(s);}} aria-label={`${s} star rating`}
+                    onKeyDown={(e)=>{
+                      const keys=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp','Home','End'];
+                      if(!keys.includes(e.key)||rvSending)return;
+                      e.preventDefault();
+                      let n=s;
+                      if(e.key==='Home')n=1;
+                      else if(e.key==='End')n=5;
+                      else{const d=(e.key==='ArrowRight'||e.key==='ArrowDown')?1:-1;n=((s-1+d+5)%5)+1;}
+                      setRvRating(n);
+                      const grp=e.currentTarget.closest('[role="radiogroup"]');
+                      const btn=grp&&grp.children[n-1];
+                      if(btn)btn.focus();
+                    }}
                     className={`p-1 transition-transform ${rvSending?'opacity-60 cursor-not-allowed':'hover:scale-125 active:scale-90'}`}>
                     <Star aria-hidden="true" size={20} style={{color:s<=rvRating?'#B45309':'var(--border)',fill:s<=rvRating?'#B45309':'transparent'}}/>
                   </button>
@@ -492,7 +541,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                   disabled hone par focus body par gir jaata tha. */}
               <textarea value={rvComment} readOnly={rvSending} aria-busy={rvSending} onChange={e=>{setRvComment(e.target.value);if(rvMsg)setRvMsg(null);}} rows={2} name="review" aria-label="Apna review likhein" aria-describedby="review-comment-hint"
                 placeholder="Product ka experience share karein…"
-                className={`w-full rounded-xl px-3 py-2.5 text-sm font-poppins outline-none resize-none ${rvSending?'opacity-60':''}`}
+                className={`w-full rounded-xl px-3 py-2.5 text-sm font-poppins outline-none resize-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${rvSending?'opacity-60':''}`}
                 style={{border:'1.5px solid var(--border)',background:'var(--card-bg)',color:'var(--dark)'}}/>
               {/* aria-disabled (disabled nahi): keyboard se Review Bhejein dabate hi
                   rvSending se button disabled ho jaata tha aur focus body par gir

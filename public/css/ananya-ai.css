@@ -114,6 +114,11 @@
   transform: scale(0) !important;
   opacity: 0;
   pointer-events: none;
+  /* visibility:hidden: sirf opacity 0 par invisible button keyboard
+     Tab aur screen reader mein bana rehta tha — chat khula ho to
+     focus ek na-dikhne wale button par jaata tha. Opacity pehle se
+     bina transition ke turant 0 hota tha, isliye dikhna nahi badla. */
+  visibility: hidden;
 }
 
 .ananya-avatar-emoji {
@@ -239,7 +244,12 @@
   transform: scale(0.85) translateY(20px);
   transform-origin: bottom right;
   pointer-events: none;
-  transition: opacity 0.35s var(--an-ease2), transform 0.35s var(--an-ease);
+  /* visibility:hidden (delay ke saath taaki band hone ki animation
+     dikhe): sirf opacity 0 par band chat keyboard Tab mein aata tha —
+     close button, tabs, message box sab invisible haalat mein focus
+     lete the, aur screen reader ko band dialog bhi dikhta tha. */
+  visibility: hidden;
+  transition: opacity 0.35s var(--an-ease2), transform 0.35s var(--an-ease), visibility 0s linear 0.35s;
   will-change: transform, opacity;
 }
 
@@ -247,6 +257,10 @@
   opacity: 1;
   transform: scale(1) translateY(0);
   pointer-events: all;
+  visibility: visible;
+  /* Khulte samay visibility turant — warna 0.35s delay se khulne ki
+     animation hi invisible reh jaati. */
+  transition: opacity 0.35s var(--an-ease2), transform 0.35s var(--an-ease), visibility 0s linear 0s;
 }
 
 /* ══════════════════════════════════════════════════════════
@@ -1177,6 +1191,9 @@
   opacity: 1;
   transform: none;
   pointer-events: all;
+  /* Inline mode hamesha khula hai — base ki visibility:hidden yahan
+     lagu nahi honi chahiye. */
+  visibility: visible;
 }
 
 @media (max-width: 480px) {

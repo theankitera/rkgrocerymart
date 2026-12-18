@@ -68,7 +68,7 @@ function FieldWrap({ icon: Icon, children }) {
     </div>
   );
 }
-const inputCls = "w-full pl-9 pr-9 py-2.5 rounded-xl text-sm font-poppins outline-none";
+const inputCls = "w-full pl-9 pr-9 py-2.5 rounded-xl text-sm font-poppins outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]";
 const inputStyle = { background: 'var(--light)', border: '1.5px solid var(--border)', color: 'var(--dark)' };
 
 export default function AuthModal({ mode, onClose, onSwitchMode }) {
@@ -357,14 +357,19 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
                     {showPw1 ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </FieldWrap>
+                {/* Strength bars sirf dikhawa hain (aria-hidden); asal
+                    jaankari neeche wala label hai jo role=status se
+                    strength badalte hi screen reader ko sunai deta hai —
+                    pehle sirf rang/text badalta tha, SR customer ko
+                    password kitna mazboot hai pata hi nahi chalta tha. */}
                 {suPassword && (
-                  <div className="flex gap-1 mt-1.5">
+                  <div className="flex gap-1 mt-1.5" aria-hidden="true">
                     {[1, 2, 3, 4, 5].map(i => (
                       <div key={i} className="h-1 flex-1 rounded-full" style={{ background: i <= strength ? STR_COLORS[strength] : 'var(--border)' }} />
                     ))}
                   </div>
                 )}
-                {suPassword && <div className="text-[10px] font-poppins font-semibold mt-1" style={{ color: STR_COLORS[strength] }}>{STR_LABELS[strength]}</div>}
+                {suPassword && <div role="status" aria-live="polite" aria-atomic="true" className="text-[10px] font-poppins font-semibold mt-1" style={{ color: STR_COLORS[strength] }}><span className="sr-only">Password strength: </span>{STR_LABELS[strength]}</div>}
               </div>
               <FieldWrap icon={Lock}>
                 <input type={showPw2 ? 'text' : 'password'} name="confirm-password" aria-label="Password dobara" autoComplete="new-password" placeholder="Password dobara"
