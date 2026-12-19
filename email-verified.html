@@ -56,7 +56,14 @@ window.__RK_CONFIG__={
       </svg>
       Homepage Par Jayein
     </a>
-    <div class="countdown-wrap" id="countdown-wrap">
+    <!-- Screen-reader ghoshna: countdown sirf dikhai deta tha, isliye
+         SR customer ko pata hi nahi chalta tha ki 5 second mein page
+         login par chala jayega — page achanak badal jaata tha. Ye
+         sr-only status ek baar announce hota hai; ticking number
+         wala visual wrap aria-hidden hai taaki har second ki ginti
+         na sune. Rokne par yahi status update hota hai. -->
+    <span id="countdown-sr" role="status" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">5 second mein login page par bhej diya jayega. Rokne ke liye koi key dabayein ya page par tap karein.</span>
+    <div class="countdown-wrap" id="countdown-wrap" aria-hidden="true">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
       </svg>
@@ -88,8 +95,9 @@ window.__RK_CONFIG__={
         if(stopped)return;
         stopped=true;
         clearInterval(tick);
-        wrap.setAttribute('role','status');
+        wrap.removeAttribute('aria-hidden');
         wrap.textContent='Auto-redirect rok diya — jab chahein Login ya Homepage chunein.';
+        document.getElementById('countdown-sr').textContent='Auto-redirect rok diya — jab chahein Login ya Homepage chunein.';
       }
       document.addEventListener('pointerdown',stopAutoRedirect,{once:true});
       document.addEventListener('keydown',stopAutoRedirect,{once:true});

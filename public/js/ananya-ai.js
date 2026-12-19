@@ -910,10 +910,15 @@
   function buildUserAvatarEl() {
     const av = document.createElement('div');
     av.className = 'ananya-msg-avatar user-avatar';
+    // Avatar sirf sajawat hai (bot avatar/typing avatar par ye pehle
+    // se hai): messages role=log live region mein hain, isliye bina
+    // aria-hidden ke har apne message ke saath screen reader photo
+    // ka alt naam, ya naam ka pehla akshar, ya '🙂' bhi bolta tha.
+    av.setAttribute('aria-hidden', 'true');
     if (state.userAvatar) {
       const img = document.createElement('img');
       img.src = state.userAvatar;
-      img.alt = state.userName || 'You';
+      img.alt = '';
       av.appendChild(img);
     } else {
       av.textContent = userInitial();
@@ -1615,9 +1620,9 @@
           '<div style="font-size:44px" aria-hidden="true">💬</div>' +
           '<p style="margin:0;font-size:17px;font-weight:800">RK Mart Assistant abhi band hai</p>' +
           '<p style="margin:0;font-size:14px;line-height:1.55;opacity:.75">Koi baat nahi — WhatsApp ya call par humse seedha baat karein, hum madad karenge.</p>' +
-          '<a href="https://wa.me/' + wa + '?text=Namaste!%20RK%20Grocery%20Mart%20se%20help%20chahiye." target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 22px;border-radius:12px;background:#D32F2F;color:#fff;font-weight:800;font-size:14px;text-decoration:none">💬 WhatsApp karein</a>' +
-          '<a href="tel:+91' + phone10(phone) + '" style="font-size:14px;font-weight:700;color:#D32F2F;text-decoration:none">📞 Call karein: ' + phone + '</a>' +
-          '<a href="index.html" style="font-size:13px;font-weight:600;opacity:.7;text-decoration:none">🏠 Home par wapas jayein</a>' +
+          '<a href="https://wa.me/' + wa + '?text=Namaste!%20RK%20Grocery%20Mart%20se%20help%20chahiye." target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 22px;border-radius:12px;background:#D32F2F;color:#fff;font-weight:800;font-size:14px;text-decoration:none"><span aria-hidden="true">💬</span> WhatsApp karein <span class="an-sr-only">(nayi tab mein khulega)</span></a>' +
+          '<a href="tel:+91' + phone10(phone) + '" style="font-size:14px;font-weight:700;color:#D32F2F;text-decoration:none"><span aria-hidden="true">📞</span> Call karein: ' + phone + '</a>' +
+          '<a href="index.html" style="font-size:13px;font-weight:600;opacity:.7;text-decoration:none"><span aria-hidden="true">🏠</span> Home par wapas jayein</a>' +
           '</div>';
       }
       return;

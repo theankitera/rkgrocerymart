@@ -30,7 +30,17 @@ export const ProdImg=({src,alt,style,className='',eager=false})=>{
 // fallback (null = kuch nahi) — kabhi toota icon nahi. Error usi src ke
 // liye yaad rehta hai, src badle (nayi settings/category) to nayi image
 // phir try hoti hai.
-export const SafeImg=({src,fallbackSrc,fallback=null,...props})=>{
+// draggable default false: category rail/ad strip ko desktop par mouse se
+// kheenchne par native ghost image uth jaati thi aur click-drag scroll/
+// click mar jaata tha (ProdImg/banner par ye pehle se band tha, baaki
+// category/ad/logo/cart/wishlist/avatar photo bachi thi). Dukaan ki photo
+// kheenchkar kahin le jaana koi kaam ka nahi; chahiye ho to caller
+// draggable={true} de sakta hai.
+// decoding default async: zyadatar caller ye dete the, lekin logo/avatar
+// wali jagah bachi thi — badi photo decode hote samay page ka baaki kaam
+// (scroll/tap) ek pal atak sakta tha. ProdImg par ye pehle se hai.
+// Caller chahe to decoding khud de sakta hai.
+export const SafeImg=({src,fallbackSrc,fallback=null,draggable=false,decoding='async',...props})=>{
   // stage usi src ke liye hai: 0=asal image, 1=fallbackSrc, 2=fallback node.
   // src badle to stage apne aap 0 (nayi image phir try hogi); dono fail hon
   // to stage 2 par rukta hai — asal/fallback ke beech loop nahi banta.
@@ -39,7 +49,7 @@ export const SafeImg=({src,fallbackSrc,fallback=null,...props})=>{
   if(!src||stage>=2)return fallback;
   if(stage===1){
     if(!fallbackSrc||fallbackSrc===src)return fallback;
-    return <img src={fallbackSrc} {...props} onError={()=>setErr({src,stage:2})}/>;
+    return <img src={fallbackSrc} draggable={draggable} decoding={decoding} {...props} onError={()=>setErr({src,stage:2})}/>;
   }
-  return <img src={src} {...props} onError={()=>setErr({src,stage:fallbackSrc&&fallbackSrc!==src?1:2})}/>;
+  return <img src={src} draggable={draggable} decoding={decoding} {...props} onError={()=>setErr({src,stage:fallbackSrc&&fallbackSrc!==src?1:2})}/>;
 };

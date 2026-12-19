@@ -694,8 +694,12 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
             <div className="flex items-center gap-2">
               <button type="button" aria-disabled={rewardApplied<=0} onClick={()=>{if(rewardApplied>0)setRewardApplied(a=>Math.max(0,a-100));}} aria-label="Points kam karo"
                 className={`relative w-9 h-9 rounded-lg font-black text-base after:absolute after:content-[''] after:-inset-1 ${rewardApplied<=0?'opacity-30':''}`} style={{background:'var(--light)',color:'var(--primary-dark)',border:'1.5px solid var(--border)'}}>−</button>
-              <div className="flex-1 text-center text-xs font-extrabold font-poppins rounded-lg py-2" style={{background:'var(--light)',color:'var(--dark)'}}>
-                {rewardApplied>0?`${rewardApplied} pts (−₹${rewardDiscount})`:'Apply points karo'}
+              {/* aria-live: points +/- ya Apply All/Clear par kitne points
+                  lage ye screen-reader ko announce hi nahi hota tha —
+                  sirf total badalta sunta tha, points ki ginti andaze se
+                  lagani padti thi (cart quantity wala hi pattern). */}
+              <div aria-live="polite" aria-atomic="true" className="flex-1 text-center text-xs font-extrabold font-poppins rounded-lg py-2" style={{background:'var(--light)',color:'var(--dark)'}}>
+                {rewardApplied>0?<><span className="sr-only">Apply kiye gaye reward points </span>{rewardApplied} pts (−₹{rewardDiscount})</>:<><span className="sr-only">Koi reward points apply nahi hain — </span>Apply points karo</>}
               </div>
               <button type="button" aria-disabled={rewardApplied+100>usableRewardPts} onClick={()=>{if(rewardApplied+100<=usableRewardPts)setRewardApplied(a=>Math.min(usableRewardPts,a+100));}} aria-label="Points badhao"
                 className={`relative w-9 h-9 rounded-lg font-black text-base after:absolute after:content-[''] after:-inset-1 ${rewardApplied+100>usableRewardPts?'opacity-30':''}`} style={{background:'var(--light)',color:'var(--primary-dark)',border:'1.5px solid var(--border)'}}>+</button>

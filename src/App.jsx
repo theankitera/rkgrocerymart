@@ -12,6 +12,18 @@ import { ProductDetail } from './components/ProductDetail';
 import { CheckoutForm } from './components/CheckoutForm';
 import AuthModal from './components/AuthModal';
 
+// Toast ki sr-only ghoshna se sajawati emoji hatao: dikhai dene wale pill
+// mein emoji theek hai, lekin live region wahi text padhta tha isliye
+// screen reader har toast ke aakhir mein 'shopping cart' / 'red heart' /
+// 'folded hands' bhi bolta tha — matlab text mein pehle se hai, emoji
+// sirf dikhawa hai (button/badge wale emoji aria-hidden karne wala hi
+// pattern). Sirf ghoshna badalti hai, pill bilkul waisa hi; ₹/ank/#
+// Extended_Pictographic mein nahi aate, isliye daam/ginti surakshit hain.
+const toastAnnouncement=msg=>{
+  const t=msg.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,'').replace(/\s{2,}/g,' ').replace(/\s+([!?.:,])/g,'$1').trim();
+  return t||msg;
+};
+
 // ── Universal CategoryRail (MobileCatRow + CategoryGrid ka merge) ───────────
 // Ek hi component DO jagah (Module 13 pattern — module-level stable type, App
 // re-render par scroll position reset nahi hoti):
@@ -177,7 +189,14 @@ function HeroBanner({banners,bannersLoading,bannerIdx,setBannerIdx,wrapRef,heroR
                   andar asli button pehle se hai — nested interactive screen reader
                   aur keyboard dono ko uljha deta tha (ek hi kaam ke do tab stop).
                   Keyboard/SR ke liye neeche wala button hi ekmatra control hai. */}
-              {b.image_url&&<SafeImg src={b.image_url} alt="" width={1200} height={360} loading={bi===0?'eager':'lazy'} decoding="async" className="absolute inset-0 w-full h-full object-cover opacity-70"/>}
+              {/* Pehla banner home ki sabse badi upar dikhne wali photo (LCP) hai —
+                  eager ke saath fetchPriority high bhi, warna browser use baaki
+                  resources ke barabar priority deta tha aur banner der se bharta
+                  tha (product-detail main photo par ye pehle se hai, sirf banner
+                  bacha tha). draggable false: desktop par banner pakadkar
+                  kheenchne par native ghost image swipe ko maar deta tha,
+                  ProdImg wala hi kaaran. Dikhna bilkul waisa hi. */}
+              {b.image_url&&<SafeImg src={b.image_url} alt="" width={1200} height={360} loading={bi===0?'eager':'lazy'} fetchPriority={bi===0?'high':undefined} decoding="async" draggable={false} className="absolute inset-0 w-full h-full object-cover opacity-70"/>}
               {/* Fix #5 (preserved): decorative emoji only when there's no real banner image */}
               {!b.image_url&&<div className="absolute right-2 bottom-2 text-6xl opacity-20" aria-hidden="true">🛒</div>}
               {/* NOTE: gradient overlay div par max-w-md NAHI lagana — woh inset-0 ke
@@ -1036,7 +1055,7 @@ function Newsletter({showToast}){
     // toast mil jaata tha. Ab shuru-aakhir bandha hai, dohra @/dohra
     // dot/aakhir mein comma ya dot bhi reject hota hai; sahi email
     // (first.last+tag@gmail.com, a@b.co.in) waisa hi pass hota hai.
-    if(!em||!/^[^\s@.]+(\.[^\s@.]+)*@[^\s@.]+(\.[^\s@.]+)*\.[A-Za-z]{2,}$/.test(em)){setErr('Sahi email daalein 🙏');document.getElementById('newsletter-email')?.focus();return;}
+    if(!em||!/^[^\s@.]+(\.[^\s@.]+)*@[^\s@.]+(\.[^\s@.]+)*\.[A-Za-z]{2,}$/.test(em)){setErr(<>Sahi email daalein <span aria-hidden="true">🙏</span></>);document.getElementById('newsletter-email')?.focus();return;}
     // Guard click ke saath hi lagao: sirf busy state par bharosa karne se
     // tez doosra submit (Enter + click) render se pehle purana false dekh
     // kar doosra insert bhej deta tha — ek safal, doosra unique-error par
@@ -3238,7 +3257,7 @@ export default function App(){
           wala live region (content ke saath DOM mein aana) screen reader par
           aksar announce hi nahi hota tha. */}
       {toast&&<div className="toast" aria-hidden="true">{toast}</div>}
-      <div className="sr-only" role="status" aria-live="polite">{toast?(toastSeq%2?toast+'\u200B':toast):''}</div>
+      <div className="sr-only" role="status" aria-live="polite">{toast?(toastSeq%2?toastAnnouncement(toast)+'\u200B':toastAnnouncement(toast)):''}</div>
 
       {/* ── AUTH MODAL (Module 7) ── */}        {authModal&&(
           <AuthModal mode={authModal} onClose={()=>setAuthModal(null)} onSwitchMode={m=>setAuthModal(m)}/>

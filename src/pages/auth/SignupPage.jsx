@@ -75,7 +75,7 @@ export default function SignupPage() {
     if (err) { setError(friendly(err)); return; }
     if (data.user && !data.session) { setEmailSent(true); return; }
     if (data.session) {
-      setSuccess(`Welcome <b>${escapeHtml(fullName)}</b>! Account ban gaya 🎉 Redirect ho rahe hain…`);
+      setSuccess(`Welcome <b>${escapeHtml(fullName)}</b>! Account ban gaya <span aria-hidden="true">🎉</span> Redirect ho rahe hain…`);
       setTimeout(() => { window.location.href = 'index.html'; }, 1200);
     }
   }
@@ -103,14 +103,14 @@ export default function SignupPage() {
               <b>{email}</b> par ek verification link bheja gaya hai.<br/>
               Link pe click karein, phir wapas aayein aur login karein.
             </div>
-            <div className="email-badge">📩 Inbox check karein (Spam bhi)</div>
+            <div className="email-badge"><span aria-hidden="true">📩</span> Inbox check karein (Spam bhi)</div>
             <button className="submit-btn" onClick={() => window.location.href = 'login.html'}>
-              🔑 Login Karo →
+              <span aria-hidden="true">🔑</span> Login Karo →
             </button>
           </div>
         </div>
         <div className="bottom-link">
-          Pehle se account hai? <a href="login.html">🔑 Login Karein →</a>
+          Pehle se account hai? <a href="login.html"><span aria-hidden="true">🔑</span> Login Karein →</a>
         </div>
       </AuthLayout>
     );
@@ -197,7 +197,7 @@ export default function SignupPage() {
               placeholder="Naya strong password" value={password} aria-invalid={errField==='password'?true:undefined} aria-describedby={errField==='password'?'auth-error':undefined} onChange={e => { setPassword(e.target.value); if (errField==='password') setErrField(''); }}
               style={{paddingRight:44}}/>
             <button className="pass-toggle" type="button" aria-label={showPw1 ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw1} onClick={() => setShowPw1(v => !v)}>
-              {showPw1 ? '🙈' : '👁️'}
+              <span aria-hidden="true">{showPw1 ? '🙈' : '👁️'}</span>
             </button>
           </div>
           {password && (
@@ -223,7 +223,7 @@ export default function SignupPage() {
               placeholder="Wahi password dobara" value={confirm} aria-invalid={errField==='confirm'?true:undefined} aria-describedby={errField==='confirm'?'auth-error':undefined} onChange={e => { setConfirm(e.target.value); if (errField==='confirm') setErrField(''); }}
               style={{paddingRight:44}}/>
             <button className="pass-toggle" type="button" aria-label={showPw2 ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw2} onClick={() => setShowPw2(v => !v)}>
-              {showPw2 ? '🙈' : '👁️'}
+              <span aria-hidden="true">{showPw2 ? '🙈' : '👁️'}</span>
             </button>
           </div>
         </div>
@@ -247,15 +247,15 @@ export default function SignupPage() {
         </label>
 
         <button className="submit-btn" type="submit" disabled={loading}>
-          {loading ? <><span className="spinner"/> Ek second…</> : '🚀 Account Banao — Free!'}
+          {loading ? <><span className="spinner" aria-hidden="true"/> Ek second…</> : <><span aria-hidden="true">🚀</span> Account Banao — Free!</>}
         </button>
         </form>
 
-        <div className="secure-badge">🔒 256-bit SSL • Supabase Auth • Data safe hai</div>
+        <div className="secure-badge"><span aria-hidden="true">🔒</span> 256-bit SSL • Supabase Auth • Data safe hai</div>
       </div>
 
       <div className="bottom-link">
-        Pehle se account hai? <a href="login.html">🔑 Login Karein →</a>
+        Pehle se account hai? <a href="login.html"><span aria-hidden="true">🔑</span> Login Karein →</a>
       </div>
 
       <FeatureChips chips={[

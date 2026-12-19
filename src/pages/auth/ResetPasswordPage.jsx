@@ -107,7 +107,7 @@ export default function ResetPasswordPage() {
         {state === 'invalid' && (
           <>
             <div className="card-head" style={{textAlign:'center'}}>
-              <div style={{fontSize:'2.4rem',lineHeight:1,marginBottom:6}}>⚠️</div>
+              <div style={{fontSize:'2.4rem',lineHeight:1,marginBottom:6}} aria-hidden="true">⚠️</div>
               <h1 className="card-title">Link Expired Ya Invalid Hai</h1>
               <div className="card-subtitle">
                 Yeh reset link kaam nahi kar raha — ho sakta hai ye 1 ghante se purana ho,
@@ -115,7 +115,7 @@ export default function ResetPasswordPage() {
               </div>
             </div>
             <button className="submit-btn" onClick={() => window.location.href = 'forgot-password.html'}>
-              🔄 Naya Link Mangwayein →
+              <span aria-hidden="true">🔄</span> Naya Link Mangwayein →
             </button>
           </>
         )}
@@ -139,7 +139,7 @@ export default function ResetPasswordPage() {
                   placeholder="Naya strong password" value={newPass} aria-invalid={errField==='newPass'?true:undefined} aria-describedby={errField==='newPass'?'auth-error':undefined} onChange={e => { setNewPass(e.target.value); if (errField==='newPass') setErrField(''); }}
                   style={{paddingRight:44}}/>
                 <button className="pass-toggle" type="button" aria-label={showPw1 ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw1} onClick={() => setShowPw1(v => !v)}>
-                  {showPw1 ? '🙈' : '👁️'}
+                  <span aria-hidden="true">{showPw1 ? '🙈' : '👁️'}</span>
                 </button>
               </div>
               {newPass && (
@@ -163,16 +163,16 @@ export default function ResetPasswordPage() {
                   placeholder="Wahi password dobara" value={confirm} aria-invalid={errField==='confirm'?true:undefined} aria-describedby={errField==='confirm'?'auth-error':undefined} onChange={e => { setConfirm(e.target.value); if (errField==='confirm') setErrField(''); }}
                   style={{paddingRight:44}}/>
                 <button className="pass-toggle" type="button" aria-label={showPw2 ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw2} onClick={() => setShowPw2(v => !v)}>
-                  {showPw2 ? '🙈' : '👁️'}
+                  <span aria-hidden="true">{showPw2 ? '🙈' : '👁️'}</span>
                 </button>
               </div>
             </div>
 
             <button className="submit-btn" type="submit" disabled={loading}>
-              {loading ? <><span className="spinner"/> Ek second…</> : '✅ Password Update Karo'}
+              {loading ? <><span className="spinner" aria-hidden="true"/> Ek second…</> : <><span aria-hidden="true">✅</span> Password Update Karo</>}
             </button>
             </form>
-            <div className="secure-badge">🔒 Supabase secure update • Link sirf ek baar use hota hai</div>
+            <div className="secure-badge"><span aria-hidden="true">🔒</span> Supabase secure update • Link sirf ek baar use hota hai</div>
           </>
         )}
 
@@ -181,10 +181,10 @@ export default function ResetPasswordPage() {
             <div style={{display:'flex',justifyContent:'center',padding:'6px 0 2px'}}>
               <div style={{width:64,height:64,borderRadius:'50%',background:'var(--primary)',
                 display:'flex',alignItems:'center',justifyContent:'center',fontSize:'2rem',
-                animation:'rk-pop 0.4s cubic-bezier(.34,1.56,.64,1)'}}>✅</div>
+                animation:'rk-pop 0.4s cubic-bezier(.34,1.56,.64,1)'}} aria-hidden="true">✅</div>
             </div>
             <div className="card-head" style={{textAlign:'center',marginTop:10}}>
-              <h1 className="card-title">Password Update Ho Gaya! 🎉</h1>
+              <h1 className="card-title">Password Update Ho Gaya! <span aria-hidden="true">🎉</span></h1>
               <div className="card-subtitle">Login page par redirect ho rahe hain…</div>
             </div>
           </>

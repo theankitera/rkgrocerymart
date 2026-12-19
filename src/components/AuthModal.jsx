@@ -63,7 +63,10 @@ function friendlySignup(err) {
 function FieldWrap({ icon: Icon, children }) {
   return (
     <div className="relative flex items-center">
-      <Icon size={16} className="absolute left-3 pointer-events-none" style={{ color: 'var(--gray)' }} />
+      {/* Sajawati field icon: input ka aria-label matlab pehle se deta hai,
+          bina aria-hidden ke kuch screen reader icon ko alag "image" bolte
+          the (baaki sab lucide icon par ye pehle se hai). */}
+      <Icon aria-hidden="true" size={16} className="absolute left-3 pointer-events-none" style={{ color: 'var(--gray)' }} />
       {children}
     </div>
   );
@@ -115,7 +118,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
       setLoading(false);
       return;
     }
-    setSuccess(`Welcome back, ${data.user?.user_metadata?.name || email.split('@')[0]}! 🎉`);
+    setSuccess(<>Welcome back, {data.user?.user_metadata?.name || email.split('@')[0]}! <span aria-hidden="true">🎉</span></>);
     setLoading(false);
     setTimeout(() => onClose(), 700);
   }
@@ -145,7 +148,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
     if (err) { setError(friendlySignup(err)); return; }
     if (data.user && !data.session) { setEmailSent(true); return; }
     if (data.session) {
-      setSuccess(`Welcome ${fullName}! Account ban gaya 🎉`);
+      setSuccess(<>Welcome {fullName}! Account ban gaya <span aria-hidden="true">🎉</span></>);
       setTimeout(() => onClose(), 700);
     }
   }
@@ -206,15 +209,20 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
 
         {/* Login/Signup Tabs — signup hamesha ek tap door (mobile par bhi) */}
         <div className="grid grid-cols-2 gap-1.5 px-5 pt-4 pb-3 sticky top-0 z-10" style={{ background: 'var(--card-bg)', borderBottom: '1px solid var(--border)' }}>
-          <button type="button" onClick={() => switchTo('login')}
+          {/* aria-current: chuna hua view sirf rang/opacity se dikhta tha —
+              screen reader ko pata hi nahi chalta tha ki abhi Login khula
+              hai ya Signup (category filter wala hi pattern, toggle nahi
+              hai kyunki dobara dabane se band nahi hota). Emoji sajawat
+              hai, naam mein 'key Login' na aaye isliye aria-hidden. */}
+          <button type="button" aria-current={isLogin?'true':undefined} onClick={() => switchTo('login')}
             className={`rounded-xl py-2 text-xs font-extrabold font-poppins transition-colors ${isLogin ? '' : 'opacity-60'}`}
             style={{ background: isLogin ? 'var(--primary-light)' : 'transparent', color: isLogin ? 'var(--primary-dark)' : 'var(--gray)' }}>
-            🔑 Login
+            <span aria-hidden="true">🔑</span> Login
           </button>
-          <button type="button" onClick={() => switchTo('signup')}
+          <button type="button" aria-current={!isLogin?'true':undefined} onClick={() => switchTo('signup')}
             className={`rounded-xl py-2 text-xs font-extrabold font-poppins transition-colors ${!isLogin ? '' : 'opacity-60'}`}
             style={{ background: !isLogin ? 'var(--primary-light)' : 'transparent', color: !isLogin ? 'var(--primary-dark)' : 'var(--gray)' }}>
-            ✨ Signup
+            <span aria-hidden="true">✨</span> Signup
           </button>
         </div>
 
@@ -229,7 +237,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
             </h2>
           </div>
           <button onClick={onClose} aria-label="Band karein" className="relative w-8 h-8 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{ color: 'var(--gray)' }}>
-            <X size={18} />
+            <X aria-hidden="true" size={18} />
           </button>
         </div>
 
@@ -242,6 +250,11 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
               )}</span>
             </div>
           )}
+          {/* Success message ke aakhir wala sajawati emoji aria-hidden hai
+              (setSuccess mein) — role=status ghoshna mein screen reader
+              'party popper' bhi bolta tha, matlab text mein pehle se hai.
+              Auth page (MsgBox html), newsletter error aur wishlist
+              empty sub par bhi yahi. Dikhna bilkul waisa hi. */}
           {success && (
             <div role="status" className="flex items-center gap-2 rounded-xl px-3 py-2.5 mb-3 text-xs font-poppins font-semibold" style={{ background: 'var(--primary-light)', color: 'var(--primary-dark)' }}>
               <span aria-hidden="true">✅</span><span>{success}</span>
@@ -277,7 +290,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
                 <input type={showPw ? 'text' : 'password'} name="password" aria-label="Password" autoComplete="current-password" placeholder="Password"
                   value={password} onChange={e => { setPassword(e.target.value); if (errField==='password') setErrField(''); }} aria-invalid={errField==='password'?true:undefined} aria-describedby={errField==='password'?'auth-modal-error':undefined} className={inputCls} style={inputStyle} />
                 <button type="button" aria-label={showPw ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw} onClick={() => setShowPw(v => !v)} className="absolute right-3" style={{ color: 'var(--gray)' }}>
-                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPw ? <EyeOff aria-hidden="true" size={16} /> : <Eye aria-hidden="true" size={16} />}
                 </button>
               </FieldWrap>
               <div className="flex items-center justify-between text-xs font-poppins">
@@ -290,7 +303,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
               <button type="submit" disabled={loading}
                 className="w-full text-white font-extrabold font-poppins rounded-2xl py-3 text-sm flex items-center justify-center gap-2"
                 style={{ background: 'linear-gradient(135deg, var(--primary), var(--primary-dark))', color: 'var(--on-primary)' }}>
-                {loading ? <><Loader2 size={16} className="animate-spin" /> Ek second…</> : '🔑 Login Karo'}
+                {loading ? <><Loader2 aria-hidden="true" size={16} className="animate-spin" /> Ek second…</> : <><span aria-hidden="true">🔑</span> Login Karo</>}
               </button>
               <p className="text-center text-xs font-poppins" style={{ color: 'var(--gray)' }}>
                 Naya account? <button type="button" onClick={() => switchTo('signup')} className="font-bold" style={{ color: 'var(--primary)' }}>Signup Karein →</button>
@@ -309,7 +322,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
               <button type="button" onClick={() => switchTo('login')}
                 className="mt-4 w-full text-white font-extrabold font-poppins rounded-2xl py-3 text-sm"
                 style={{ background: 'linear-gradient(135deg, var(--primary), var(--primary-dark))', color: 'var(--on-primary)' }}>
-                🔑 Login Karo →
+                <span aria-hidden="true">🔑</span> Login Karo →
               </button>
             </div>
           )}
@@ -354,7 +367,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
                   <input type={showPw1 ? 'text' : 'password'} name="new-password" aria-label="Naya strong password" autoComplete="new-password" placeholder="Naya strong password"
                     value={suPassword} onChange={e => { setSuPassword(e.target.value); if (errField==='suPassword') setErrField(''); }} aria-invalid={errField==='suPassword'?true:undefined} aria-describedby={errField==='suPassword'?'auth-modal-error':undefined} className={inputCls} style={inputStyle} />
                   <button type="button" aria-label={showPw1 ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw1} onClick={() => setShowPw1(v => !v)} className="absolute right-3" style={{ color: 'var(--gray)' }}>
-                    {showPw1 ? <EyeOff size={16} /> : <Eye size={16} />}
+                    {showPw1 ? <EyeOff aria-hidden="true" size={16} /> : <Eye aria-hidden="true" size={16} />}
                   </button>
                 </FieldWrap>
                 {/* Strength bars sirf dikhawa hain (aria-hidden); asal
@@ -375,7 +388,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
                 <input type={showPw2 ? 'text' : 'password'} name="confirm-password" aria-label="Password dobara" autoComplete="new-password" placeholder="Password dobara"
                   value={confirm} onChange={e => { setConfirm(e.target.value); if (errField==='confirm') setErrField(''); }} aria-invalid={errField==='confirm'?true:undefined} aria-describedby={errField==='confirm'?'auth-modal-error':undefined} className={inputCls} style={inputStyle} />
                 <button type="button" aria-label={showPw2 ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw2} onClick={() => setShowPw2(v => !v)} className="absolute right-3" style={{ color: 'var(--gray)' }}>
-                  {showPw2 ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPw2 ? <EyeOff aria-hidden="true" size={16} /> : <Eye aria-hidden="true" size={16} />}
                 </button>
               </FieldWrap>
               <FieldWrap icon={Phone}>
@@ -389,7 +402,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
               <button type="submit" disabled={loading}
                 className="w-full text-white font-extrabold font-poppins rounded-2xl py-3 text-sm flex items-center justify-center gap-2"
                 style={{ background: 'linear-gradient(135deg, var(--primary), var(--primary-dark))', color: 'var(--on-primary)' }}>
-                {loading ? <><Loader2 size={16} className="animate-spin" /> Ek second…</> : '🚀 Account Banao — Free!'}
+                {loading ? <><Loader2 aria-hidden="true" size={16} className="animate-spin" /> Ek second…</> : <><span aria-hidden="true">🚀</span> Account Banao — Free!</>}
               </button>
               <p className="text-center text-xs font-poppins" style={{ color: 'var(--gray)' }}>
                 Pehle se account hai? <button type="button" onClick={() => switchTo('login')} className="font-bold" style={{ color: 'var(--primary)' }}>Login Karein →</button>

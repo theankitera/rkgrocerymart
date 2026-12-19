@@ -71,11 +71,11 @@ export default function ForgotPasswordPage() {
             </div>
 
             <button className="submit-btn" type="submit" disabled={loading}>
-              {loading ? <><span className="spinner"/> Ek second…</> : '📧 Reset Link Bhejo'}
+              {loading ? <><span className="spinner" aria-hidden="true"/> Ek second…</> : <><span aria-hidden="true">📧</span> Reset Link Bhejo</>}
             </button>
             </form>
 
-            <div className="secure-badge">🔒 Secure link • 1 ghante mein expire hota hai</div>
+            <div className="secure-badge"><span aria-hidden="true">🔒</span> Secure link • 1 ghante mein expire hota hai</div>
           </>
         ) : (
           <div className="email-sent-wrap">
@@ -86,9 +86,9 @@ export default function ForgotPasswordPage() {
               Link pe click karein → naya password set karein → wapas login karein.<br/>
               <span style={{color:'#94A3B8',fontSize:'.72rem'}}>Spam folder bhi zaroor check karein.</span>
             </div>
-            <div className="email-badge">📩 1 ghante mein expire hoga</div>
+            <div className="email-badge"><span aria-hidden="true">📩</span> 1 ghante mein expire hoga</div>
             <button className="submit-btn" onClick={() => window.location.href = 'login.html'} style={{marginTop:8}}>
-              🔑 Login Karein →
+              <span aria-hidden="true">🔑</span> Login Karein →
             </button>
             {/* Resend error yahin dikhe — pehle MsgBox sirf email-form wale view mein tha,
                 isliye resend fail (rate limit/network) hone par user ko kuch dikhta hi nahi tha. */}
@@ -100,7 +100,7 @@ export default function ForgotPasswordPage() {
                 style={{fontSize:'.74rem',color:'var(--primary)',fontWeight:700,cursor:resending?'wait':'pointer',background:'none',border:'none',padding:'6px 4px',fontFamily:'inherit'}}
                 onClick={resendLink}
               >
-                {resending ? '⏳ Bhej rahe hain…' : resent ? '✅ Dobara bheja gaya!' : '🔄 Email nahi aaya? Dobara bhejo'}
+                {resending ? <><span aria-hidden="true">⏳</span> Bhej rahe hain…</> : resent ? <><span aria-hidden="true">✅</span> Dobara bheja gaya!</> : <><span aria-hidden="true">🔄</span> Email nahi aaya? Dobara bhejo</>}
               </button>
             </div>
           </div>

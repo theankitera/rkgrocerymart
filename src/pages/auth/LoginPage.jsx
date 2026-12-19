@@ -72,7 +72,7 @@ export default function LoginPage() {
       setLoading(false);
       return;
     }
-    setSuccess(`Welcome back, <b>${escapeHtml(data.user?.user_metadata?.name || email.split('@')[0])}</b>! 🎉 Redirect ho rahe hain…`);
+    setSuccess(`Welcome back, <b>${escapeHtml(data.user?.user_metadata?.name || email.split('@')[0])}</b>! <span aria-hidden="true">🎉</span> Redirect ho rahe hain…`);
     setLoading(false);
     setTimeout(() => { window.location.href = next; }, 1200);
   }
@@ -143,7 +143,7 @@ export default function LoginPage() {
             <input className="field-input" type={showPw ? 'text' : 'password'} autoComplete="current-password" id="login-password" name="password"
               placeholder="Apna password daalein" value={password} aria-invalid={errField==='password'?true:undefined} aria-describedby={errField==='password'?'auth-error':undefined} onChange={e => { setPassword(e.target.value); if (errField==='password') setErrField(''); }} style={{paddingRight:44}}/>
             <button className="pass-toggle" type="button" aria-label={showPw ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw} onClick={() => setShowPw(v => !v)}>
-              {showPw ? '🙈' : '👁️'}
+              <span aria-hidden="true">{showPw ? '🙈' : '👁️'}</span>
             </button>
           </div>
         </div>
@@ -154,20 +154,20 @@ export default function LoginPage() {
             <span className="check-label" style={{fontSize:'.74rem',color:'#64748B'}}>Yaad rakhein (30 din)</span>
           </label>
           <div className="forgot-link" style={{margin:0}}>
-            <a href="forgot-password.html">🔄 Bhool gaye?</a>
+            <a href="forgot-password.html"><span aria-hidden="true">🔄</span> Bhool gaye?</a>
           </div>
         </div>
 
         <button className="submit-btn" type="submit" disabled={loading}>
-          {loading ? <><span className="spinner"/> Ek second…</> : '🔑 Login Karo'}
+          {loading ? <><span className="spinner" aria-hidden="true"/> Ek second…</> : <><span aria-hidden="true">🔑</span> Login Karo</>}
         </button>
         </form>
 
-        <div className="secure-badge">🔒 256-bit SSL encrypted • Supabase Auth</div>
+        <div className="secure-badge"><span aria-hidden="true">🔒</span> 256-bit SSL encrypted • Supabase Auth</div>
       </div>
 
       <div className="bottom-link">
-        Naya account? <a href="signup.html">✨ Abhi Signup Karein →</a>
+        Naya account? <a href="signup.html"><span aria-hidden="true">✨</span> Abhi Signup Karein →</a>
       </div>
 
       <FeatureChips chips={[

@@ -23,7 +23,7 @@ export function BrandBar({ badge1, badge2 }) {
   return (
     <div className="brand-bar">
       <a href="index.html" className="brand-logo">
-        <img src="/icons/rk-logo.svg" alt="" style={{width:46,height:46,borderRadius:14}}/>
+        <img src="/icons/rk-logo.svg" alt="" draggable={false} style={{width:46,height:46,borderRadius:14}}/>
         <div>
           <div className="brand-name">RK Grocery Mart</div>
           <div className="brand-tagline">Delivery in 5 minutes · ONLINE GROCERY</div>

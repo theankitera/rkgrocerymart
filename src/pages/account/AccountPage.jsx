@@ -37,6 +37,20 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0) {
 }
 
 /* ─── helpers (unchanged) ─────────────────── */
+// Toast ki sr-only ghoshna se sajawati emoji hatao (App.jsx wala hi
+// pattern): yahan dikhai dene wala pill hi pehle live region tha, isliye
+// screen reader har toast ke saath 'shopping cart' / 'cross mark' /
+// 'delivery truck' bhi bolta tha — bahari location JS ke toast mein bhi
+// (❌/✅/🚚). Ab pill aria-hidden hai aur ghoshna alag sr-only region se
+// hoti hai; pill ka text MutationObserver se padhkar saaf karke wahan
+// rakha jaata hai, taaki bahari JS ka textContent wala toast bhi bina
+// emoji announce ho. ₹/ank/# Extended_Pictographic mein nahi aate,
+// daam/ginti surakshit. Zero-width space bhi hatao — dobara ghoshna ke
+// liye observer apna baari-baari wala lagata hai.
+const toastAnnouncement = msg => {
+  const t = msg.replace(/[\p{Extended_Pictographic}\uFE0F\u200D\u200B]/gu, '').replace(/\s{2,}/g, ' ').replace(/\s+([!?.:,])/g, '$1').trim();
+  return t || msg.replace(/\u200B/g, '');
+};
 // Bug fix: DB se amount/date missing ya galat format mein ho to account page
 // par '₹NaN', 'Invalid Date', '1 Jan 1970' (new Date(null) epoch hai) ya
 // 'undefined NaN' (profile fallback mein created_at hota hi nahi) dikhta tha.
@@ -326,7 +340,7 @@ function OrderRow({ o, onClick, onReorder, ariaLabel, dialogExpanded }) {
         <div className="text-sm font-extrabold font-poppins" style={{color:'var(--dark)'}}>{fmt(o.final_amount)}</div>
         <Badge status={o.status}/>
         {o.status==='delivered'&&onReorder&&(
-          <button onClick={e=>{e.stopPropagation();onReorder(o.id);}}
+          <button onClick={e=>{e.stopPropagation();onReorder(o.id);}} aria-label={`Buy Again — order ${o.order_number} phir se order karein`}
             className="mt-2 text-white text-[10px] font-bold font-poppins rounded-md px-2.5 py-1.5 min-h-8" style={{background:'var(--primary)'}}><span aria-hidden="true">🔁</span> Buy Again</button>
         )}
       </div>
@@ -621,10 +635,20 @@ function OrdersTab({ state, showToast, setState }) {
                     :cls==='active'?{background:'var(--primary)',color:'#fff',boxShadow:'0 0 0 4px rgba(211,47,47,0.2)'}
                     :{background:'var(--light)',color:'var(--muted)'};
                   return (
-                    <div key={i} className="flex gap-3 mb-2.5">
+                    // aria-current="step" + sr-only sthiti: done/active/
+                    // waiting pehle sirf dot ke rang aur label ke halke/
+                    // gehre rang se dikhta tha — screen-reader customer
+                    // ko paanchon label ek jaise sunte the, order abhi
+                    // kis step par hai aur kaun se step poore ho gaye,
+                    // ye pata hi nahi chalta tha (waiting par sirf
+                    // 'Awaited' se andaza lagta tha, done vs current
+                    // bilkul alag nahi hota tha). Ab current step par
+                    // aria-current hai aur har label ke saath sr-only
+                    // sthiti hai. Dikhna bilkul waisa hi.
+                    <div key={i} className="flex gap-3 mb-2.5" aria-current={cls==='active'?'step':undefined}>
                       <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm flex-shrink-0" style={dotStyle} aria-hidden="true">{step.icon}</div>
                       <div className="pt-1">
-                        <div className="text-[13px] font-bold font-poppins" style={{color:cls==='waiting'?'var(--muted)':'var(--dark)'}}>{step.label}</div>
+                        <div className="text-[13px] font-bold font-poppins" style={{color:cls==='waiting'?'var(--muted)':'var(--dark)'}}>{step.label}<span className="sr-only">{cls==='done'?' — poora ho gaya':cls==='active'?' — order abhi yahan hai':' — baaki hai'}</span></div>
                         <div className="text-[11px] font-poppins mt-0.5" style={{color:'var(--muted)'}}>{cls!=='waiting'?step.sub:'Awaited'}</div>
                       </div>
                     </div>
@@ -907,9 +931,9 @@ function AddressesTab({ state, setState, showToast }) {
                 </div>
                 <div className="text-[11px] font-poppins leading-snug" style={{color:'var(--gray)'}}>{a.line1}{a.line2?', '+a.line2:''}<br/>{a.city}{a.pincode?' - '+a.pincode:''}</div>
                 <div className="flex gap-1.5 mt-2 flex-wrap">
-                  <button data-addr-edit onClick={()=>{ if(!addrBusyRef.current){ setForm({...a}); setAddrErrField(''); } }} aria-disabled={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--tint-blue-bg)',color:'var(--tint-blue-text)'}}><span aria-hidden="true">✏️</span> Edit</button>
-                  <button onClick={e=>deleteAddr(a.id,idx,e)} aria-disabled={addrBusy} aria-busy={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--tint-red-bg)',color:'var(--red)'}}><span aria-hidden="true">🗑️</span> Delete</button>
-                  {!a.is_default&&<button onClick={e=>setDefault(a.id,idx,e)} aria-disabled={addrBusy} aria-busy={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--primary-light)',color:'var(--primary)'}}><span aria-hidden="true">✓</span> Set Default</button>}
+                  <button data-addr-edit onClick={()=>{ if(!addrBusyRef.current){ setForm({...a}); setAddrErrField(''); } }} aria-label={`Edit — ${a.label||'Saved'} address`} aria-disabled={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--tint-blue-bg)',color:'var(--tint-blue-text)'}}><span aria-hidden="true">✏️</span> Edit</button>
+                  <button onClick={e=>deleteAddr(a.id,idx,e)} aria-label={`Delete — ${a.label||'Saved'} address`} aria-disabled={addrBusy} aria-busy={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--tint-red-bg)',color:'var(--red)'}}><span aria-hidden="true">🗑️</span> Delete</button>
+                  {!a.is_default&&<button onClick={e=>setDefault(a.id,idx,e)} aria-label={`Set Default — ${a.label||'Saved'} address`} aria-disabled={addrBusy} aria-busy={addrBusy} className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-2.5 py-1 min-h-8 rounded-md ${addrBusy?'opacity-60':''}`} style={{background:'var(--primary-light)',color:'var(--primary)'}}><span aria-hidden="true">✓</span> Set Default</button>}
                 </div>
               </div>
             </div>
@@ -1077,7 +1101,7 @@ function ProfileTab({ state, setState, showToast }) {
       <label htmlFor="avatarInput" className="block rounded-2xl">
         <div className={`flex items-center gap-3.5 rounded-2xl p-4 mb-4 transition-colors ${saving?'opacity-60 cursor-not-allowed':'cursor-pointer'}`} style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>
           <div className="w-16 h-16 rounded-full flex items-center justify-center text-3xl overflow-hidden flex-shrink-0" style={{background:'var(--primary-light)', border:'3px solid var(--primary)'}}>
-            {preview ? <img src={preview} alt="" className="w-full h-full object-cover rounded-full"/> : <SafeImg src={p.avatar_url} alt="" className="w-full h-full object-cover rounded-full" fallback={<span aria-hidden="true">{p.name?p.name[0].toUpperCase():'👤'}</span>}/>}
+            {preview ? <img src={preview} alt="" draggable={false} className="w-full h-full object-cover rounded-full"/> : <SafeImg src={p.avatar_url} alt="" className="w-full h-full object-cover rounded-full" fallback={<span aria-hidden="true">{p.name?p.name[0].toUpperCase():'👤'}</span>}/>}
           </div>
           <div>
             <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}><span aria-hidden="true">📷</span> Photo Change Karo</div>
@@ -1361,22 +1385,28 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
                 {!hiddenAdmin&&<div className="text-sm font-extrabold font-poppins mt-0.5" style={{color:'var(--primary)'}}>₹{dPrice}{dMrp&&Number(dMrp)>Number(dPrice)&&<span className="text-[11px] font-semibold line-through ml-1.5" style={{color:'var(--muted)'}}><span className="sr-only">MRP </span>₹{dMrp}</span>}{costPrice!=null&&costPrice!==''&&<span className="text-[10px] font-bold ml-1.5 px-1.5 py-0.5 rounded-md whitespace-nowrap" style={{background:'rgba(255,243,205,0.95)',color:'#6d4c00'}}><span aria-hidden="true">🔐</span> Kharid ₹{costPrice}</span>}</div>}
                 {(unavailable||oos)&&<div className="text-[11px] font-bold font-poppins mt-0.5" style={{color:'var(--red)'}}>{unavailable?'Ab available nahi hai':'Stock khatm hai'}</div>}
               </div>
+              {/* Row ke teeno button ka naam sirf Add/Alert/Remove tha — har
+                  product par ek jaisa, screen-reader customer ko Tab karte
+                  hue pata hi nahi chalta tha kis product par hai (galat
+                  product Remove ho sakta tha). Ab aria-label mein product
+                  naam (+pack) hai; address ke Edit/Delete/Set Default aur
+                  order ke Buy Again par bhi wahi niyam. Dikhna waisa hi. */}
               <div className="flex flex-col gap-1.5">
-                <button type="button" data-wish-add onClick={()=>addToCart(w,pack?pack.label:null)} aria-disabled={addingAll||addingKeys.has(`${w.id}::${pack?pack.label:''}`)} aria-busy={addingKeys.has(`${w.id}::${pack?pack.label:''}`)} className={`relative after:absolute after:content-[''] after:-inset-y-[3px] after:inset-x-0 text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 ${(addingAll||addingKeys.has(`${w.id}::${pack?pack.label:''}`))?'opacity-60':''}`} style={{background:'var(--primary)'}}>{addingKeys.has(`${w.id}::${pack?pack.label:''}`)?<><span aria-hidden="true">⏳</span> Add…</>:<><span aria-hidden="true">🛒</span> Add</>}</button>
-                <button onClick={()=>toggleAlert(w.product_id)} aria-pressed={!!alerted}
+                <button type="button" data-wish-add onClick={()=>addToCart(w,pack?pack.label:null)} aria-label={`Add — ${dName}${dUnit?` (${dUnit})`:''} cart mein`} aria-disabled={addingAll||addingKeys.has(`${w.id}::${pack?pack.label:''}`)} aria-busy={addingKeys.has(`${w.id}::${pack?pack.label:''}`)} className={`relative after:absolute after:content-[''] after:-inset-y-[3px] after:inset-x-0 text-white text-[11px] font-bold font-poppins rounded-md px-3 py-1.5 min-h-8 ${(addingAll||addingKeys.has(`${w.id}::${pack?pack.label:''}`))?'opacity-60':''}`} style={{background:'var(--primary)'}}>{addingKeys.has(`${w.id}::${pack?pack.label:''}`)?<><span aria-hidden="true">⏳</span> Add…</>:<><span aria-hidden="true">🛒</span> Add</>}</button>
+                <button onClick={()=>toggleAlert(w.product_id)} aria-pressed={!!alerted} aria-label={`${alerted?'On':'Alert'} — ${dName} ke liye price drop / back-in-stock alert${alerted?', band karne ke liye dabayein':''}`}
                   title={alerted?'Price alert hatao':'Price drop / back-in-stock alert set karo'}
                   className="relative after:absolute after:content-[''] after:-inset-y-[3px] after:inset-x-0 text-[11px] font-bold font-poppins rounded-md px-2.5 py-1"
                   style={alerted?{background:'var(--tint-yellow-bg)', color:'var(--tint-yellow-text)', border:'1px solid var(--tint-yellow-border)'}:{background:'var(--light)', color:'var(--gray)', border:'1px solid var(--border)'}}>
                   {alerted?<><span aria-hidden="true">🔔</span> On</>:<><span aria-hidden="true">🔔</span> Alert</>}
                 </button>
-                <button type="button" onClick={e=>remove(w,e)} aria-disabled={removingIds.has(w.id)} aria-busy={removingIds.has(w.id)} className={`relative after:absolute after:content-[''] after:-inset-y-[3px] after:inset-x-0 text-[11px] font-bold font-poppins rounded-md px-2.5 py-1 ${removingIds.has(w.id)?'opacity-60':''}`} style={{background:'var(--tint-red-bg)', color:'var(--red)'}}>{removingIds.has(w.id)?<><span aria-hidden="true">⏳</span> Hata rahe hain…</>:<><span aria-hidden="true">🗑️</span> Remove</>}</button>
+                <button type="button" onClick={e=>remove(w,e)} aria-label={`Remove — ${dName} wishlist se`} aria-disabled={removingIds.has(w.id)} aria-busy={removingIds.has(w.id)} className={`relative after:absolute after:content-[''] after:-inset-y-[3px] after:inset-x-0 text-[11px] font-bold font-poppins rounded-md px-2.5 py-1 ${removingIds.has(w.id)?'opacity-60':''}`} style={{background:'var(--tint-red-bg)', color:'var(--red)'}}>{removingIds.has(w.id)?<><span aria-hidden="true">⏳</span> Hata rahe hain…</>:<><span aria-hidden="true">🗑️</span> Remove</>}</button>
               </div>
             </div>
           );
         })
         : state.loadErrors?.wishlist
           ? <LoadErrorState title="Wishlist load nahi hui"/>
-          : <EmptyState icon="❤️" title="Wishlist khali hai" sub="Products par ❤️ tap karo" cta={<>Browse Products <span aria-hidden="true">→</span></>} onCta={()=>window.location.href='index.html'}/>}
+          : <EmptyState icon="❤️" title="Wishlist khali hai" sub={<>Products par <span aria-hidden="true">❤️</span> tap karo</>} cta={<>Browse Products <span aria-hidden="true">→</span></>} onCta={()=>window.location.href='index.html'}/>}
     </Card>
   );
 }
@@ -1942,6 +1972,33 @@ export default function AccountPage() {
     clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(()=>setToast(''),2600);
   }
+  // Dikhai dene wala pill aria-hidden hai; ghoshna sr-only region se.
+  // Pill ka text observer se padho taaki React ke toast ke saath-saath
+  // checkout-location.js / account-location-patch.js ka textContent wala
+  // toast bhi announce ho (wo React state ko chhoote hi nahi). Sr region
+  // mein seedha DOM likho, state nahi — state badalne par re-render
+  // bahari JS ke lagaye display/text ko chhoo sakta tha. Ek hi message
+  // dobara aaye to baari-baari zero-width space se region har baar
+  // badla milega (beech mein saaf hua ho to khaali se badlaav hi kaafi).
+  const toastElRef = useRef(null);
+  const toastSrRef = useRef(null);
+  const toastSrSeqRef = useRef(0);
+  useEffect(() => {
+    const el = toastElRef.current, sr = toastSrRef.current;
+    if (!el || !sr || typeof MutationObserver === 'undefined') return;
+    const obs = new MutationObserver(() => {
+      const clean = toastAnnouncement(el.textContent || '');
+      if (!clean) { sr.textContent = ''; return; }
+      toastSrSeqRef.current += 1;
+      sr.textContent = clean + (toastSrSeqRef.current % 2 ? '\u200B' : '');
+    });
+    obs.observe(el, { childList: true, characterData: true, subtree: true });
+    return () => obs.disconnect();
+    // loading/loadFailed par nirbhar: pehle render mein loading screen
+    // hoti hai, pill DOM mein hota hi nahi — khaali [] wala effect refs
+    // null paakar kabhi observer lagata hi nahi. Main UI aate hi ye
+    // dobara chalega aur tab refs milenge.
+  }, [loading, loadFailed]);
 
   function switchTab(tab) {
     setActiveTab(tab);
@@ -2210,7 +2267,7 @@ export default function AccountPage() {
                   <button key={t.id} onClick={()=>switchTab(t.id)} aria-current={active?'page':undefined}
                     className="acct-side-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-poppins font-semibold transition-colors"
                     style={active?{background:'var(--primary-light)',color:'var(--primary)'}:{}}>
-                    <Icon size={17}/> {t.label}
+                    <Icon aria-hidden="true" size={17}/> {t.label}
                   </button>
                 );
               })}
@@ -2225,7 +2282,7 @@ export default function AccountPage() {
                 <button key={t.id} onClick={()=>switchTab(t.id)} aria-current={active?'page':undefined}
                   className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-poppins font-bold whitespace-nowrap flex-shrink-0 transition-colors"
                   style={active?{background:'var(--primary)',color:'#fff'}:{background:'var(--card-bg)',color:'var(--dark)',border:'1px solid var(--border)'}}>
-                  <Icon size={14}/> {t.label}
+                  <Icon aria-hidden="true" size={14}/> {t.label}
                 </button>
               );
             })}
@@ -2266,10 +2323,11 @@ export default function AccountPage() {
       </nav>
 
       {/* Toast — KEEPS id="toastEl" (checkout-location.js / account-location-patch.js
-          look up this exact id). role=status isi element par hai (alag sr-only
-          region nahi) taaki bahari JS ka textContent wala toast bhi screen
-          reader ko announce ho — pehle yahan live region tha hi nahi. */}
-      <div id="toastEl" role="status" aria-live="polite" className="fixed left-1/2 z-[999] px-5 py-2.5 rounded-full text-sm font-semibold font-poppins text-white whitespace-nowrap max-w-[88vw] overflow-hidden text-ellipsis"
+          look up this exact id). Dikhai dene wala pill aria-hidden hai aur
+          ghoshna neeche wale sr-only live region se hoti hai (observer pill
+          ka text saaf karke wahan rakhta hai) — pehle pill hi live region
+          tha, isliye toast ke emoji bhi screen reader bolta tha. */}
+      <div id="toastEl" ref={toastElRef} aria-hidden="true" className="fixed left-1/2 z-[999] px-5 py-2.5 rounded-full text-sm font-semibold font-poppins text-white whitespace-nowrap max-w-[88vw] overflow-hidden text-ellipsis"
         style={{
           bottom:'calc(88px + env(safe-area-inset-bottom,0px))',
           transform:'translateX(-50%)',
@@ -2279,6 +2337,7 @@ export default function AccountPage() {
         }}>
         {toast?(toastSeq%2?toast+'\u200B':toast):''}
       </div>
+      <div ref={toastSrRef} role="status" aria-live="polite" className="sr-only"></div>
     </div>
   );
 }
