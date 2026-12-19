@@ -1249,12 +1249,19 @@
         </div>
         <div class="ananya-input-area">
           <div class="ananya-input-row">
+            <!-- enterkeyhint=send: Enter dabane par message jaata hai (neeche
+                 keydown handler), lekin mobile keyboard par aam Enter wala
+                 nishan dikhta tha — customer ko pata hi nahi chalta tha ki
+                 wahi button bhejega bhi, woh alag se send button dhoondhta
+                 tha. Search/newsletter/coupon input par ye hint pehle se
+                 hai, sirf assistant ka message box bacha tha. -->
             <textarea
               id="ananya-input"
               class="ananya-input"
               placeholder="Message..."
               rows="1"
               maxlength="800"
+              enterkeyhint="send"
               aria-label="Message input"
             ></textarea>
             <button class="ananya-send-btn" id="ananya-send-btn" aria-label="Send">

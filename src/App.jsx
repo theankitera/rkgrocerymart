@@ -89,7 +89,13 @@ function CategoryRail({cats,catsLoading,catEmoji,onClick,activeCatId=null,headin
             <h2 className="text-base md:text-xl font-extrabold font-poppins truncate leading-tight" style={{color:'var(--dark)'}}>{heading}</h2>
           </div>
           {onSeeAll&&(
-            <button onClick={onSeeAll}
+            // Naam mein heading bhi: home par har rail ka 'See All' aur
+            // categories ka 'View All' ek jaisa naam rakhta tha — screen-
+            // reader customer button-list/Tab mein nahi jaan paata tha
+            // kaunsa button kis section ka hai (ad strip/account row wala
+            // hi pattern). Dikhai dene wala text naam ki shuruaat mein hai
+            // taaki voice-control bhi chale.
+            <button onClick={onSeeAll} aria-label={`View All — ${heading}`}
               className="flex-shrink-0 text-xs md:text-sm font-bold font-poppins flex items-center gap-1 px-3 md:px-4 py-1.5 md:py-2 rounded-full transition-all hover:scale-105 active:scale-95"
               style={{background:'var(--primary-light)',color:'var(--primary)'}}>
               View All <span className="text-[10px] md:text-xs" aria-hidden="true">→</span>
@@ -279,7 +285,7 @@ function MultiColorName({name,colors=['var(--accent-pink)','var(--primary)']}){
 // sequence number (App re-render par stable rehta hai).
 let AD_STRIP_SEQ=0;
 
-function AdStripSection({strip,onAdClick}){
+function AdStripSection({strip,onAdClick,cats=[]}){
   const imgs=strip.images||[];
   const n=imgs.length;
   const seqRef=useRef(null);
@@ -391,6 +397,22 @@ function AdStripSection({strip,onAdClick}){
   // aata hi nahi — pausedRef true reh jaata tha aur strip ka auto-scroll
   // hamesha ke liye ruk jaata tha. Arrows sirf md+ par (upar wala design):
   // mobile par woh peek wali jhalak ke upar aa jaate the.
+  // Button ka naam har ad par ek jaisa tha (sirf strip ka title) —
+  // screen-reader customer Tab karte hue nahi jaan paata tha kaunsi ad
+  // kis category/product par le jayegi, galat ad khul sakti thi (account
+  // list ke row button wala hi pattern). Ab naam mein destination
+  // (category ka naam cats se, product ke liye 'product') aur ad ki
+  // position hai. Dikhna aur click bilkul waisa hi.
+  const adLabel=(img,i)=>{
+    const base=strip.title||'Ad image';
+    const pos=n>1?`, ad ${i+1} of ${n}`:'';
+    if(img.link_type==='category'&&img.link_value){
+      const c=(cats||[]).find(x=>String(x.id)===String(img.link_value));
+      return `${base} — ${c?c.name+' category':'category'} dekhein${pos}`;
+    }
+    if(img.link_type==='product'&&img.link_value)return `${base} — product dekhein${pos}`;
+    return `${base}${pos}`;
+  };
   return(
     <div className="relative" onMouseEnter={()=>{pausedRef.current=true;}}
       onMouseLeave={()=>{pausedRef.current=false;}}
@@ -407,7 +429,7 @@ function AdStripSection({strip,onAdClick}){
             <div key={`${clone?'c':'o'}-${i}`} aria-hidden={clone||undefined}
               className="h-24 md:h-32 shrink-0 grow-0"
               style={{flexBasis:`${step}px`,paddingRight:GAP}}>
-              <button type="button" onClick={()=>onAdClick(img)} aria-label={strip.title||'Ad image'}
+              <button type="button" onClick={()=>onAdClick(img)} aria-label={adLabel(img,i)}
                 tabIndex={clone?-1:0}
                 className="w-full h-full rounded-2xl overflow-hidden group text-left"
                 style={{border:'1.5px solid var(--border)',boxShadow:'0 2px 10px rgba(0,0,0,0.06)'}}>
@@ -468,7 +490,7 @@ function TitlePill({children, icon}){
 
 // Category section titles: titlePill ho to sirf TITLE TEXT ke around designer
 // gradient pill (baki layout bilkul same — See All right, products neeche).
-function ProductRail({title,loading,products,onSeeAll,cart,addToCart,updQty,onDetail,titlePill,titleIcon,wishlistIds,onWishlist}){
+function ProductRail({title,titleText,loading,products,onSeeAll,cart,addToCart,updQty,onDetail,titlePill,titleIcon,wishlistIds,onWishlist}){
   if(!loading&&(!products||products.length===0))return null;
   // Multi-pack: rail ke har product ke saare pack alag card (home category
   // rails, Today's Deals, Featured, Best Sellers, New Arrivals sab yahi
@@ -480,7 +502,11 @@ function ProductRail({title,loading,products,onSeeAll,cart,addToCart,updQty,onDe
         {titlePill
           ?<h2><TitlePill icon={titleIcon}>{title}</TitlePill></h2>
           :<h2 className="text-base md:text-xl font-bold font-poppins" style={{color:'var(--dark)'}}>{title}</h2>}
-        <button onClick={onSeeAll} className="text-xs md:text-sm font-semibold font-poppins flex items-center gap-0.5" style={{color:'var(--primary)'}}>See All <span aria-hidden="true">→</span></button>
+        {/* Naam mein rail ka title bhi (CategoryRail View All wala hi
+            kaaran): har rail par sirf 'See All' sunta tha, kis section
+            ke products khulenge ye pata nahi chalta tha. Title aksar emoji
+            wala JSX hai, isliye saaf naam alag titleText se aata hai. */}
+        <button onClick={onSeeAll} aria-label={`See All — ${titleText||(typeof title==='string'?title:'products')}`} className="text-xs md:text-sm font-semibold font-poppins flex items-center gap-0.5" style={{color:'var(--primary)'}}>See All <span aria-hidden="true">→</span></button>
       </div>
       {/* Skeleton aria-hidden hain — loading mein sr-only status na ho to
           heading ke baad screen reader ko khaali section milta tha (shop grid
@@ -674,7 +700,7 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
             );
           }
           return(
-            <ProductRail key={c.id} title={catTitle} loading={!sectionProdsReady} products={items}
+            <ProductRail key={c.id} title={catTitle} titleText={`${c.name}${c.admin_only===true?' (sirf admin ke liye)':''}`} loading={!sectionProdsReady} products={items}
               onSeeAll={()=>onPickCategory(c.id)} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail}
               titlePill wishlistIds={wishlistIds} onWishlist={onWishlist}/>
           );
@@ -682,11 +708,11 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
         const sectionsMap = {
           hero: <HeroBanner banners={banners} bannersLoading={bannersLoading} bannerIdx={bannerIdx} setBannerIdx={setBannerIdx} wrapRef={bannerWrapRef} heroRef={bannerHeroRef} handleBannerClick={handleBannerClick}/>,
           flash_sale: <FlashSale prods={homeSections.flash} loading={homeLoading} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
-          today_deals: <ProductRail title={<><span aria-hidden="true">🔥</span> Today's Deals</>} loading={homeLoading} products={homeSections.deals} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
+          today_deals: <ProductRail title={<><span aria-hidden="true">🔥</span> Today's Deals</>} titleText="Today's Deals" loading={homeLoading} products={homeSections.deals} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
           categories: <CategoryRail heading="Shop by Category" cats={cats} catsLoading={catsLoading} catEmoji={catEmoji} onClick={onPickCategory} onSeeAll={onSeeAllShop} tileClass="w-20 md:w-24"/>,
-          featured: <ProductRail title={<><span aria-hidden="true">⭐</span> Featured Products</>} loading={featLoading} products={featuredProds} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
-          best_sellers: <ProductRail title={<><span aria-hidden="true">🏆</span> Best Sellers</>} loading={homeLoading} products={homeSections.bestSellers} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
-          new_arrivals: <ProductRail title={<><span aria-hidden="true">✨</span> New Arrivals</>} loading={homeLoading} products={homeSections.newArrivals} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
+          featured: <ProductRail title={<><span aria-hidden="true">⭐</span> Featured Products</>} titleText="Featured Products" loading={featLoading} products={featuredProds} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
+          best_sellers: <ProductRail title={<><span aria-hidden="true">🏆</span> Best Sellers</>} titleText="Best Sellers" loading={homeLoading} products={homeSections.bestSellers} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
+          new_arrivals: <ProductRail title={<><span aria-hidden="true">✨</span> New Arrivals</>} titleText="New Arrivals" loading={homeLoading} products={homeSections.newArrivals} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
           // Aggregate fallback: sirf wo categories jinka apna Section Order row
           // NAHI hai (nayi categories — admin sync na karne tak yahan dikhti hain).
           category_sections: cats.filter(c=>!ownCatIds.has(c.id)).map(catRail),
@@ -725,7 +751,7 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
             if(strip){
               const cls=firstSection?'':'mt-6 md:mt-8';
               firstSection=false;
-              out.push(<div key={`ad-${strip.id}`} className={cls}><AdStripSection strip={strip} onAdClick={onAdClick}/></div>);
+              out.push(<div key={`ad-${strip.id}`} className={cls}><AdStripSection strip={strip} onAdClick={onAdClick} cats={cats}/></div>);
             }
             return;
           }
@@ -1086,7 +1112,7 @@ function Newsletter({showToast}){
             keyboard customer ko page ke upar se Tab phir shuru karna padta
             tha. readOnly likhna rokta hai lekin focus bana rehta hai;
             double-submit guard busyRef mein pehle se hai. */}
-        <input id="newsletter-email" type="email" name="email" autoComplete="email" inputMode="email" enterKeyHint="send" value={email} readOnly={busy} aria-busy={busy||undefined} onChange={e=>{setEmail(e.target.value);if(err)setErr('');}} placeholder="aapka@email.com" aria-label="Newsletter email" aria-invalid={err?true:undefined} aria-describedby={err?'newsletter-email-error':undefined}
+        <input id="newsletter-email" type="email" name="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="email" enterKeyHint="send" value={email} readOnly={busy} aria-busy={busy||undefined} onChange={e=>{setEmail(e.target.value);if(err)setErr('');}} placeholder="aapka@email.com" aria-label="Newsletter email" aria-invalid={err?true:undefined} aria-describedby={err?'newsletter-email-error':undefined}
           className={`flex-1 rounded-xl px-4 py-3 text-sm font-poppins outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${busy?'opacity-60':''}`}
           style={{border:'1.5px solid var(--border)',background:'var(--card-bg)',color:'var(--dark)'}}/>
         <button type="submit" aria-disabled={busy} className={`text-white font-bold font-poppins text-sm rounded-xl px-5 py-3 flex items-center justify-center gap-2 ${busy?'opacity-60 cursor-not-allowed':''}`}
@@ -2698,9 +2724,12 @@ export default function App(){
     if(/^https?:\/\//i.test(link)){
       try{
         const u=new URL(link);
-        if(u.hostname!==window.location.hostname){window.open(link,'_blank','noopener');return;}
+        // noreferrer bhi: bahari site ko hamare page ka pata (Referer)
+        // na mile — footer social link aur assistant WhatsApp link par
+        // ye pehle se tha, sirf banner wala rasta bacha tha.
+        if(u.hostname!==window.location.hostname){window.open(link,'_blank','noopener,noreferrer');return;}
         path=u.pathname;
-      }catch(e){window.open(link,'_blank','noopener');return;}
+      }catch(e){window.open(link,'_blank','noopener,noreferrer');return;}
     }
     // Query/hash wala link ("/category/dairy?ref=banner") aur bade akshar
     // wala slug ("/category/Dairy") pehle match hi nahi hota tha aur banner
@@ -2766,7 +2795,7 @@ export default function App(){
               <div className="search-box w-full flex items-center gap-3 rounded-2xl p-2.5 focus-within:ring-2 focus-within:ring-[var(--primary)]"
                 style={{background:'var(--light)',border:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))',opacity:searchDisabled?0.5:1}}>
                 <Search aria-hidden="true" size={18} style={{color:'var(--gray)'}} className="flex-shrink-0"/>
-                <input ref={desktopSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
+                <input type="search" ref={desktopSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
                   spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
                   onClick={()=>{if(searchDisabled)showToast('Pehle yeh kaam poora karein 🙏');}}
                   onKeyDown={e=>{if(e.key==='Escape'&&search&&!searchDisabled){e.preventDefault();clearSearch(desktopSearchRef);}}}
@@ -2815,7 +2844,7 @@ export default function App(){
             <div className="search-box w-full flex items-center gap-3 rounded-2xl p-3 focus-within:ring-2 focus-within:ring-[var(--primary)]"
               style={{background:'var(--light)',border:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))',opacity:searchDisabled?0.5:1}}>
               <Search aria-hidden="true" size={16} style={{color:'var(--gray)'}} className="flex-shrink-0"/>
-              <input ref={mobileSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
+              <input type="search" ref={mobileSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
                 spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
                 onClick={()=>{if(searchDisabled)showToast('Pehle yeh kaam poora karein 🙏');}}
                 onKeyDown={e=>{if(e.key==='Escape'&&search&&!searchDisabled){e.preventDefault();clearSearch(mobileSearchRef);}}}

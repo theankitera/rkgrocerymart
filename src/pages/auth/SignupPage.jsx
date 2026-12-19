@@ -166,7 +166,7 @@ export default function SignupPage() {
             <label className="field-label" htmlFor="su-first"><span aria-hidden="true">👤</span> Pehla Naam</label>
             <div className="field-wrap">
               <span className="field-icon" aria-hidden="true">🧑</span>
-              <input className="field-input" type="text" autoComplete="given-name" id="su-first" name="firstName" placeholder="Rahul"
+              <input className="field-input" type="text" autoComplete="given-name" autoCapitalize="words" enterKeyHint="next" id="su-first" name="firstName" placeholder="Rahul"
                 value={firstName} aria-invalid={errField==='firstName'?true:undefined} aria-describedby={errField==='firstName'?'auth-error':undefined} onChange={e => { setFirstName(e.target.value); if (errField==='firstName') setErrField(''); }}/>
             </div>
           </div>
@@ -174,7 +174,7 @@ export default function SignupPage() {
             <label className="field-label" htmlFor="su-last"><span aria-hidden="true">👤</span> Aakhri Naam</label>
             <div className="field-wrap">
               <span className="field-icon" aria-hidden="true">🧑</span>
-              <input className="field-input" type="text" autoComplete="family-name" id="su-last" name="lastName" placeholder="Gupta"
+              <input className="field-input" type="text" autoComplete="family-name" autoCapitalize="words" enterKeyHint="next" id="su-last" name="lastName" placeholder="Gupta"
                 value={lastName} onChange={e => setLastName(e.target.value)}/>
             </div>
           </div>
@@ -184,7 +184,7 @@ export default function SignupPage() {
           <label className="field-label" htmlFor="su-email"><span aria-hidden="true">📧</span> Email Address</label>
           <div className="field-wrap">
             <span className="field-icon" aria-hidden="true">✉️</span>
-            <input className="field-input" type="email" inputMode="email" autoComplete="email" id="su-email" name="email"
+            <input className="field-input" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" id="su-email" name="email"
               placeholder="aapka@email.com" value={email} aria-invalid={errField==='email'?true:undefined} aria-describedby={errField==='email'?'auth-error':undefined} onChange={e => { setEmail(e.target.value); if (errField==='email') setErrField(''); }}/>
           </div>
         </div>
@@ -193,7 +193,7 @@ export default function SignupPage() {
           <label className="field-label" htmlFor="su-pass1"><span aria-hidden="true">🔒</span> Password</label>
           <div className="field-wrap">
             <span className="field-icon" aria-hidden="true">🔐</span>
-            <input className="field-input" type={showPw1 ? 'text' : 'password'} autoComplete="new-password" id="su-pass1" name="password"
+            <input className="field-input" type={showPw1 ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" id="su-pass1" name="password"
               placeholder="Naya strong password" value={password} aria-invalid={errField==='password'?true:undefined} aria-describedby={errField==='password'?'auth-error':undefined} onChange={e => { setPassword(e.target.value); if (errField==='password') setErrField(''); }}
               style={{paddingRight:44}}/>
             <button className="pass-toggle" type="button" aria-label={showPw1 ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw1} onClick={() => setShowPw1(v => !v)}>
@@ -219,7 +219,7 @@ export default function SignupPage() {
           <label className="field-label" htmlFor="su-pass2"><span aria-hidden="true">🔒</span> Password Confirm</label>
           <div className="field-wrap">
             <span className="field-icon" aria-hidden="true">✅</span>
-            <input className="field-input" type={showPw2 ? 'text' : 'password'} autoComplete="new-password" id="su-pass2" name="confirmPassword"
+            <input className="field-input" type={showPw2 ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" id="su-pass2" name="confirmPassword"
               placeholder="Wahi password dobara" value={confirm} aria-invalid={errField==='confirm'?true:undefined} aria-describedby={errField==='confirm'?'auth-error':undefined} onChange={e => { setConfirm(e.target.value); if (errField==='confirm') setErrField(''); }}
               style={{paddingRight:44}}/>
             <button className="pass-toggle" type="button" aria-label={showPw2 ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw2} onClick={() => setShowPw2(v => !v)}>
@@ -232,7 +232,7 @@ export default function SignupPage() {
           <label className="field-label" htmlFor="su-phone"><span aria-hidden="true">📱</span> Mobile Number <span style={{fontSize:'.62rem',color:'#64748B',fontWeight:400}}>(optional)</span></label>
           <div className="field-wrap">
             <span className="field-icon" aria-hidden="true">📞</span>
-            <input className="field-input" type="tel" inputMode="tel" autoComplete="tel" id="su-phone" name="phone"
+            <input className="field-input" type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="next" id="su-phone" name="phone"
               placeholder="9876543210" value={phone} aria-invalid={errField==='phone'?true:undefined} aria-describedby={errField==='phone'?'auth-error':undefined} onChange={e => { setPhone(e.target.value); if (errField==='phone') setErrField(''); }}/>
           </div>
         </div>

@@ -99,13 +99,24 @@
   </main>
 
   <script>
+    // Connection wapas aate hi khud reload: pehle sirf "reload karein"
+    // likha aata tha aur customer ko button dabana padta tha — jo
+    // customer phone rakh kar intezaar kar raha tha, use pata hi nahi
+    // chalta tha ki net aa gaya. Is page par koi form/state nahi hai
+    // jo reload se khoye, aur URL asal page ka hi rehta hai (service
+    // worker fallback), isliye reload seedha wahi page laata hai.
+    // Sirf offline→online badlaav par reload hai: page online haalat
+    // mein khula ho (seedha /offline.html) to reload-loop nahi banega.
+    var wasOffline = !navigator.onLine;
     function updateStatus() {
       var dot = document.getElementById('statusDot');
       var text = document.getElementById('statusText');
       if (navigator.onLine) {
         dot.classList.add('online');
-        text.textContent = 'Connection wapas aa gaya — reload karein';
+        text.textContent = 'Connection wapas aa gaya — page reload ho raha hai…';
+        if (wasOffline) { wasOffline = false; window.location.reload(); }
       } else {
+        wasOffline = true;
         dot.classList.remove('online');
         text.textContent = 'Offline';
       }

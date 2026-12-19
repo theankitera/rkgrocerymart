@@ -108,3 +108,12 @@
   scroll-margin-top:calc(var(--header-h,96px) + 8px);
   outline:none;
 }
+
+/* Search box type="search" hai (screen reader ko searchbox role mile),
+   lekin Chrome ka apna native ✕ hamare clear button ke saath dohra
+   dikhega — use chhupao, apna button hi rahega. */
+.search-input::-webkit-search-cancel-button,
+.search-input::-webkit-search-decoration{
+  -webkit-appearance:none;
+  appearance:none;
+}

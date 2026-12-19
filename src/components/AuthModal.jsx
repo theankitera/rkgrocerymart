@@ -283,11 +283,11 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
             </div>
             <form onSubmit={handleLogin} className="space-y-3">
               <FieldWrap icon={Mail}>
-                <input type="email" name="email" aria-label="Email address" inputMode="email" autoComplete="email" placeholder="aapka@email.com"
+                <input type="email" name="email" aria-label="Email address" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" placeholder="aapka@email.com"
                   value={email} onChange={e => { setEmail(e.target.value); if (errField==='email') setErrField(''); }} aria-invalid={errField==='email'?true:undefined} aria-describedby={errField==='email'?'auth-modal-error':undefined} className={inputCls} style={inputStyle} />
               </FieldWrap>
               <FieldWrap icon={Lock}>
-                <input type={showPw ? 'text' : 'password'} name="password" aria-label="Password" autoComplete="current-password" placeholder="Password"
+                <input type={showPw ? 'text' : 'password'} name="password" aria-label="Password" autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="go" placeholder="Password"
                   value={password} onChange={e => { setPassword(e.target.value); if (errField==='password') setErrField(''); }} aria-invalid={errField==='password'?true:undefined} aria-describedby={errField==='password'?'auth-modal-error':undefined} className={inputCls} style={inputStyle} />
                 <button type="button" aria-label={showPw ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw} onClick={() => setShowPw(v => !v)} className="absolute right-3" style={{ color: 'var(--gray)' }}>
                   {showPw ? <EyeOff aria-hidden="true" size={16} /> : <Eye aria-hidden="true" size={16} />}
@@ -350,21 +350,21 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
             <form onSubmit={handleSignup} className="space-y-3">
               <div className="grid grid-cols-2 gap-2.5">
                 <FieldWrap icon={UserIcon}>
-                  <input type="text" name="given-name" aria-label="Pehla naam" autoComplete="given-name" placeholder="Pehla naam"
+                  <input type="text" name="given-name" aria-label="Pehla naam" autoComplete="given-name" autoCapitalize="words" enterKeyHint="next" placeholder="Pehla naam"
                     value={firstName} onChange={e => { setFirstName(e.target.value); if (errField==='firstName') setErrField(''); }} aria-invalid={errField==='firstName'?true:undefined} aria-describedby={errField==='firstName'?'auth-modal-error':undefined} className={inputCls.replace('pr-9','pr-3')} style={inputStyle} />
                 </FieldWrap>
                 <FieldWrap icon={UserIcon}>
-                  <input type="text" name="family-name" aria-label="Aakhri naam" autoComplete="family-name" placeholder="Aakhri naam"
+                  <input type="text" name="family-name" aria-label="Aakhri naam" autoComplete="family-name" autoCapitalize="words" enterKeyHint="next" placeholder="Aakhri naam"
                     value={lastName} onChange={e => setLastName(e.target.value)} className={inputCls.replace('pr-9','pr-3')} style={inputStyle} />
                 </FieldWrap>
               </div>
               <FieldWrap icon={Mail}>
-                <input type="email" name="email" aria-label="Email address" inputMode="email" autoComplete="email" placeholder="aapka@email.com"
+                <input type="email" name="email" aria-label="Email address" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" placeholder="aapka@email.com"
                   value={suEmail} onChange={e => { setSuEmail(e.target.value); if (errField==='suEmail') setErrField(''); }} aria-invalid={errField==='suEmail'?true:undefined} aria-describedby={errField==='suEmail'?'auth-modal-error':undefined} className={inputCls.replace('pr-9','pr-3')} style={inputStyle} />
               </FieldWrap>
               <div>
                 <FieldWrap icon={Lock}>
-                  <input type={showPw1 ? 'text' : 'password'} name="new-password" aria-label="Naya strong password" autoComplete="new-password" placeholder="Naya strong password"
+                  <input type={showPw1 ? 'text' : 'password'} name="new-password" aria-label="Naya strong password" autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" placeholder="Naya strong password"
                     value={suPassword} onChange={e => { setSuPassword(e.target.value); if (errField==='suPassword') setErrField(''); }} aria-invalid={errField==='suPassword'?true:undefined} aria-describedby={errField==='suPassword'?'auth-modal-error':undefined} className={inputCls} style={inputStyle} />
                   <button type="button" aria-label={showPw1 ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw1} onClick={() => setShowPw1(v => !v)} className="absolute right-3" style={{ color: 'var(--gray)' }}>
                     {showPw1 ? <EyeOff aria-hidden="true" size={16} /> : <Eye aria-hidden="true" size={16} />}
@@ -385,14 +385,14 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
                 {suPassword && <div role="status" aria-live="polite" aria-atomic="true" className="text-[10px] font-poppins font-semibold mt-1" style={{ color: STR_COLORS[strength] }}><span className="sr-only">Password strength: </span>{STR_LABELS[strength]}</div>}
               </div>
               <FieldWrap icon={Lock}>
-                <input type={showPw2 ? 'text' : 'password'} name="confirm-password" aria-label="Password dobara" autoComplete="new-password" placeholder="Password dobara"
+                <input type={showPw2 ? 'text' : 'password'} name="confirm-password" aria-label="Password dobara" autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" placeholder="Password dobara"
                   value={confirm} onChange={e => { setConfirm(e.target.value); if (errField==='confirm') setErrField(''); }} aria-invalid={errField==='confirm'?true:undefined} aria-describedby={errField==='confirm'?'auth-modal-error':undefined} className={inputCls} style={inputStyle} />
                 <button type="button" aria-label={showPw2 ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw2} onClick={() => setShowPw2(v => !v)} className="absolute right-3" style={{ color: 'var(--gray)' }}>
                   {showPw2 ? <EyeOff aria-hidden="true" size={16} /> : <Eye aria-hidden="true" size={16} />}
                 </button>
               </FieldWrap>
               <FieldWrap icon={Phone}>
-                <input type="tel" name="phone" aria-label="Mobile number (optional)" inputMode="tel" autoComplete="tel" placeholder="Mobile (optional)"
+                <input type="tel" name="phone" aria-label="Mobile number (optional)" inputMode="tel" autoComplete="tel" enterKeyHint="next" placeholder="Mobile (optional)"
                   value={phone} onChange={e => { setPhone(e.target.value); if (errField==='phone') setErrField(''); }} aria-invalid={errField==='phone'?true:undefined} aria-describedby={errField==='phone'?'auth-modal-error':undefined} className={inputCls.replace('pr-9','pr-3')} style={inputStyle} />
               </FieldWrap>
               <label className="flex items-start gap-2 cursor-pointer text-[11px] font-poppins" style={{ color: 'var(--gray)' }}>

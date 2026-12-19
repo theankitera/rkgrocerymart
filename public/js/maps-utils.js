@@ -50,10 +50,10 @@
       const navHref  = this.navLink(lat, lng);
       return `
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-        <a href="${viewHref}" target="_blank" rel="noopener" class="mu-btn mu-btn--view" title="Google Maps par dekho" aria-label="View Map (nayi tab mein khulega)">
+        <a href="${viewHref}" target="_blank" rel="noopener noreferrer" class="mu-btn mu-btn--view" title="Google Maps par dekho" aria-label="View Map (nayi tab mein khulega)">
           <span aria-hidden="true">🗺️</span> View Map
         </a>
-        <a href="${navHref}" target="_blank" rel="noopener" class="mu-btn mu-btn--nav" title="Navigation shuru karo" aria-label="Navigate (nayi tab mein khulega)">
+        <a href="${navHref}" target="_blank" rel="noopener noreferrer" class="mu-btn mu-btn--nav" title="Navigation shuru karo" aria-label="Navigate (nayi tab mein khulega)">
           <span aria-hidden="true">🧭</span> Navigate
         </a>
       </div>`;

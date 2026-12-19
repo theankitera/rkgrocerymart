@@ -131,7 +131,7 @@ export default function LoginPage() {
           <label className="field-label" htmlFor="login-email"><span aria-hidden="true">📧</span> Email Address</label>
           <div className="field-wrap">
             <span className="field-icon" aria-hidden="true">✉️</span>
-            <input className="field-input" type="email" inputMode="email" autoComplete="email" id="login-email" name="email"
+            <input className="field-input" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" id="login-email" name="email"
               placeholder="aapka@email.com" value={email} aria-invalid={errField==='email'?true:undefined} aria-describedby={errField==='email'?'auth-error':undefined} onChange={e => { setEmail(e.target.value); if (errField==='email') setErrField(''); }}/>
           </div>
         </div>
@@ -140,7 +140,7 @@ export default function LoginPage() {
           <label className="field-label" htmlFor="login-password"><span aria-hidden="true">🔒</span> Password</label>
           <div className="field-wrap">
             <span className="field-icon" aria-hidden="true">🔐</span>
-            <input className="field-input" type={showPw ? 'text' : 'password'} autoComplete="current-password" id="login-password" name="password"
+            <input className="field-input" type={showPw ? 'text' : 'password'} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} id="login-password" name="password" enterKeyHint="go"
               placeholder="Apna password daalein" value={password} aria-invalid={errField==='password'?true:undefined} aria-describedby={errField==='password'?'auth-error':undefined} onChange={e => { setPassword(e.target.value); if (errField==='password') setErrField(''); }} style={{paddingRight:44}}/>
             <button className="pass-toggle" type="button" aria-label={showPw ? 'Password chhupayein' : 'Password dikhayein'} aria-pressed={showPw} onClick={() => setShowPw(v => !v)}>
               <span aria-hidden="true">{showPw ? '🙈' : '👁️'}</span>

@@ -222,9 +222,9 @@ function Card({ title, icon, action, children, noBody }) {
 // nahi aata tha. Har caller ke paas apna guard hai jo beech mein dobara
 // click rokta hai — Mark All (markAllBusyRef/markBusyRef), Add All
 // (addAllBusyRef/addBusyRef), Add New (addrBusyRef, onClick mein check).
-function CardActionBtn({ onClick, children, disabled, busy, dataAttr }) {
+function CardActionBtn({ onClick, children, disabled, busy, dataAttr, ariaLabel }) {
   return (
-    <button type="button" onClick={onClick} aria-disabled={!!disabled} aria-busy={!!busy} {...(dataAttr?{[dataAttr]:true}:{})}
+    <button type="button" onClick={onClick} aria-label={ariaLabel} aria-disabled={!!disabled} aria-busy={!!busy} {...(dataAttr?{[dataAttr]:true}:{})}
       className={`relative after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 text-[11px] font-bold font-poppins px-3 py-1.5 min-h-8 rounded-full transition-colors ${disabled?'opacity-60':''}`}
       style={{background:'var(--primary-light)', color:'var(--primary)'}}>
       {children}
@@ -285,7 +285,7 @@ function OverviewTab({ state, switchTab }) {
 
   return (
     <>
-      <Card title="Recent Orders" icon="📦" action={<CardActionBtn onClick={()=>switchTab('orders')}>View All</CardActionBtn>} noBody>
+      <Card title="Recent Orders" icon="📦" action={<CardActionBtn onClick={()=>switchTab('orders')} ariaLabel="View All — Recent Orders">View All</CardActionBtn>} noBody>
         {recentOrders.length
           ? recentOrders.map(o=><OrderRow key={o.id} o={o} onClick={()=>switchTab('orders')} ariaLabel={`Order ${o.order_number} — orders mein dekhein`}/>)
           : state.loadErrors?.orders
@@ -952,24 +952,24 @@ function AddressesTab({ state, setState, showToast }) {
                 dikhai dene wale "Label" se alag tha — voice-control
                 se "Label" bolkar field chuna nahi ja sakta tha. */}
             <label className={labelCls} htmlFor="acc-addr-label" style={{color:'var(--gray)'}}>Label</label>
-            <input id="acc-addr-label" className={inputCls} style={inputStyle} name="address-label" autoComplete="off" placeholder="e.g. Home / Office" readOnly={addrBusy} value={f.label||''} onChange={e=>upd({label:e.target.value})}/>
+            <input id="acc-addr-label" className={inputCls} style={inputStyle} name="address-label" autoComplete="off" enterKeyHint="next" placeholder="e.g. Home / Office" readOnly={addrBusy} value={f.label||''} onChange={e=>upd({label:e.target.value})}/>
           </div>
           <div className="mb-3">
             <label className={labelCls} htmlFor="acc-addr-line1" style={{color:'var(--gray)'}}>Address Line 1 *</label>
-            <input id="acc-addr-line1" className={inputCls} style={inputStyle} name="address-line1" autoComplete="address-line1" placeholder="House no., Street name" readOnly={addrBusy} value={f.line1||''} aria-invalid={addrErrField==='line1'?true:undefined} aria-describedby={addrErrField==='line1'?'acc-addr-form-error':undefined} onChange={e=>{upd({line1:e.target.value});if(addrErrField==='line1')setAddrErrField('');}} required/>
+            <input id="acc-addr-line1" className={inputCls} style={inputStyle} name="address-line1" autoComplete="address-line1" enterKeyHint="next" placeholder="House no., Street name" readOnly={addrBusy} value={f.line1||''} aria-invalid={addrErrField==='line1'?true:undefined} aria-describedby={addrErrField==='line1'?'acc-addr-form-error':undefined} onChange={e=>{upd({line1:e.target.value});if(addrErrField==='line1')setAddrErrField('');}} required/>
           </div>
           <div className="mb-3">
             <label className={labelCls} htmlFor="acc-addr-line2" style={{color:'var(--gray)'}}>Address Line 2 (Landmark) *</label>
-            <input id="acc-addr-line2" className={inputCls} style={inputStyle} name="address-line2" autoComplete="address-line2" placeholder="Mohalla, Landmark" readOnly={addrBusy} value={f.line2||''} aria-invalid={addrErrField==='line2'?true:undefined} aria-describedby={addrErrField==='line2'?'acc-addr-form-error':undefined} onChange={e=>{upd({line2:e.target.value});if(addrErrField==='line2')setAddrErrField('');}} required/>
+            <input id="acc-addr-line2" className={inputCls} style={inputStyle} name="address-line2" autoComplete="address-line2" enterKeyHint="next" placeholder="Mohalla, Landmark" readOnly={addrBusy} value={f.line2||''} aria-invalid={addrErrField==='line2'?true:undefined} aria-describedby={addrErrField==='line2'?'acc-addr-form-error':undefined} onChange={e=>{upd({line2:e.target.value});if(addrErrField==='line2')setAddrErrField('');}} required/>
           </div>
           <div className="grid grid-cols-2 gap-2.5 mb-3">
             <div>
               <label className={labelCls} htmlFor="acc-addr-city" style={{color:'var(--gray)'}}>City *</label>
-              <input id="acc-addr-city" className={inputCls} style={inputStyle} name="city" autoComplete="address-level2" autoCapitalize="words" readOnly={addrBusy} value={f.city||''} aria-invalid={addrErrField==='city'?true:undefined} aria-describedby={addrErrField==='city'?'acc-addr-form-error':undefined} onChange={e=>{upd({city:e.target.value});if(addrErrField==='city')setAddrErrField('');}} required/>
+              <input id="acc-addr-city" className={inputCls} style={inputStyle} name="city" autoComplete="address-level2" enterKeyHint="next" autoCapitalize="words" readOnly={addrBusy} value={f.city||''} aria-invalid={addrErrField==='city'?true:undefined} aria-describedby={addrErrField==='city'?'acc-addr-form-error':undefined} onChange={e=>{upd({city:e.target.value});if(addrErrField==='city')setAddrErrField('');}} required/>
             </div>
             <div>
               <label className={labelCls} htmlFor="acc-addr-pin" style={{color:'var(--gray)'}}>Pincode *</label>
-              <input id="acc-addr-pin" className={inputCls} style={inputStyle} name="postal-code" autoComplete="postal-code" inputMode="numeric" placeholder="6-digit pincode" type="tel" readOnly={addrBusy} value={f.pincode||''} maxLength={6} aria-invalid={addrErrField==='pincode'?true:undefined} aria-describedby={addrErrField==='pincode'?'acc-addr-form-error':undefined} onChange={e=>{upd({pincode:e.target.value.replace(/\D/g,'').slice(0,6)});if(addrErrField==='pincode')setAddrErrField('');}} required/>
+              <input id="acc-addr-pin" className={inputCls} style={inputStyle} name="postal-code" autoComplete="postal-code" inputMode="numeric" enterKeyHint="done" placeholder="6-digit pincode" type="tel" readOnly={addrBusy} value={f.pincode||''} maxLength={6} aria-invalid={addrErrField==='pincode'?true:undefined} aria-describedby={addrErrField==='pincode'?'acc-addr-form-error':undefined} onChange={e=>{upd({pincode:e.target.value.replace(/\D/g,'').slice(0,6)});if(addrErrField==='pincode')setAddrErrField('');}} required/>
             </div>
           </div>
           {addrErrField&&<div id="acc-addr-form-error" className="text-[11px] font-poppins font-semibold -mt-1 mb-3" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> {addrErrField==='line1'?'Pura pata zaroori hai':addrErrField==='line2'?'Sahi landmark daalein — sirf ank/symbol nahi chalega':addrErrField==='city'?'Sahi city daalein — sirf ank/symbol nahi chalega':'Sahi 6-digit pincode daalein'}</div>}
@@ -1112,7 +1112,7 @@ function ProfileTab({ state, setState, showToast }) {
 
       <div className="mb-3">
         <label className={labelCls} htmlFor="acc-profile-name" style={{color:'var(--gray)'}}>Full Name *</label>
-        <input id="acc-profile-name" className={inputCls} style={inputStyle} name="name" autoComplete="name" autoCapitalize="words" readOnly={saving} value={name} aria-invalid={errField==='name'?true:undefined} aria-describedby={errField==='name'?'acc-profile-name-error':undefined} onChange={e=>{setName(e.target.value);if(errField==='name')setErrField('');}} placeholder="Aapka naam" required/>
+        <input id="acc-profile-name" className={inputCls} style={inputStyle} name="name" autoComplete="name" enterKeyHint="next" autoCapitalize="words" readOnly={saving} value={name} aria-invalid={errField==='name'?true:undefined} aria-describedby={errField==='name'?'acc-profile-name-error':undefined} onChange={e=>{setName(e.target.value);if(errField==='name')setErrField('');}} placeholder="Aapka naam" required/>
         {errField==='name'&&<div id="acc-profile-name-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> {name.trim()?'Sahi naam daalein — sirf ank/symbol nahi chalega':'Naam zaroori hai'}</div>}
       </div>
       <div className="mb-3">
@@ -1121,7 +1121,7 @@ function ProfileTab({ state, setState, showToast }) {
       </div>
       <div className="mb-3">
         <label className={labelCls} htmlFor="acc-profile-phone" style={{color:'var(--gray)'}}>Phone Number</label>
-        <input id="acc-profile-phone" className={inputCls} style={inputStyle} name="phone" autoComplete="tel-national" inputMode="numeric" readOnly={saving} value={phone} aria-invalid={errField==='phone'?true:undefined} aria-describedby={errField==='phone'?'acc-profile-phone-error':undefined} onChange={e=>{setPhone(phoneInputValue(e.target.value));if(errField==='phone')setErrField('');}} placeholder="10-digit mobile" type="tel" maxLength={15}/>
+        <input id="acc-profile-phone" className={inputCls} style={inputStyle} name="phone" autoComplete="tel-national" inputMode="numeric" enterKeyHint="done" readOnly={saving} value={phone} aria-invalid={errField==='phone'?true:undefined} aria-describedby={errField==='phone'?'acc-profile-phone-error':undefined} onChange={e=>{setPhone(phoneInputValue(e.target.value));if(errField==='phone')setErrField('');}} placeholder="10-digit mobile" type="tel" maxLength={15}/>
         {errField==='phone'&&<div id="acc-profile-phone-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> Sahi 10-digit mobile number daalein (jaise 9876543210)</div>}
       </div>
       <div className="rounded-xl px-3.5 py-3 text-[12px] font-poppins leading-relaxed mb-3.5" style={{background:'var(--tint-neutral-bg)', border:'1.5px solid var(--tint-neutral-border)', color:'var(--tint-neutral-text)'}}>
@@ -1613,10 +1613,13 @@ function RewardsTab({ state, showToast }) {
       catch (err) {
         // User ne share sheet band ki to koi error message nahi;
         // asal fail par WhatsApp wala rasta kholo.
-        if (err?.name!=='AbortError') window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`);
+        if (err?.name!=='AbortError') window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`,'_blank','noopener,noreferrer');
       }
     }
-    else window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`);
+    // noopener/noreferrer: nayi tab ko is page par kabza (window.opener)
+    // aur hamara pata (Referer) na mile — baaki sab bahari link par ye
+    // pehle se tha, sirf referral share wala WhatsApp rasta bacha tha.
+    else window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`,'_blank','noopener,noreferrer');
   }
 
   return (
@@ -1755,15 +1758,15 @@ function ChangePasswordModal({ onClose, showToast }) {
         <form onSubmit={submit}>
           <div className="mb-3">
             <label htmlFor="acc-pw-current" className="block text-[11px] font-bold font-poppins mb-1" style={{ color:'var(--muted)' }}>Current Password</label>
-            <input id="acc-pw-current" className="focus-visible:ring-2 focus-visible:ring-[var(--primary)]" type={showPw ? 'text' : 'password'} value={cur} onChange={e=>{setCur(e.target.value);if(errField==='cur')setErrField('');}} name="current-password" aria-invalid={errField==='cur'?true:undefined} aria-describedby={errField==='cur'?'acc-pw-error':undefined} placeholder="Abhi wala password" style={inputStyle} autoComplete="current-password"/>
+            <input id="acc-pw-current" className="focus-visible:ring-2 focus-visible:ring-[var(--primary)]" type={showPw ? 'text' : 'password'} value={cur} onChange={e=>{setCur(e.target.value);if(errField==='cur')setErrField('');}} name="current-password" enterKeyHint="next" aria-invalid={errField==='cur'?true:undefined} aria-describedby={errField==='cur'?'acc-pw-error':undefined} placeholder="Abhi wala password" style={inputStyle} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false}/>
           </div>
           <div className="mb-3">
             <label htmlFor="acc-pw-new" className="block text-[11px] font-bold font-poppins mb-1" style={{ color:'var(--muted)' }}>Naya Password</label>
-            <input id="acc-pw-new" className="focus-visible:ring-2 focus-visible:ring-[var(--primary)]" type={showPw ? 'text' : 'password'} value={pw} onChange={e=>{setPw(e.target.value);if(errField==='pw')setErrField('');}} name="new-password" aria-invalid={errField==='pw'?true:undefined} aria-describedby={errField==='pw'?'acc-pw-error':undefined} placeholder="Kam se kam 6 characters" style={inputStyle} autoComplete="new-password"/>
+            <input id="acc-pw-new" className="focus-visible:ring-2 focus-visible:ring-[var(--primary)]" type={showPw ? 'text' : 'password'} value={pw} onChange={e=>{setPw(e.target.value);if(errField==='pw')setErrField('');}} name="new-password" enterKeyHint="next" aria-invalid={errField==='pw'?true:undefined} aria-describedby={errField==='pw'?'acc-pw-error':undefined} placeholder="Kam se kam 6 characters" style={inputStyle} autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false}/>
           </div>
           <div className="mb-3">
             <label htmlFor="acc-pw-confirm" className="block text-[11px] font-bold font-poppins mb-1" style={{ color:'var(--muted)' }}>Dobara Password</label>
-            <input id="acc-pw-confirm" className="focus-visible:ring-2 focus-visible:ring-[var(--primary)]" type={showPw ? 'text' : 'password'} value={pw2} onChange={e=>{setPw2(e.target.value);if(errField==='pw2')setErrField('');}} name="confirm-password" aria-invalid={errField==='pw2'?true:undefined} aria-describedby={errField==='pw2'?'acc-pw-error':undefined} placeholder="Wahi password likhein" style={inputStyle} autoComplete="new-password"/>
+            <input id="acc-pw-confirm" className="focus-visible:ring-2 focus-visible:ring-[var(--primary)]" type={showPw ? 'text' : 'password'} value={pw2} onChange={e=>{setPw2(e.target.value);if(errField==='pw2')setErrField('');}} name="confirm-password" enterKeyHint="go" aria-invalid={errField==='pw2'?true:undefined} aria-describedby={errField==='pw2'?'acc-pw-error':undefined} placeholder="Wahi password likhein" style={inputStyle} autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false}/>
           </div>
           <label className="flex items-center gap-2 mb-3 cursor-pointer" style={{ fontSize:12, color:'var(--muted)', fontFamily:'Poppins' }}>
             <input type="checkbox" checked={showPw} onChange={e=>setShowPw(e.target.checked)}/> Password dikhayein

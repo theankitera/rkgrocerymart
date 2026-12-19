@@ -65,7 +65,7 @@ export default function ForgotPasswordPage() {
               <label className="field-label" htmlFor="forgot-email"><span aria-hidden="true">📧</span> Registered Email</label>
               <div className="field-wrap">
                 <span className="field-icon" aria-hidden="true">✉️</span>
-                <input className="field-input" type="email" inputMode="email" autoComplete="email" name="email" id="forgot-email" aria-label="Registered Email"
+                <input className="field-input" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} name="email" id="forgot-email" enterKeyHint="send" aria-label="Registered Email"
                   placeholder="aapka@email.com" value={email} aria-invalid={errField==='email'?true:undefined} aria-describedby={errField==='email'?'auth-error':undefined} onChange={e => { setEmail(e.target.value); if (errField==='email') setErrField(''); }}/>
               </div>
             </div>
