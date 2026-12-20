@@ -45,7 +45,10 @@
 /* Text select par browser ki neeli highlight ki jagah brand laal halki highlight — palette se bahar ka neela khalta tha; text ka rang waisa hi rehta hai isliye light/dark dono mein padhna aasan. */
 ::selection{background:rgba(211,47,47,.25);}
 ::-moz-selection{background:rgba(211,47,47,.25);}
-  body{font-family:'Poppins',system-ui,sans-serif;background:var(--page-bg,#F5F5F5);color:var(--text,#1E293B);min-height:100vh;margin:0;}
+  /* overflow-wrap: bina space wala lamba text card se bahar nikal kar na kate. */
+  body{font-family:'Poppins',system-ui,sans-serif;background:var(--page-bg,#F5F5F5);color:var(--text,#1E293B);min-height:100vh;margin:0;overflow-wrap:break-word;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;}
+  /* Heading/paragraph ki aakhri line mein akela shabd na latke. */
+  h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
   /* Tez-tez tap par browser double-tap zoom na samjhe — manipulation sirf
      double-tap zoom band karta hai, scroll aur pinch-zoom waisa hi rehta hai. */
   a,button,input,select,textarea,label,[role="button"]{touch-action:manipulation;}
@@ -177,6 +180,27 @@
      par ye tailwind.css mein hai, is page ka style inline hai). */
   html[data-theme="dark"]{color-scheme:dark;}
   html[data-theme="light"]{color-scheme:light;}
+
+  /* Forced-colors (Windows High Contrast) mein background/box-shadow
+     system rangon se badal jaate hain — Home/contact card ki kinari
+     aur khula FAQ (sirf background se dikhta tha) alag nahi dikhta
+     tha. Ab us mode mein ButtonText kinari aur khule FAQ/keyboard
+     focus par Highlight outline hai. Aam mode mein dikhna waisa hi. */
+  @media (forced-colors:active){
+    button,[role="button"],.sp-home,.sp-card{border:1px solid ButtonText;}
+    .sp-faq details[open]{outline:2px solid Highlight;outline-offset:1px;}
+    :focus-visible{outline:2px solid Highlight!important;outline-offset:2px;}
+  }
+
+  /* Print (Ctrl+P): legal/contact page kagaz par saaf aaye — Home link
+     aur assistant chat box print mein nahi aayenge, dark theme ka kaala
+     background bhi nahi. Screen par dikhna bilkul waisa hi. */
+  @media print{
+    .sp-home,.sp-chat-box,#ananya-trigger,#ananya-widget{display:none!important;}
+    body{background:#fff!important;color:#102027!important;}
+    *,*::before,*::after{box-shadow:none!important;text-shadow:none!important;}
+    a{color:inherit!important;text-decoration:none!important;}
+  }
 </style>
 <script>
 /* Supabase config (public publishable key) — favicon.js + inline scripts ke liye */

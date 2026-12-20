@@ -111,6 +111,13 @@ html{-webkit-text-size-adjust:100%;}
 /* Text select par browser ki neeli highlight ki jagah brand laal halki highlight — palette se bahar ka neela khalta tha; text ka rang waisa hi rehta hai isliye light/dark dono mein padhna aasan. */
 ::selection{background:rgba(211,47,47,.25);}
 ::-moz-selection{background:rgba(211,47,47,.25);}
+/* Browser autofill (login/checkout/account) apna halka peela/neela background
+   zabardasti lagata hai — dark theme mein input safed-peela ho jaata tha aur
+   halke rang ka text us par padhna mushkil ho jaata tha. Background ka badlaav
+   itna dheema rakho ki asal theme background hi dikhe, text ka rang theme wala
+   pakka karo, aur likhne wala cursor (caret) brand laal rakho. */
+input,textarea{caret-color:var(--primary);}
+input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus,textarea:-webkit-autofill,select:-webkit-autofill{-webkit-text-fill-color:var(--text);caret-color:var(--primary);transition:background-color 9999s ease-in-out 0s;}
 body{font-family:'Poppins',sans-serif;background:#F5F5F5;color:var(--text);margin:0;min-height:100vh;overflow-x:hidden;}
 button{cursor:pointer;border:none;outline:none;font-family:'Poppins',sans-serif;}
 /* Tez-tez tap (qty +/-, Add, category) par browser double-tap zoom na samjhe —

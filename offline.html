@@ -23,7 +23,14 @@
     background:var(--bg); color:#fff;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
     padding:24px; text-align:center;
+    /* Bina space wala lamba text card se bahar nikal kar na kate. */
+    overflow-wrap:break-word;
+    font-variant-numeric:tabular-nums;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
   }
+  /* Heading/paragraph ki aakhri line mein akela shabd na latke. */
+  h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
   .wrap { max-width:380px; }
   .cart-icon {
     width:84px; height:84px; margin:0 auto 18px; border-radius:22px;
@@ -83,6 +90,15 @@
   /* Keyboard focus ring: retry/banner buttons par focus style nahi tha. */
   .retry-btn:focus-visible, .rk-pwa-btn:focus-visible {
     outline:2px solid #fff; outline-offset:2px;
+  }
+  /* Forced-colors (Windows High Contrast) mein laal background system
+     rang se badal jaata hai aur border-less retry/banner button ki
+     kinari card mein ghul jaati thi. Ab us mode mein ButtonText
+     kinari aur focus par Highlight outline hai. Aam mode waisa hi. */
+  @media (forced-colors:active){
+    .retry-btn,.rk-pwa-btn{border:1px solid ButtonText;}
+    .retry-btn:focus-visible,.rk-pwa-btn:focus-visible{
+      outline:2px solid Highlight;outline-offset:2px;}
   }
 </style>
 </head>

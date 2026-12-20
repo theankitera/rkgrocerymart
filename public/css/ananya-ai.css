@@ -221,6 +221,10 @@
    MAIN WIDGET WINDOW
    ══════════════════════════════════════════════════════════ */
 #ananya-widget {
+  /* Assistant mein bataye price/total ke ank barabar chaudaai ke. */
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   position: fixed;
   bottom: 100px;
   right: 24px;
@@ -931,8 +935,15 @@
 }
 
 .ananya-input::placeholder {
-  color: #9CA3AF;
+  /* #9CA3AF safed input par bahut feeka tha — gehra grey, dark mein
+     ulta halka taaki dono theme mein hint saaf padhe. */
+  color: #64748B;
+  opacity: 1;
   font-size: 14px;
+}
+
+[data-ananya-theme="dark"] .ananya-input::placeholder {
+  color: #A8B3BF;
 }
 
 .ananya-send-btn {
@@ -1243,4 +1254,23 @@
 .ananya-input:focus-visible {
   outline: 2px solid var(--an-primary, #D32F2F);
   outline-offset: 2px;
+}
+
+/* Print mein assistant ka floating button/chat kagaz par nahi aayega —
+   order ya support page print karte waqt ye kone mein chipka rehta tha. */
+@media print{
+  #ananya-trigger,#ananya-widget{display:none!important;}
+}
+
+/* Forced-colors (Windows High Contrast) mein gradient background aur
+   shadow system rangon se badal jaate hain — floating trigger aur
+   chat ke border-less button ki kinari page mein ghul jaati thi. Ab
+   us mode mein ButtonText kinari aur focus par Highlight outline
+   hai. Aam mode mein dikhna bilkul waisa hi. */
+@media (forced-colors:active){
+  #ananya-trigger,#ananya-widget button,#ananya-widget [role="button"],
+  .ananya-input{border:1px solid ButtonText;}
+  #ananya-trigger:focus-visible,#ananya-widget button:focus-visible,
+  #ananya-widget a:focus-visible,#ananya-widget [role="button"]:focus-visible,
+  .ananya-input:focus-visible{outline:2px solid Highlight;outline-offset:2px;}
 }

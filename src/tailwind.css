@@ -22,6 +22,74 @@ html[data-theme="light"]{color-scheme:light;}
    isliye dark mein bhi sahi laal rahega. */
 input[type="checkbox"],input[type="radio"]{accent-color:var(--primary);}
 
+/* Placeholder (search/checkout/account ke hint text) ka rang kahin set
+   nahi tha — browser ka default halka grey aata tha, Firefox use aur
+   feeka (opacity .54) kar deta tha aur dark theme mein padhna mushkil
+   tha. Ab theme wala --gray hai jo light/dark dono mein badalta hai,
+   opacity pakki 1. Auth pages par bhi yahi rang hai. */
+input::placeholder,textarea::placeholder{color:var(--gray);opacity:1;}
+
+/* Bina space wala lamba text (address/landmark, review, lamba product
+   naam ya email-jaisi string) mobile card se bahar nikal kar kat
+   sakta tha — kahin overflow-wrap tha hi nahi aur body par
+   overflow-x:hidden hai, isliye bahar gaya hissa dikhta hi nahi tha.
+   break-word sirf tab todta hai jab shabd line mein fit hi na ho;
+   aam text, truncate aur nowrap wale hisse bilkul waise hi rahenge.
+   Ye property inherit hoti hai, isliye body par ek rule kaafi hai. */
+body{overflow-wrap:break-word;}
+
+/* Ank (price/qty/cart-total/order rakam) barabar chaudaai ke hon:
+   pehle sirf Flash Sale countdown par tabular-nums tha, baaki jagah
+   har ank ki chaudaai alag thi — qty 9 se 10 ya total badalne par
+   rakam aur uske aas-paas ka text hilta tha, aur bill ki linein
+   ek seedh mein nahi lagti theen. Ye property inherit hoti hai,
+   isliye body par ek rule kaafi hai; akshar aur daam bilkul waise hi. */
+/* iPhone/Mac (Safari/Chrome) par text default subpixel rendering se
+   mota/bhaari dikhta tha, khaas kar dark theme mein safed text —
+   kahin font-smoothing set nahi tha. antialiased se akshar saaf aur
+   patle dikhenge jaisa design bana hai; Android/Windows par koi
+   farq nahi. Ye property inherit hoti hai, body par ek rule kaafi. */
+body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;}
+body{font-variant-numeric:tabular-nums;}
+
+/* Band (disabled) button par bhi desktop par haath wala pointer cursor
+   dikhta tha — global button rule cursor:pointer hai aur sirf kuch
+   khaas class (place-order, btn-primary) par not-allowed tha, baaki
+   qty/Add/coupon/review jaise disabled button aur stock-max/gallery
+   kinare wale aria-disabled button hover par clickable lagte the
+   jabki click kuch karta hi nahi tha. Ab band haalat mein cursor
+   not-allowed hai; dikhna aur click bilkul waisa hi. */
+button:disabled,button[aria-disabled="true"]{cursor:not-allowed;}
+
+/* Heading ki aakhri line mein ek akela shabd latak jaata tha (mobile
+   par "Why Choose RK Grocery" / "Mart?" jaisa) aur paragraph ki
+   aakhri line mein bhi ek chhota shabd akela reh jaata tha — kahin
+   text-wrap set nahi tha. balance heading ki lines barabar rakhta
+   hai, pretty paragraph ka akela aakhri shabd rokta hai. Jo browser
+   support nahi karta wahan dikhna bilkul waisa hi rahega; truncate/
+   nowrap wale hisse isse nahi badalte. */
+h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
+
+/* Forced-colors (Windows High Contrast) mein browser background aur
+   box-shadow ko system rangon se badal deta hai — chuna hua category,
+   pack size, payment (COD/Razorpay), address, sort, wishlist aur tab
+   sirf rang/ring se dikhta tha, isliye wahan selected aur unselected
+   mein farq hi nahi bachta tha, aur border-less button ki kinari bhi
+   page mein ghul jaati thi. Ab us mode mein har control par ButtonText
+   kinari, chuni hui haalat par Highlight outline, aur keyboard focus
+   par pakki outline hai (Tailwind ring box-shadow hai jo wahan hat
+   jaata hai; search box ka focus bhi ring se tha). Aam mode mein
+   dikhna bilkul waisa hi. */
+@media (forced-colors:active){
+  button,[role="button"],[role="radio"],[role="switch"],
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,textarea{border:1px solid ButtonText;}
+  [aria-pressed="true"],[aria-checked="true"],[aria-current]{
+    outline:2px solid Highlight;outline-offset:1px;}
+  :focus-visible{outline:2px solid Highlight!important;outline-offset:2px;}
+  .search-box:focus-within{outline:2px solid Highlight;outline-offset:2px;}
+}
+
 /* 💎 TitlePill — premium glass pill: shimmer sweep + hover glow + lift.
    (Inline styles handle gradient/border/text; these handle position,
    overflow, shadow, transition, animation.) */
@@ -137,4 +205,18 @@ input[type="checkbox"],input[type="radio"]{accent-color:var(--primary);}
 .search-input::-webkit-search-decoration{
   -webkit-appearance:none;
   appearance:none;
+}
+
+/* Print (Ctrl+P / order ya legal page ka kagaz): kahin @media print tha hi
+   nahi, isliye print mein ticker, sticky header, bottom-nav, cart drawer
+   aur toast bhi kagaz par aa jaate the aur dark theme mein kaala
+   background syahi khaata tha. Ab print mein sirf asal content safed
+   kagaz par kaale text mein aayega; screen par dikhna bilkul waisa hi. */
+@media print{
+  .ticker,.header,.desktop-header,.bottom-nav,.cart-drawer,.drawer-bg,
+  .rk-skip-link,.toast{display:none!important;}
+  body{background:#fff!important;color:#102027!important;}
+  *,*::before,*::after{box-shadow:none!important;text-shadow:none!important;}
+  a{color:inherit!important;text-decoration:none!important;}
+  img{max-width:100%!important;}
 }
