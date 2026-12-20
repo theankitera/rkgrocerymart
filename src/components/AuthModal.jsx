@@ -204,7 +204,7 @@ export default function AuthModal({ mode, onClose, onSwitchMode }) {
     <div className="fixed inset-0 z-[1100] flex items-end sm:items-center justify-center"
       style={{ background: 'rgba(0,0,0,0.45)' }} role="dialog" aria-modal="true" aria-labelledby="auth-modal-title"
       onClick={onClose}>
-      <div ref={scrollRef} className="w-full sm:max-w-sm max-h-[92vh] overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-2xl"
+      <div ref={scrollRef} className="w-full sm:max-w-sm max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-2xl"
         style={{ background: 'var(--card-bg)' }} onClick={e => e.stopPropagation()}>
 
         {/* Login/Signup Tabs — signup hamesha ek tap door (mobile par bhi) */}

@@ -95,7 +95,11 @@
       (type === "error" ? "⚠️" : "✅") +
       "</span><span>" + html + "</span>";
     el.style.display = "flex";
-    el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    // JS ka behavior:"smooth" CSS ke reduced-motion scroll-behavior:auto ko
+    // override kar deta hai — motion kam rakhe customer ke liye message turant
+    // (auto) dikhe, ghisat kar nahi. Home/account wala hi niyam.
+    var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest" });
   }
 
   function hideMsg(el) { if (el) el.style.display = "none"; }

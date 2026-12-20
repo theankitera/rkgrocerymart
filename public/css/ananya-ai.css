@@ -475,6 +475,9 @@
 .ananya-messages {
   flex: 1;
   overflow-y: auto;
+  /* andar ka scroll khatam ho to peeche wala page nahi ghisatega
+     (cart/login sheet par overscroll-contain pehle se hai) */
+  overscroll-behavior: contain;
   padding: 12px 14px 8px;
   display: flex;
   flex-direction: column;
@@ -965,6 +968,9 @@
 .ananya-faq-list {
   flex: 1;
   overflow-y: auto;
+  /* andar ka scroll khatam ho to peeche wala page nahi ghisatega
+     (cart/login sheet par overscroll-contain pehle se hai) */
+  overscroll-behavior: contain;
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -1042,6 +1048,9 @@
 .ananya-info-panel {
   flex: 1;
   overflow-y: auto;
+  /* andar ka scroll khatam ho to peeche wala page nahi ghisatega
+     (cart/login sheet par overscroll-contain pehle se hai) */
+  overscroll-behavior: contain;
   padding: 12px;
   display: flex;
   flex-direction: column;

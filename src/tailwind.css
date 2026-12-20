@@ -6,6 +6,22 @@
    module — no need to duplicate it. */
 @tailwind utilities;
 
+/* Native controls (scrollbar, date/select popup, autofill) theme ke
+   saath chalein: home par color-scheme sirf OS-dark media ke andar tha,
+   isliye phone light + site manual dark par native hisse safed reh
+   jaate the, aur account par ye tha hi nahi. data-theme hi asal
+   signal hai (pre-paint script har page par lagata hai). */
+html[data-theme="dark"]{color-scheme:dark;}
+html[data-theme="light"]{color-scheme:light;}
+
+/* Native checkbox/radio ka tick brand laal ho: login modal ke
+   "Yaad rakhein"/terms aur account ke "Password dikhayein" checkbox
+   browser ke default neele rang mein tick hote the, jabki auth pages
+   (.check-box) aur stock filter par accent pehle se laal tha — ek hi
+   site par do rang dikhte the. --primary theme ke saath badalta hai,
+   isliye dark mein bhi sahi laal rahega. */
+input[type="checkbox"],input[type="radio"]{accent-color:var(--primary);}
+
 /* 💎 TitlePill — premium glass pill: shimmer sweep + hover glow + lift.
    (Inline styles handle gradient/border/text; these handle position,
    overflow, shadow, transition, animation.) */
@@ -44,6 +60,11 @@
 .scrollbar-hide{
   scrollbar-width:none;
   -ms-overflow-style:none;
+  /* Rail ke sire par swipe aage badhe to browser ka back/forward
+     gesture ya page ka horizontal ghisatna nahi chalega — vertical
+     panels par overscroll-contain pehle se hai, horizontal rails
+     (category/product/banner/thumbnail) bache the. */
+  overscroll-behavior-x:contain;
 }
 .scrollbar-hide::-webkit-scrollbar{
   display:none;

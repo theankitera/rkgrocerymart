@@ -13,6 +13,11 @@
      and inline styles. */
   :root { --primary:#D32F2F; --bg:#0F172A; --card:#16213a; --muted:#94A3B8; }
   * { box-sizing:border-box; }
+  /* iPhone landscape mein text apne aap na phoole + tap par neeli/grey chamak na aaye — baaki pages wala hi rule. */
+  html { -webkit-text-size-adjust:100%; text-size-adjust:100%; -webkit-tap-highlight-color:transparent; }
+/* Text select par browser ki neeli highlight ki jagah brand laal halki highlight — palette se bahar ka neela khalta tha; text ka rang waisa hi rehta hai isliye light/dark dono mein padhna aasan. */
+::selection{background:rgba(211,47,47,.25);}
+::-moz-selection{background:rgba(211,47,47,.25);}
   body {
     margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
     background:var(--bg); color:#fff;

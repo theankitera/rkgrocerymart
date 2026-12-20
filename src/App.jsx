@@ -59,7 +59,10 @@ function CategoryRail({cats,catsLoading,catEmoji,onClick,activeCatId=null,headin
   // Cats load hone / loading state badalne par dobara measure (scrollWidth tabhi
   // settle hota hai jab tiles render ho jate hain).
   useEffect(()=>{update();},[cats.length,catsLoading,update]);
-  const scrollBy=dir=>ref.current?.scrollBy({left:dir*250,behavior:'smooth'});
+  // JS ka behavior:'smooth' CSS ke reduced-motion scroll-behavior:auto ko
+  // override kar deta hai — motion kam rakhe customer ke liye rail turant
+  // (auto) khiske, ghisat kar nahi. Banner/account tab wala hi niyam.
+  const scrollBy=dir=>ref.current?.scrollBy({left:dir*250,behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   // Rail scrollable ho to dono arrow hamesha rakho: kinare wala gayab hone par
   // keyboard focus body par gir jaata tha (Agli categories dabakar aakhir tak
   // pahunchte hi button DOM se hat jaata tha). Kinare par aria-disabled +
@@ -534,8 +537,8 @@ function DesktopSidebar({allCats,activeCatId,catEmoji,onPick,counts}){
     // (account/auth page wali hi kami). mt-0 isliye ki Tailwind
     // preflight band hai aur browser ka default h2 upar-margin layout
     // badal deta — classes wahi, dikhna bilkul waisa hi.
-    <nav aria-label="Categories" className="sticky rounded-2xl p-3 mr-4 my-4 flex-shrink-0"
-      style={{width:200,background:'var(--card-bg)',top:'var(--header-h)',boxShadow:'0 2px 10px rgba(0,0,0,0.06)',maxHeight:'calc(100vh - var(--header-h) - 20px)',overflowY:'auto'}}>
+    <nav aria-label="Categories" className="sticky rounded-2xl p-3 mr-4 my-4 flex-shrink-0 overscroll-contain"
+      style={{width:200,background:'var(--card-bg)',top:'var(--header-h)',boxShadow:'0 2px 10px rgba(0,0,0,0.06)',maxHeight:'calc(100dvh - var(--header-h) - 20px)',overflowY:'auto'}}>
       <h2 className="text-[11px] font-bold font-poppins uppercase tracking-wide pb-2 mb-1.5 mt-0" style={{color:'var(--gray)',borderBottom:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))'}}>Categories</h2>
       {allCats.map(c=>{
         const active=activeCatId===c.id;
@@ -1499,7 +1502,7 @@ function InfoPage({title,subtitle,body,fallback,onNav,activeKey,children}){
       </button>
 
       {/* Legal tabs — in pages ke beech quick switching */}
-      <div className="flex gap-2 overflow-x-auto pb-3 mb-1 -mx-1 px-1" style={{scrollbarWidth:'none'}}>
+      <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-3 mb-1 -mx-1 px-1" style={{scrollbarWidth:'none'}}>
         {LEGAL_TABS.map(t=>(
           <button key={t.k} onClick={()=>onNav&&onNav(t.k)} aria-current={activeKey===t.k?'page':undefined}
             className="whitespace-nowrap rounded-full px-4 py-2 text-[11px] md:text-xs font-poppins font-bold transition-all"
@@ -2176,7 +2179,10 @@ export default function App(){
     const el=bannerWrapRef.current;
     const child=el&&el.children[bannerIdx];
     if(!el||!child)return;
-    el.scrollTo({left:child.offsetLeft,behavior:'smooth'});
+    // Auto-rotate reduced-motion par band hai, lekin dot tap/swipe-sync par
+    // ye effect phir bhi smooth ghisatta tha (JS behavior CSS rule ko
+    // override karta hai) — unke liye turant (auto) pahunche.
+    el.scrollTo({left:child.offsetLeft,behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   },[bannerIdx]);
 
   // Frontend-only fix: when the user manually swipes the banner carousel, detect which
@@ -3023,7 +3029,7 @@ export default function App(){
             {filterDrawerOpen&&(
               <div ref={filterSheetRef} className="fixed inset-0 z-[1010] flex items-end md:hidden" role="dialog" aria-modal="true" aria-labelledby="filter-sheet-title" onClick={()=>setFilterDrawerOpen(false)}>
                 <div className="absolute inset-0" style={{background:'rgba(0,0,0,0.4)'}}/>
-                <div className="relative w-full rounded-t-2xl p-4 overscroll-contain" style={{background:'var(--card-bg)',maxHeight:'80vh',overflowY:'auto'}} onClick={e=>e.stopPropagation()}>
+                <div className="relative w-full rounded-t-2xl p-4 overscroll-contain" style={{background:'var(--card-bg)',maxHeight:'80dvh',overflowY:'auto'}} onClick={e=>e.stopPropagation()}>
                   <div className="flex items-center justify-between mb-4">
                     <h2 id="filter-sheet-title" className="text-sm font-bold font-poppins m-0" style={{color:'var(--dark)'}}>Filters &amp; Sort</h2>
                     <button ref={filterCloseRef} onClick={()=>setFilterDrawerOpen(false)} aria-label="Band karein" className="relative w-9 h-9 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1"><X aria-hidden="true" size={20} style={{color:'var(--gray)'}}/></button>

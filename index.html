@@ -38,8 +38,13 @@
 <!-- Fast-connect to third-party origins so font/CDN requests start sooner, without blocking the splash paint -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://cdnjs.cloudflare.com">
-<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<!-- Supabase preconnect (crossorigin: API fetch CORS mode mein jaata hai,
+     bina iske connection reuse nahi hota): products/settings ki pehli call
+     par DNS+TLS ka intezaar bachta hai. Pehle yahan cdnjs/jsdelivr ke
+     preconnect the, lekin assistant CDN is page se hatne ke baad un
+     origins se kuch load hi nahi hota tha — do bekaar connection dheeme
+     mobile net par asli resources se takraate the. -->
+<link rel="preconnect" href="https://fheewnarnocdzcvvshrj.supabase.co" crossorigin>
 <!-- app-logo.png preload removed: the page logo is rk-logo.svg (or admin-set logo_url),
      so preloading app-logo.png only produced a "preloaded but not used" console warning.
      The icon is still cached for PWA offline use via service-worker.js. -->
@@ -103,8 +108,19 @@ button{background:transparent;}
   --tint-neutral-bg:#F8FAFC;--tint-neutral-border:#E2E8F0;--tint-neutral-text:#64748B;
 }
 html{-webkit-text-size-adjust:100%;}
+/* Text select par browser ki neeli highlight ki jagah brand laal halki highlight — palette se bahar ka neela khalta tha; text ka rang waisa hi rehta hai isliye light/dark dono mein padhna aasan. */
+::selection{background:rgba(211,47,47,.25);}
+::-moz-selection{background:rgba(211,47,47,.25);}
 body{font-family:'Poppins',sans-serif;background:#F5F5F5;color:var(--text);margin:0;min-height:100vh;overflow-x:hidden;}
 button{cursor:pointer;border:none;outline:none;font-family:'Poppins',sans-serif;}
+/* Tez-tez tap (qty +/-, Add, category) par browser double-tap zoom na samjhe —
+   manipulation sirf double-tap zoom band karta hai, scroll aur pinch-zoom
+   bilkul waisa hi rehta hai. */
+a,button,input,select,textarea,label,[role="button"]{touch-action:manipulation;}
+/* Button par long-press se uska text select na ho aur iPhone par copy wala
+   popup na khule — sirf button/role=button par hai, product naam/price ya
+   address ka text select karna bilkul waisa hi rehta hai. */
+button,[role="button"]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
 input,select,textarea{outline:none;border:none;font-family:'Poppins',sans-serif;font-size:16px;}
 /* Mobile par input/select/textarea ka font 16px se kam ho to iPhone Safari
    focus karte hi page auto-zoom kar deta hai aur layout hil jaata hai
@@ -135,7 +151,7 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:#3A4A5E;}
 .bn-label{font-size:0.6rem;font-weight:600;}
 .page-pad{padding-bottom:calc(70px + env(safe-area-inset-bottom,0px));}
 .drawer-bg{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:var(--z-drawer-bg);backdrop-filter:blur(2px);}
-.cart-drawer{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(540px,100vw);background:#fff;border-radius:24px 24px 0 0;z-index:var(--z-drawer);max-height:85vh;display:flex;flex-direction:column;animation:slideUp 0.35s cubic-bezier(0.4,0,0.2,1);}
+.cart-drawer{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(540px,100vw);background:#fff;border-radius:24px 24px 0 0;z-index:var(--z-drawer);max-height:85vh;max-height:85dvh;display:flex;flex-direction:column;animation:slideUp 0.35s cubic-bezier(0.4,0,0.2,1);}
 @keyframes slideUp{from{transform:translateX(-50%) translateY(100%);}to{transform:translateX(-50%) translateY(0);}}
 @keyframes bounce{0%,100%{transform:translateY(0);}50%{transform:translateY(-10px);}}
 .total-row{display:flex;justify-content:space-between;font-weight:800;font-size:1rem;margin-bottom:12px;}

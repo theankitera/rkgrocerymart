@@ -29,12 +29,33 @@
 }
 
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;}
+/* Text select par browser ki neeli highlight ki jagah brand laal halki highlight — palette se bahar ka neela khalta tha; text ka rang waisa hi rehta hai isliye light/dark dono mein padhna aasan. */
+::selection{background:rgba(211,47,47,.25);}
+::-moz-selection{background:rgba(211,47,47,.25);}
 
 body{font-family:'Poppins',system-ui,sans-serif;background:#F0F4F8;color:var(--text);min-height:100vh;overflow-x:hidden;}
 
 button{cursor:pointer;border:none;outline:none;font-family:inherit;}
 
+/* Tez-tez tap par browser double-tap zoom na samjhe — manipulation sirf
+   double-tap zoom band karta hai, scroll aur pinch-zoom waisa hi rehta hai. */
+a,button,input,select,textarea,label,[role="button"]{touch-action:manipulation;}
+
+/* Button par long-press se uska text select na ho aur iPhone par copy wala
+   popup na khule — sirf button/role=button par hai, order/address ka text
+   select karna bilkul waisa hi rehta hai. */
+button,[role="button"]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+
 input,select,textarea{outline:none;font-family:inherit;font-size:16px;}
+
+/* Mobile par input/select/textarea ka font 16px se kam ho to iPhone Safari
+   focus karte hi page auto-zoom kar deta hai aur layout hil jaata hai.
+   Upar wala 16px element rule kaafi nahi tha: account ke field par
+   text-[15px] class aur password modal par inline fontSize:13 use
+   override kar dete the (home par ye media rule pehle se hai, auth par
+   .field-input 16px hai). Sirf mobile par 16px pakka karo — desktop
+   design bilkul waisa hi. */
+@media (max-width:767px){input,select,textarea{font-size:16px!important;}}
 
 a{text-decoration:none;color:inherit;}
 

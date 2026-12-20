@@ -607,7 +607,7 @@ function OrdersTab({ state, showToast, setState }) {
       {modal && (
         <div ref={orderModalRef} className="fixed inset-0 z-[90] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="acc-order-modal-title" onClick={()=>setModal(null)}>
           <div className="absolute inset-0" style={{background:'rgba(15,23,42,0.55)'}}/>
-          <div onClick={e=>e.stopPropagation()} className="relative w-full md:w-[520px] max-h-[88vh] overflow-y-auto overscroll-contain rounded-t-2xl md:rounded-2xl" style={{background:'var(--card-bg)'}}>
+          <div onClick={e=>e.stopPropagation()} className="relative w-full md:w-[520px] max-h-[88dvh] overflow-y-auto overscroll-contain rounded-t-2xl md:rounded-2xl" style={{background:'var(--card-bg)'}}>
             <div className="flex items-center justify-between px-5 py-4 sticky top-0 z-10" style={{background:'var(--card-bg)', borderBottom:'1px solid var(--border)'}}>
               <h2 id="acc-order-modal-title" className="text-sm font-extrabold font-poppins m-0" style={{color:'var(--dark)'}}>Order {modal.o.order_number}</h2>
               <button onClick={()=>setModal(null)} aria-label="Band karein" className="relative w-8 h-8 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{background:'var(--light)', color:'var(--gray)'}}><X aria-hidden="true" size={16}/></button>
@@ -1750,7 +1750,7 @@ function ChangePasswordModal({ onClose, showToast }) {
   return (
     <div ref={pwModalRef} className="fixed inset-0 z-[95] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="acc-pw-modal-title" onClick={onClose}
       style={{ background:'rgba(0,0,0,0.5)' }}>
-      <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-sm max-h-[92vh] overflow-y-auto overscroll-contain p-5" style={{ background:'var(--card-bg)' }} onClick={e=>e.stopPropagation()}>
+      <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-sm max-h-[92dvh] overflow-y-auto overscroll-contain p-5" style={{ background:'var(--card-bg)' }} onClick={e=>e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <h2 id="acc-pw-modal-title" className="text-sm font-extrabold font-poppins m-0" style={{ color:'var(--dark)' }}><span aria-hidden="true">🔒</span> Change Password</h2>
           <button onClick={onClose} aria-label="Band karein" className="relative w-8 h-8 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{ background:'var(--light)', color:'var(--gray)' }}><X aria-hidden="true" size={16}/></button>
@@ -2015,7 +2015,10 @@ export default function AccountPage() {
       if(tab==='overview')u.searchParams.delete('tab');else u.searchParams.set('tab',tab);
       window.history.replaceState(null,'',u);
     }catch(e){}
-    window.scrollTo({top:0,behavior:'smooth'});
+    // JS ka behavior:'smooth' account.css ke reduced-motion
+    // scroll-behavior:auto ko override kar deta hai — motion kam rakhe
+    // customer ke liye tab badalte hi page turant (auto) upar jaye.
+    window.scrollTo({top:0,behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   }
 
   useEffect(()=>{
@@ -2278,7 +2281,7 @@ export default function AccountPage() {
           </aside>
 
           {/* Mobile tab strip */}
-          <nav aria-label="Account sections" className="md:hidden -mx-4 px-4 flex items-center gap-2 overflow-x-auto pb-1" style={{scrollbarWidth:'none'}}>
+          <nav aria-label="Account sections" className="md:hidden -mx-4 px-4 flex items-center gap-2 overflow-x-auto overscroll-x-contain pb-1" style={{scrollbarWidth:'none'}}>
             {TABS.map(t=>{
               const Icon=t.icon; const active=activeTab===t.id;
               return (
