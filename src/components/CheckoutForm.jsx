@@ -76,6 +76,10 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   // Razorpay handler success hone ke baad modal apne aap band hota hai —
   // uske baad ondismiss fired to fake "cancelled" mark na ho jaye.
   const rzpPaidRef=useRef(false);
+  // Razorpay script ka load promise — preload aur Pay click dono ek hi
+  // load share karein, do script tag na banein. Fail ho to saaf ho
+  // jaata hai taaki Pay par dobara try ho sake.
+  const rzpScriptRef=useRef(null);
   // Address load ek baar safal hua ya nahi + naya-address form mein kuch
   // type hua hai ya nahi — retry ke jawab par ye decide karte hain ki
   // maujooda list/selection/form chhedna hai ya nahi.
@@ -399,15 +403,28 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     }catch(err){if(userUidRef.current===uid)showToast('Error! Dobara try karo.');}
     finally{savingAddrRef.current=false;setSavingAddr(false);}
   };
-  // Razorpay checkout script ko ek baar load karo (cache karke)
-  const loadRazorpayScript=()=>new Promise((resolve,reject)=>{
-    if(window.Razorpay){resolve();return;}
-    const s=document.createElement('script');
-    s.src='https://checkout.razorpay.com/v1/checkout.js';
-    s.onload=()=>resolve();
-    s.onerror=()=>reject(new Error('Razorpay script load nahi hua'));
-    document.head.appendChild(s);
-  });
+  // Razorpay checkout script ko ek baar load karo (cache karke).
+  // Pehle script sirf Pay dabane par load hota tha — DNS+TLS+download
+  // ka poora intezaar payment window khulne se pehle lagta tha, dheeme
+  // net par customer ko button atka hua lagta tha. Ab Razorpay chunte
+  // hi (neeche wala effect) script peeche load ho jaata hai; Pay par
+  // wahi promise milta hai. COD chunne par script load hi nahi hota.
+  // Payment ka asal flow (draft/order/verify) bilkul waisa hi hai.
+  const loadRazorpayScript=()=>{
+    if(window.Razorpay)return Promise.resolve();
+    if(rzpScriptRef.current)return rzpScriptRef.current;
+    rzpScriptRef.current=new Promise((resolve,reject)=>{
+      const s=document.createElement('script');
+      s.src='https://checkout.razorpay.com/v1/checkout.js';
+      s.onload=()=>resolve();
+      s.onerror=()=>{rzpScriptRef.current=null;reject(new Error('Razorpay script load nahi hua'));};
+      document.head.appendChild(s);
+    });
+    return rzpScriptRef.current;
+  };
+  // Razorpay select hote hi script preload — fail ho to chup raho,
+  // Pay dabane par asal load phir try hoga aur error wahi dikhega.
+  useEffect(()=>{if(pay==='razorpay')loadRazorpayScript().catch(()=>{});},[pay]);
   const handleRazorpayOrder=async(addressPayload,locationPayload)=>{
     setRzpBusy(true);
     setOrderError('');
@@ -657,7 +674,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
           // summary mein alag pehchane jaayein.
           <div key={i.k||i.id} className="osi flex justify-between items-center gap-2 text-xs font-poppins py-1" style={{color:'var(--dark)'}}>
             <span className="flex items-center gap-2 min-w-0">
-              <SafeImg src={i.image} alt="" width={32} height={32} loading="lazy" decoding="async" className="w-8 h-8 rounded-lg object-contain flex-shrink-0" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:2}}
+              <SafeImg src={i.image} alt="" width={32} height={32} thumbWidth={96} loading="lazy" decoding="async" className="w-8 h-8 rounded-lg object-contain flex-shrink-0" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:2}}
                 fallback={<div className="w-8 h-8 rounded-lg flex items-center justify-center text-base flex-shrink-0" style={{background:'var(--light)'}} aria-hidden="true">🛒</div>}/>
               <span className="truncate">{i.name}{i.unit?<span style={{color:'var(--gray)'}}> ({i.unit})</span>:null} ×{i.qty}</span>
             </span>

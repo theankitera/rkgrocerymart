@@ -24,6 +24,12 @@
      dono ka connection pehle se khula rahe, page ki pehli call tez ho. -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net"/>
 <link rel="preconnect" href="https://fheewnarnocdzcvvshrj.supabase.co" crossorigin>
+<!-- Wishlist/order ki product photo res.cloudinary.com se aati hain, lekin
+     us origin ka preconnect tha hi nahi — pehli photo par DNS+TLS ka poora
+     intezaar lagta tha. Yahan crossorigin JAAN-BOOJH kar nahi hai: photo
+     <img> se no-cors mode mein aati hai, crossorigin wala preconnect usse
+     match hi nahi karta aur connection reuse nahi hota. -->
+<link rel="preconnect" href="https://res.cloudinary.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
 <script>
 /* Pre-paint theme: apply saved theme before first render to avoid flash */

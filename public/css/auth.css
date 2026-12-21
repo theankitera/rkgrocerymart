@@ -888,3 +888,18 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 @media (prefers-reduced-transparency:reduce){
   .glass-card{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;}
 }
+
+/* Print (Ctrl+P): auth page ka gehra gradient background aur sajawati
+   gole/illustration kagaz par syahi khaate the, aur brand ka safed
+   text safed kagaz par gayab ho jaata tha. Ab print mein background
+   safed, sajawat chhupi, brand gehra aur card safed bina shadow/blur
+   ke hai. Screen par dikhna bilkul waisa hi. */
+@media print{
+  body{background:#fff!important;color:#102027!important;}
+  .auth-bg,.illus-strip,.features-row,.trust-badges{display:none!important;}
+  .brand-name{color:#102027!important;}
+  .brand-tagline{color:#5B6B73!important;}
+  .glass-card{background:#fff!important;box-shadow:none!important;
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
+  *,*::before,*::after{box-shadow:none!important;text-shadow:none!important;}
+}

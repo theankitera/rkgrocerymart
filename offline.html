@@ -120,6 +120,15 @@
     .retry-btn:focus-visible,.rk-pwa-btn:focus-visible{
       outline:3px solid #fff;outline-offset:2px;}
   }
+  /* Print (Ctrl+P): ye page hamesha gehra hai — kagaz par kaala
+     background syahi khaata tha aur retry button/banner kagaz par
+     bekaar the. Ab print mein safed background, gehra text aur woh
+     hisse chhupe hain. Screen par dikhna bilkul waisa hi. */
+  @media print{
+    body{background:#fff!important;color:#102027!important;}
+    p,.status{color:#5B6B73!important;}
+    .retry-btn,.rk-pwa-update-banner,.rk-pwa-install-banner{display:none!important;}
+  }
 </style>
 </head>
 <body>

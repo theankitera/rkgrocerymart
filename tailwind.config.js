@@ -9,6 +9,18 @@ export default {
     preflight: false,
   },
 
+  // Mobile tap par Chrome :hover ko aakhri tap hue element par chipka
+  // deta hai — qty +/- ka hover:scale-110, category tile ka
+  // group-hover:-translate-y-1/shadow aur baaki hover: utility tap ke
+  // baad bhi lage rehte the, jab tak customer kahin aur tap na kare.
+  // hoverOnlyWhenSupported har hover variant ko @media (hover:hover)
+  // mein bandh deta hai: asal mouse/trackpad par hover bilkul waisa
+  // hi, touch par chipka hua hover nahi. Account page ke
+  // .acct-side-btn par yahi ilaaj pehle se haath se laga tha.
+  future: {
+    hoverOnlyWhenSupported: true,
+  },
+
   // The app's dark mode is a MANUAL toggle that sets
   // document.documentElement.setAttribute('data-theme','dark') (see index.html
   // inline script + App.jsx). Tailwind's default 'media' dark mode would

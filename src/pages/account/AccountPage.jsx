@@ -1377,7 +1377,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
           return (
             <div key={`${w.product_id}::${pack?pack.label:''}`} className="flex gap-3 items-center px-4 md:px-5 py-3.5 last:border-b-0" style={{borderBottom:'1px solid var(--border)'}}>
               <div className="w-[52px] h-[52px] rounded-xl flex items-center justify-center text-2xl flex-shrink-0 overflow-hidden" style={{background:'var(--light)', border:'1.5px solid var(--border)'}}>
-                {<SafeImg src={dImage} alt="" loading="lazy" decoding="async" className="w-full h-full object-contain" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:'3%'}} fallback={<span aria-hidden="true">{w.emoji||'🛒'}</span>}/>}
+                {<SafeImg src={dImage} alt="" thumbWidth={160} loading="lazy" decoding="async" className="w-full h-full object-contain" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:'3%'}} fallback={<span aria-hidden="true">{w.emoji||'🛒'}</span>}/>}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-[13px] font-bold font-poppins" style={{color:'var(--dark)'}}>{dName}{f&&isAdminOnlyProduct(f)&&<span className="ml-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded-md align-middle" style={{background:'rgba(16,32,39,0.92)',color:'#fff'}}><span aria-hidden="true">🔒</span> Sirf Admin</span>}</div>
@@ -2234,7 +2234,7 @@ export default function AccountPage() {
           <div className="flex items-center gap-3.5 md:gap-4 relative z-[1]">
             <div className="relative flex-shrink-0">
               <div className="w-16 h-16 md:w-20 md:h-20 rounded-full flex items-center justify-center text-2xl md:text-3xl font-bold font-poppins overflow-hidden" style={{background:'rgba(255,255,255,0.2)', border:'3px solid rgba(255,255,255,0.5)', boxShadow:'0 4px 16px rgba(0,0,0,0.2)'}}>
-                {<SafeImg src={p?.avatar_url} alt="" className="w-full h-full object-cover" fallback={<span aria-hidden="true">{p?.name?p.name[0].toUpperCase():'👤'}</span>}/>}
+                {<SafeImg src={p?.avatar_url} alt="" thumbWidth={128} className="w-full h-full object-cover" fallback={<span aria-hidden="true">{p?.name?p.name[0].toUpperCase():'👤'}</span>}/>}
               </div>
               <button onClick={()=>switchTab('profile')} aria-label="Change photo" className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full flex items-center justify-center after:absolute after:content-[''] after:-inset-1" style={{background:'var(--orange)', border:'2px solid rgba(255,255,255,0.9)', boxShadow:'0 2px 6px rgba(0,0,0,0.15)'}}>
                 <Camera aria-hidden="true" size={14} className="text-white"/>

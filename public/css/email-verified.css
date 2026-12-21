@@ -76,3 +76,13 @@ footer span{font-weight:700;color:var(--green);}
   .btn-secondary{border-color:#9CA3AF;}
   .btn-primary:focus-visible,.btn-secondary:focus-visible{outline:3px solid var(--green-dark);outline-offset:2px;}
 }
+
+/* Print (Ctrl+P): countdown/progress screen ke hisse hain aur gulabi
+   gradient + card shadow kagaz par bekaar syahi khaate the. Ab print
+   mein woh chhupe, background safed aur shadow band hai. Screen par
+   dikhna bilkul waisa hi. */
+@media print{
+  body{background:#fff!important;}
+  .countdown-wrap,.progress-track{display:none!important;}
+  *,*::before,*::after{box-shadow:none!important;text-shadow:none!important;}
+}

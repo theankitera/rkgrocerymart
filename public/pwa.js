@@ -143,7 +143,24 @@
         // by default, this catches updates sooner.
         // reg.update() offline par reject hota hai — bina catch ke har
         // focus/5-minute par unhandled rejection aata tha.
+        // 5-minute wala timer tab chhupa hone par bhi chalta tha, aur
+        // offline/Data Saver par bhi network par service-worker file
+        // jaanchta tha — chhupe tab mein update banner dikh bhi nahi
+        // sakta, aur Data Saver wale customer ka bina-maanga data
+        // kharch hota tha. Ab in haalaton mein jaanch rukti hai; tab
+        // wapas dikhte hi neeche wala visibilitychange turant jaanch
+        // kar deta hai, aur aam navigation par browser ki apni
+        // update-jaanch waise hi chalti hai, isliye naya version
+        // chhoot-ta nahi.
         function checkUpdate() {
+          if (document.hidden || navigator.onLine === false) return;
+          try {
+            if (
+              (navigator.connection && navigator.connection.saveData) ||
+              (window.matchMedia &&
+                window.matchMedia("(prefers-reduced-data: reduce)").matches)
+            ) return;
+          } catch (e) { /* jaanch fail ho to aam jaanch chalegi */ }
           try {
             var u = reg.update();
             if (u && u.catch) u.catch(function () {});

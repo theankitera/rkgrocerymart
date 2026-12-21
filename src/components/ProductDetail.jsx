@@ -320,7 +320,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                 position hai aur sr-only live region wahi announce karta
                 hai; selImg -1 (pack photo na ho) par pehli position
                 gin-te hain taaki 'image 0' na bole. Dikhna waisa hi. */}
-            <ProdImg src={mainSrc} alt={images.length>1?`${product.name} — image ${Math.max(selImg,0)+1} of ${images.length}`:product.name} eager className={oos?'grayscale':''}/>
+            <ProdImg src={mainSrc} alt={images.length>1?`${product.name} — image ${Math.max(selImg,0)+1} of ${images.length}`:product.name} eager thumbWidth={1080} className={oos?'grayscale':''}/>
             {images.length>1&&<span className="sr-only" role="status" aria-live="polite">{product.name} image {Math.max(selImg,0)+1} of {images.length}</span>}
             {disc&&!oos&&(
               <span className="absolute top-3 left-3 text-white text-xs font-bold font-poppins px-2.5 py-1 rounded-lg" style={{background:'var(--red)'}}>{disc}% OFF</span>
@@ -351,7 +351,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                   style={{border:`2px solid ${selImg===i?'var(--primary)':'var(--border)'}`}}>
                   {/* thumbnails: fixed h-14 + overflow-hidden — portrait images yahan bhi
                       container ko nahi kheench sakti */}
-                  <div className="w-full h-full"><ProdImg src={img.image_url} alt=""/></div>
+                  <div className="w-full h-full"><ProdImg src={img.image_url} alt="" thumbWidth={160}/></div>
                 </button>
               ))}
             </div>

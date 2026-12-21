@@ -19,6 +19,20 @@ import AuthModal from './components/AuthModal';
 // sirf dikhawa hai (button/badge wale emoji aria-hidden karne wala hi
 // pattern). Sirf ghoshna badalti hai, pill bilkul waisa hi; ₹/ank/#
 // Extended_Pictographic mein nahi aate, isliye daam/ginti surakshit hain.
+// Data Saver / reduced-data customer: banner aur ad strip ka auto-ghumna
+// band — auto-scroll lazy photo ko screen par laakar load karwata tha,
+// matlab jo photo customer ne maangi hi nahi uska data bhi kharch hota
+// tha. Manual swipe/dot/arrow bilkul waisa hi chalega, sirf khud-ghumna
+// rukega (reduced-motion wala hi niyam). Chrome Android par Save-Data
+// navigator.connection.saveData se aata hai, kuch browser/OS
+// prefers-reduced-data media se — dono jaancho.
+const prefersReducedData=()=>{
+  try{
+    if(window.matchMedia?.('(prefers-reduced-data: reduce)').matches)return true;
+    return navigator.connection?.saveData===true;
+  }catch(e){return false;}
+};
+
 const toastAnnouncement=msg=>{
   const t=msg.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,'').replace(/\s{2,}/g,' ').replace(/\s+([!?.:,])/g,'$1').trim();
   return t||msg;
@@ -131,7 +145,7 @@ function CategoryRail({cats,catsLoading,catEmoji,onClick,activeCatId=null,headin
                   {/* Blinkit-style image-first rounded card */}
                   <div className="relative w-full aspect-square rounded-2xl overflow-hidden transition-all duration-200 group-active:scale-95 group-hover:-translate-y-1 group-hover:shadow-lg"
                     style={{background:'var(--light)',border:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))',boxShadow:active?'0 0 0 2.5px var(--primary), 0 4px 14px rgba(211,47,47,0.25)':'0 2px 10px rgba(0,0,0,0.06)',transition:'box-shadow 0.2s ease, transform 0.2s ease'}}>
-                    <SafeImg src={c.display_image||c.image_url} alt="" width={400} height={400} loading="lazy" decoding="async"
+                    <SafeImg src={c.display_image||c.image_url} alt="" width={400} height={400} thumbWidth={400} loading="lazy" decoding="async"
                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
                            fallback={<div className="w-full h-full flex items-center justify-center text-3xl md:text-4xl group-hover:scale-110 transition-transform duration-300"
                              style={{background:'var(--primary-light)'}} aria-hidden="true">{catEmoji(c)}</div>}/>
@@ -205,7 +219,7 @@ function HeroBanner({banners,bannersLoading,bannerIdx,setBannerIdx,wrapRef,heroR
                   bacha tha). draggable false: desktop par banner pakadkar
                   kheenchne par native ghost image swipe ko maar deta tha,
                   ProdImg wala hi kaaran. Dikhna bilkul waisa hi. */}
-              {b.image_url&&<SafeImg src={b.image_url} alt="" width={1200} height={360} loading={bi===0?'eager':'lazy'} fetchPriority={bi===0?'high':undefined} decoding="async" draggable={false} className="absolute inset-0 w-full h-full object-cover opacity-70"/>}
+              {b.image_url&&<SafeImg src={b.image_url} alt="" width={1200} height={360} thumbWidth={1200} loading={bi===0?'eager':'lazy'} fetchPriority={bi===0?'high':undefined} decoding="async" draggable={false} className="absolute inset-0 w-full h-full object-cover opacity-70"/>}
               {/* Fix #5 (preserved): decorative emoji only when there's no real banner image */}
               {!b.image_url&&<div className="absolute right-2 bottom-2 text-6xl opacity-20" aria-hidden="true">🛒</div>}
               {/* NOTE: gradient overlay div par max-w-md NAHI lagana — woh inset-0 ke
@@ -357,6 +371,7 @@ function AdStripSection({strip,onAdClick,cats=[]}){
   useEffect(()=>{
     if(!canScroll)return;
     if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    if(prefersReducedData())return;
     const seq=seqRef.current||0;
     const delay=(seq%5)*1200;        // strips aage-piche start hon
     const dur=3500+(seq%3)*500;      // strips ka step-time bhi thoda alag
@@ -436,7 +451,7 @@ function AdStripSection({strip,onAdClick,cats=[]}){
                 tabIndex={clone?-1:0}
                 className="w-full h-full rounded-2xl overflow-hidden group text-left"
                 style={{border:'1.5px solid var(--border)',boxShadow:'0 2px 10px rgba(0,0,0,0.06)'}}>
-                <SafeImg src={img.image_url} alt="" loading="lazy" decoding="async"
+                <SafeImg src={img.image_url} alt="" thumbWidth={640} loading="lazy" decoding="async"
                   className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                   fallback={<div className="w-full h-full flex items-center justify-center text-2xl" style={{background:'var(--light)'}} aria-hidden="true">🖼️</div>}/>
               </button>
@@ -558,7 +573,7 @@ function DesktopSidebar({allCats,activeCatId,catEmoji,onPick,counts}){
           <button key={c.id} type="button" aria-label={`${c.name}${c.admin_only===true?' (sirf admin ke liye)':''}${counts&&typeof counts[c.id]==='number'?`, ${counts[c.id]} products`:''}`} aria-current={active?'true':undefined} onClick={()=>onPick(c.id)}
             className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-xl cursor-pointer text-[13px] font-semibold font-poppins active:scale-[0.97] hover:bg-black/[0.03] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2"
             style={{color:active?'var(--primary)':'var(--dark)',background:active?'var(--primary-light)':'transparent'}}>
-            <SafeImg src={c.display_image||c.image_url} alt="" width={28} height={28} loading="lazy" decoding="async" className="w-7 h-7 rounded-lg object-cover flex-shrink-0"
+            <SafeImg src={c.display_image||c.image_url} alt="" width={28} height={28} thumbWidth={96} loading="lazy" decoding="async" className="w-7 h-7 rounded-lg object-cover flex-shrink-0"
               fallback={<div className="w-7 h-7 rounded-lg flex items-center justify-center text-base flex-shrink-0" style={{background:'var(--primary-light)'}} aria-hidden="true">{catEmoji(c)}</div>}/>
             <span className="truncate flex-1">{c.admin_only===true&&<span aria-hidden="true">🔒 </span>}{c.name}</span>
             {counts&&typeof counts[c.id]==='number'&&(
@@ -624,7 +639,7 @@ function Footer({shopSettings,onNav}){
     <footer className="text-center font-poppins px-5 py-6 md:px-6 md:py-8 rounded-none md:rounded-2xl mb-0 md:mb-4"
       style={{background:`linear-gradient(135deg, var(--primary), var(--primary-dark))`,color:'rgba(255,255,255,0.85)',fontSize:'0.78rem',lineHeight:2}}>
       <div className="flex items-center justify-center gap-2.5" style={{marginBottom:8}}>
-        <SafeImg src={s.logo_url||'/icons/rk-logo.svg'} fallbackSrc="/icons/rk-logo.svg" alt="" width={38} height={38} style={{width:38,height:38,borderRadius:12}}/>
+        <SafeImg src={s.logo_url||'/icons/rk-logo.svg'} fallbackSrc="/icons/rk-logo.svg" alt="" width={38} height={38} thumbWidth={128} style={{width:38,height:38,borderRadius:12}}/>
         <div className="text-left">
           <div className="text-white font-extrabold font-poppins" style={{fontSize:'1.15rem',lineHeight:1.1}}>{s.shop_name||'RK Grocery Mart'}</div>
           <div className="text-white/75 font-poppins font-bold" style={{fontSize:'0.7rem'}}>{s.footer_text||'Delivery in 5 minutes'}</div>
@@ -891,20 +906,44 @@ const msToIstMidnight=()=>{const DAY=864e5,ist=Date.now()+198e5;return DAY-(ist%
 function useCountdownToMidnight(){
   const [left,setLeft]=useState(msToIstMidnight);
   useEffect(()=>{
-    const tick=()=>setLeft(msToIstMidnight());
+    // Tab chhupa ho to har-second tick bekaar hai (koi dekh hi nahi raha);
+    // wapas aate hi turant sahi samay, isliye dikhne mein koi farq nahi.
+    const tick=()=>{if(!document.hidden)setLeft(msToIstMidnight());};
     const t=setInterval(tick,1000);
-    return()=>clearInterval(t);
+    document.addEventListener('visibilitychange',tick);
+    return()=>{clearInterval(t);document.removeEventListener('visibilitychange',tick);};
   },[]);
   return left;
 }
 
-// ⚡ Flash Sale — real discounted products from useHomeSections, countdown to midnight
-function FlashSale({prods,loading,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist}){
+// Countdown apne alag component mein: pehle iski har-second wali state
+// FlashSale mein thi, isliye har second poori product rail (saare PCard,
+// bina memo ke) dobara render hoti thi — kamzor phone par home scroll
+// ke beech ye bojh padta tha. Ab sirf ye teen chip render hote hain.
+function FlashCountdown(){
   const left=useCountdownToMidnight();
-  if(!loading&&prods.length===0)return null;
   const pad=n=>String(n).padStart(2,'0');
   const h=Math.floor(left/3.6e6),m=Math.floor(left%3.6e6/6e4),s=Math.floor(left%6e4/1e3);
   const chips=[{v:h,l:'Hours'},{v:m,l:'Min'},{v:s,l:'Sec'}];
+  // aria-label children ko override karta hai, isliye bacha samay label
+  // mein hi hai (second nahi — SR chatter na ho; role=timer ka
+  // aria-live default off hai, har second announce nahi hoga)
+  return(
+      <div className="flex items-center gap-1.5" role="timer" aria-label={`Flash sale khatm hone mein ${h} ghante ${m} minute baaki`}>
+        <span className="text-white/90 text-[10px] md:text-xs font-bold font-poppins mr-1">Aaj raat 12 baje tak</span>
+        {chips.map(t=>(
+          <div key={t.l} className="flex flex-col items-center bg-white/15 backdrop-blur rounded-xl px-2 py-1 md:px-3 md:py-1.5 min-w-[50px]">
+            <span className="text-white font-black font-poppins text-sm md:text-lg tabular-nums">{pad(t.v)}</span>
+            <span className="text-white/90 text-[8px] md:text-[9px] font-poppins uppercase tracking-wide">{t.l}</span>
+          </div>
+        ))}
+      </div>
+  );
+}
+
+// ⚡ Flash Sale — real discounted products from useHomeSections, countdown to midnight
+function FlashSale({prods,loading,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist}){
+  if(!loading&&prods.length===0)return null;
   return(
     <div className="rounded-3xl p-4 md:p-6"
       style={{background:'linear-gradient(120deg,#7F1D1D,#D32F2F 55%,#B71C1C)',boxShadow:'0 10px 30px rgba(183,28,28,0.35)'}}>
@@ -914,18 +953,7 @@ function FlashSale({prods,loading,cart,addToCart,updQty,onDetail,wishlistIds,onW
           <h2 className="text-white font-extrabold font-poppins text-base md:text-xl">Flash Sale</h2>
           <span className="hidden sm:inline-block text-white/90 text-xs font-poppins">Roz naye deals!</span>
         </div>
-        {/* aria-label children ko override karta hai, isliye bacha samay
-            label mein hi hai (second nahi — SR chatter na ho; role=timer
-            ka aria-live default off hai, har second announce nahi hoga) */}
-        <div className="flex items-center gap-1.5" role="timer" aria-label={`Flash sale khatm hone mein ${h} ghante ${m} minute baaki`}>
-          <span className="text-white/90 text-[10px] md:text-xs font-bold font-poppins mr-1">Aaj raat 12 baje tak</span>
-          {chips.map(t=>(
-            <div key={t.l} className="flex flex-col items-center bg-white/15 backdrop-blur rounded-xl px-2 py-1 md:px-3 md:py-1.5 min-w-[50px]">
-              <span className="text-white font-black font-poppins text-sm md:text-lg tabular-nums">{pad(t.v)}</span>
-              <span className="text-white/90 text-[8px] md:text-[9px] font-poppins uppercase tracking-wide">{t.l}</span>
-            </div>
-          ))}
-        </div>
+        <FlashCountdown/>
       </div>
       <div className="flex gap-3 md:gap-4 overflow-x-auto pb-1 mt-4 snap-x scrollbar-hide" aria-busy={loading||undefined}>
         {loading&&<span className="sr-only" role="status" aria-live="polite">Flash Sale products load ho rahe hain…</span>}
@@ -2130,6 +2158,7 @@ export default function App(){
   useEffect(()=>{
     if(!banners.length)return;
     if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    if(prefersReducedData())return;
     let t=setInterval(()=>setBannerIdx(i=>(i+1)%banners.length),4000);
     // Pause region poora hero hai, sirf scroll container nahi: dots uske
     // bahar overlay hain, isliye dot par hover/focus/touch par pause nahi
@@ -2692,6 +2721,36 @@ export default function App(){
   const openLogin=()=>setAuthModal('login');
   const openLoginForCheckout=()=>{try{sessionStorage.setItem('rk_redirect','checkout');}catch(e){/* storage band ho to bhi login modal khule */}setAuthModal('login');};
 
+  // Keyboard shortcut: Ctrl/Cmd+K ya '/' dabane par search box par focus
+  // (desktop customer ko har baar mouse se search dhoondhna padta tha —
+  // badi dukaanon wala ye aam shortcut yahan tha hi nahi). Kisi input/
+  // textarea/select/contentEditable mein type karte waqt (assistant chat,
+  // coupon, naam-pata sab) shortcut bilkul nahi chalega taaki likha hua
+  // kaam na bigde; cart/filter/login overlay khula ho ya checkout/detail
+  // jaisi search-locked page ho tab bhi nahi. Dikh raha wala hi input
+  // chuna jaata hai (desktop/mobile dono DOM mein hain, ek chhupa hota
+  // hai), aur purana search likha ho to select ho jaata hai taaki seedha
+  // naya naam type ho sake.
+  useEffect(()=>{
+    if(searchDisabled||cartOpen||filterDrawerOpen||authModal)return;
+    const h=e=>{
+      const isK=(e.ctrlKey||e.metaKey)&&!e.altKey&&String(e.key).toLowerCase()==='k';
+      const isSlash=e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey;
+      if(!isK&&!isSlash)return;
+      const t=e.target;
+      const tag=t&&t.tagName;
+      const inSearch=t===desktopSearchRef.current||t===mobileSearchRef.current;
+      if(!inSearch&&(t?.isContentEditable||tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'))return;
+      const input=[desktopSearchRef.current,mobileSearchRef.current].find(el=>el&&el.getClientRects().length);
+      if(!input)return;
+      e.preventDefault();
+      input.focus();
+      input.select();
+    };
+    window.addEventListener('keydown',h);
+    return()=>window.removeEventListener('keydown',h);
+  },[searchDisabled,cartOpen,filterDrawerOpen,authModal]);
+
   const goToCheckout=()=>{setCartOpen(false);if(user)setPage('checkout');else openLoginForCheckout();};
 
   const openDetail=p=>{
@@ -2784,7 +2843,7 @@ export default function App(){
             <div className="min-w-0">
               {/* aria-label isliye: bina iske button ka naam content se banta hai — shop naam ke saath neeche wali tagline ("Delivery in 5 minutes") bhi naam mein ghus jaati thi, screen reader poora naam+tagline bolta tha aur voice-control se "RK Grocery Mart" bolkar dabana mushkil hota tha. Ab naam sirf shop naam + home hai; dikhna bilkul waisa hi. */}
               <button onClick={()=>setPage('home')} aria-label={`${shopSettings.shop_name||'RK Grocery Mart'} — home`} className="relative flex items-center gap-2 text-left after:absolute after:content-[''] after:-inset-y-1 after:inset-x-0 md:after:inset-y-0" style={{background:'none'}}>
-                <SafeImg src={shopSettings.logo_url||'/icons/rk-logo.svg'} fallbackSrc="/icons/rk-logo.svg" alt="" width={36} height={36} className="w-9 h-9 md:w-10 md:h-10 rounded-xl flex-shrink-0"/>
+                <SafeImg src={shopSettings.logo_url||'/icons/rk-logo.svg'} fallbackSrc="/icons/rk-logo.svg" alt="" width={36} height={36} thumbWidth={128} className="w-9 h-9 md:w-10 md:h-10 rounded-xl flex-shrink-0"/>
                 <span className="flex flex-col min-w-0">
                   <span className="text-[13px] sm:text-base md:text-lg font-extrabold font-poppins leading-none truncate" style={{color:'var(--dark)'}}><MultiColorName name={shopSettings.shop_name||'RK Grocery Mart'}/></span>
                   <span className="text-[8px] sm:text-[9px] md:text-[10px] font-poppins font-extrabold mt-0.5 truncate" style={{color:'var(--dark)'}}>{shopSettings.footer_text||(<><span>Delivery in </span><span style={{color:'var(--primary)',fontWeight:900}}>5 minutes</span></>)}</span>
@@ -2801,7 +2860,7 @@ export default function App(){
               <div className="search-box w-full flex items-center gap-3 rounded-2xl p-2.5 focus-within:ring-2 focus-within:ring-[var(--primary)]"
                 style={{background:'var(--light)',border:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))',opacity:searchDisabled?0.5:1}}>
                 <Search aria-hidden="true" size={18} style={{color:'var(--gray)'}} className="flex-shrink-0"/>
-                <input type="search" ref={desktopSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
+                <input type="search" ref={desktopSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" aria-keyshortcuts="Control+K Meta+K" title="Search (Ctrl+K)" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
                   spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
                   onClick={()=>{if(searchDisabled)showToast('Pehle yeh kaam poora karein 🙏');}}
                   onKeyDown={e=>{if(e.key==='Escape'&&search&&!searchDisabled){e.preventDefault();clearSearch(desktopSearchRef);}}}
@@ -2850,7 +2909,7 @@ export default function App(){
             <div className="search-box w-full flex items-center gap-3 rounded-2xl p-3 focus-within:ring-2 focus-within:ring-[var(--primary)]"
               style={{background:'var(--light)',border:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))',opacity:searchDisabled?0.5:1}}>
               <Search aria-hidden="true" size={16} style={{color:'var(--gray)'}} className="flex-shrink-0"/>
-              <input type="search" ref={mobileSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
+              <input type="search" ref={mobileSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" aria-keyshortcuts="Control+K Meta+K" title="Search (Ctrl+K)" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
                 spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
                 onClick={()=>{if(searchDisabled)showToast('Pehle yeh kaam poora karein 🙏');}}
                 onKeyDown={e=>{if(e.key==='Escape'&&search&&!searchDisabled){e.preventDefault();clearSearch(mobileSearchRef);}}}
@@ -3173,7 +3232,7 @@ export default function App(){
                   const atMax=typeof knownStock==='number'&&i.qty>=knownStock;
                   return(
                     <div key={i.k||i.id} className="flex items-center gap-3 py-2.5" style={{borderBottom:'1px solid var(--border)'}}>
-                      <SafeImg src={i.image} alt="" width={44} height={44} loading="lazy" decoding="async" className="w-11 h-11 rounded-xl object-contain flex-shrink-0" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:2}}
+                      <SafeImg src={i.image} alt="" width={44} height={44} thumbWidth={128} loading="lazy" decoding="async" className="w-11 h-11 rounded-xl object-contain flex-shrink-0" style={{background:'var(--photo-bg,#FFFFFF)',boxSizing:'border-box',padding:2}}
                         fallback={<div className="w-11 h-11 rounded-xl flex items-center justify-center text-2xl flex-shrink-0" style={{background:'var(--light)'}} aria-hidden="true">🛒</div>}/>
                       <div className="min-w-0 flex-1">
                         <div className="text-[13px] font-bold font-poppins truncate" style={{color:'var(--dark)'}}>{i.name} <span className="font-normal" style={{color:'var(--gray)',fontSize:'0.7rem'}}>({i.unit})</span>{i.admin_only&&<span className="ml-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded-md align-middle" style={{background:'rgba(16,32,39,0.92)',color:'#fff'}}><span aria-hidden="true">🔒</span> Sirf Admin</span>}</div>

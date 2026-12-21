@@ -186,3 +186,12 @@ html[data-theme="dark"] .rk-pwa-btn-ghost { color: #6B7280; }
   outline: 2px solid var(--rk-pwa-primary, #D32F2F);
   outline-offset: 2px;
 }
+
+/* Print (Ctrl+P): install/update banner, iOS sheet aur skeleton
+   placeholder screen ke hisse hain — kagaz par aa jaate the (ye file
+   home/account/support/auth/email sab par hai). Print mein chhupe;
+   screen par dikhna bilkul waisa hi. */
+@media print{
+  .rk-pwa-install-banner,.rk-pwa-update-banner,.rk-pwa-ios-sheet,
+  .rk-pwa-skeleton{display:none!important;}
+}

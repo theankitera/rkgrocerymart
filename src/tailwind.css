@@ -135,9 +135,15 @@ h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
   box-shadow:0 6px 18px rgba(211,47,47,0.32), inset 0 1px 0 rgba(255,255,255,0.25), inset 0 -1px 0 rgba(0,0,0,0.08);
   transition:transform .25s ease, box-shadow .25s ease;
 }
+/* Hover sirf asal mouse/trackpad par: mobile tap par Chrome :hover
+   chipka deta hai, isliye bina guard ke pill/card utha hua hi reh
+   jaata tha jab tak kahin aur tap na ho. Tailwind hover: utility
+   ke liye yahi guard config ke hoverOnlyWhenSupported se aata hai. */
+@media (hover:hover){
 .title-pill:hover{
   transform:translateY(-1px);
   box-shadow:0 10px 28px rgba(211,47,47,0.48), inset 0 1px 0 rgba(255,255,255,0.32), inset 0 -1px 0 rgba(0,0,0,0.08);
+}
 }
 @keyframes titlePillShine{
   0%{transform:translateX(-130%) skewX(-20deg);}
@@ -181,10 +187,12 @@ h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
 .product-card{
   transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
 }
+@media (hover:hover){
 .product-card:hover{
   transform:translateY(-3px);
   border-color:color-mix(in srgb,var(--primary) 35%,var(--border));
   box-shadow:0 10px 24px rgba(15,23,42,.12) !important;
+}
 }
 @media (prefers-reduced-motion: reduce){
   .product-card{transition:none;}
@@ -249,8 +257,12 @@ h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
    background syahi khaata tha. Ab print mein sirf asal content safed
    kagaz par kaale text mein aayega; screen par dikhna bilkul waisa hi. */
 @media print{
+  /* .header/.desktop-header class unified header ke baad bachi hi nahi
+     (home ka header ab <header> element hai, account ke tab/sidebar
+     <nav>/<aside> hain aur account toast ka id toastEl hai) — isliye
+     woh sab kagaz par aa rahe the. Element/id selector pakke hain. */
   .ticker,.header,.desktop-header,.bottom-nav,.cart-drawer,.drawer-bg,
-  .rk-skip-link,.toast{display:none!important;}
+  .rk-skip-link,.toast,header,nav,aside,#toastEl{display:none!important;}
   body{background:#fff!important;color:#102027!important;}
   *,*::before,*::after{box-shadow:none!important;text-shadow:none!important;}
   a{color:inherit!important;text-decoration:none!important;}

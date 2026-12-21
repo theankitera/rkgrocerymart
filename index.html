@@ -52,6 +52,14 @@
      origins se kuch load hi nahi hota tha — do bekaar connection dheeme
      mobile net par asli resources se takraate the. -->
 <link rel="preconnect" href="https://fheewnarnocdzcvvshrj.supabase.co" crossorigin>
+<!-- Product/banner/category photo res.cloudinary.com se aati hain, lekin us
+     origin ka preconnect tha hi nahi — pehli photo par DNS+TLS ka poora
+     intezaar lagta tha, dheeme mobile net par home ki photo sabse der se
+     bharti thi. Yahan crossorigin JAAN-BOOJH kar nahi hai: photo <img> se
+     no-cors mode mein aati hai, crossorigin wala preconnect usse match hi
+     nahi karta aur connection reuse nahi hota (Supabase fetch CORS hai,
+     isliye wahan crossorigin hai). -->
+<link rel="preconnect" href="https://res.cloudinary.com">
 <!-- app-logo.png preload removed: the page logo is rk-logo.svg (or admin-set logo_url),
      so preloading app-logo.png only produced a "preloaded but not used" console warning.
      The icon is still cached for PWA offline use via service-worker.js. -->
@@ -266,9 +274,11 @@ html::-webkit-scrollbar{width:0;height:0;display:none;}}
     background-color:#151B26 !important;
     border-color:#2D3B4E !important;
   }
-html[data-theme]:not([data-theme="light"]) .product-card:hover{
+/* Hover guard: mobile tap par :hover chipak jaata tha (tailwind.css
+   wala hi niyam) — dark mein bhi laal kinari sirf asal hover par. */
+@media (hover:hover){html[data-theme]:not([data-theme="light"]) .product-card:hover{
     border-color:color-mix(in srgb,var(--primary) 35%,var(--border)) !important;
-  }
+  }}
 /* 3. TEXT ACCESSIBILITY & CONTRAST LOCK */html:not([data-theme="light"]) :is(p,span,h1,h2,h3,label):not([style]):not([class*="text-white"]):not([class*="text-red"]):not([class*="text-green"]):not([class*="error"]):not([class*="success"]):not([class*="muted"]){
     color:#F1F5F9 !important;
   }

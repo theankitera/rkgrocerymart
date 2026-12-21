@@ -65,6 +65,13 @@
     .home-btn:focus-visible,.support-link:focus-visible{
       outline:2px solid Highlight;outline-offset:2px;}
   }
+  /* Print (Ctrl+P): card ki shadow kagaz par bekaar syahi khaati thi.
+     Ab print mein background safed aur shadow band hai. Screen par
+     dikhna bilkul waisa hi. */
+  @media print{
+    body{background:#fff!important;}
+    .wrap{box-shadow:none!important;}
+  }
 </style>
 </head>
 <body>
