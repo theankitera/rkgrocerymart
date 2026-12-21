@@ -107,6 +107,7 @@ export default defineConfig({
         emailVerified: resolve(__dirname, 'email-verified.html'),
         support: resolve(__dirname, 'support.html'),
         offline: resolve(__dirname, 'offline.html'),
+        notFound: resolve(__dirname, '404.html'),
       },
     },
   },

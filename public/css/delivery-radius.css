@@ -549,3 +549,12 @@ html[data-theme="dark"] .mu-static-map {
     transition: none;
   }
 }
+
+/* Reduce Transparency on karne par bhi delivery status card aur uske
+   meta chip glass/blur ke saath pardarshi hi aate the. Ab us mode
+   mein blur band aur meta chip poora safed hai. Aam mode mein
+   dikhna bilkul waisa hi. */
+@media (prefers-reduced-transparency:reduce){
+  .dr-status-card,.dr-meta-item{backdrop-filter:none;-webkit-backdrop-filter:none;}
+  .dr-meta-item{background:#fff;}
+}

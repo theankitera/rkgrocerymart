@@ -14,7 +14,17 @@
   :root { --primary:#D32F2F; --bg:#0F172A; --card:#16213a; --muted:#94A3B8; }
   * { box-sizing:border-box; }
   /* iPhone landscape mein text apne aap na phoole + tap par neeli/grey chamak na aaye — baaki pages wala hi rule. */
-  html { -webkit-text-size-adjust:100%; text-size-adjust:100%; -webkit-tap-highlight-color:transparent; }
+  /* Ye page hamesha gehra (dark) hai, lekin color-scheme set nahi tha —
+     native scrollbar/browser hisse halke rang ke aate the aur browser
+     ko pata hi nahi tha ki page jaan-boojh kar dark hai. Dark pakka. */
+  html { -webkit-text-size-adjust:100%; text-size-adjust:100%; -webkit-tap-highlight-color:transparent; color-scheme:dark; }
+  /* Scrollbar patli aur page ke gehre rang wali: yahan styling thi hi
+     nahi, isliye Chrome/Firefox dono mein moti halki default scrollbar
+     gehre page par khalti thi. Home ke dark theme wale hi rang hain. */
+  *{scrollbar-width:thin;scrollbar-color:#3A4A5E #0F172A;}
+  ::-webkit-scrollbar{width:5px;height:5px;}
+  ::-webkit-scrollbar-track{background:#0F172A;}
+  ::-webkit-scrollbar-thumb{background:#3A4A5E;border-radius:3px;}
 /* Text select par browser ki neeli highlight ki jagah brand laal halki highlight — palette se bahar ka neela khalta tha; text ka rang waisa hi rehta hai isliye light/dark dono mein padhna aasan. */
 ::selection{background:rgba(211,47,47,.25);}
 ::-moz-selection{background:rgba(211,47,47,.25);}
@@ -99,6 +109,16 @@
     .retry-btn,.rk-pwa-btn{border:1px solid ButtonText;}
     .retry-btn:focus-visible,.rk-pwa-btn:focus-visible{
       outline:2px solid Highlight;outline-offset:2px;}
+  }
+  /* Zyada contrast (prefers-contrast:more, forced-colors se alag)
+     maangne par bhi button ki kinari aur focus waisa hi rehta tha
+     — setting ka koi asar nahi padta tha. Ab us mode mein button
+     par pakki safed kinari aur keyboard focus 3px hai. Aam mode
+     mein dikhna bilkul waisa hi. */
+  @media (prefers-contrast:more){
+    .retry-btn,.rk-pwa-btn{border:2px solid #fff;}
+    .retry-btn:focus-visible,.rk-pwa-btn:focus-visible{
+      outline:3px solid #fff;outline-offset:2px;}
   }
 </style>
 </head>

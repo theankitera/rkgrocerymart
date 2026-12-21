@@ -8,11 +8,18 @@
 <meta property="og:type" content="website"/>
 <meta property="og:title" content="RK Grocery Mart — Online Grocery Delivery"/>
 <meta property="og:description" content="Fresh sabzi, kirana aur daily essentials — 20-55 minute mein delivery. Online payment ya COD."/>
+<meta property="og:site_name" content="RK Grocery Mart"/>
+<meta property="og:locale" content="hi_IN"/>
 <meta property="og:url" content="https://rkgrocerymart.vercel.app/"/>
 <meta property="og:image" content="https://rkgrocerymart.vercel.app/icons/icon-512.png"/>
+<meta property="og:image:type" content="image/png"/>
+<meta property="og:image:width" content="512"/>
+<meta property="og:image:height" content="512"/>
+<meta property="og:image:alt" content="RK Grocery Mart"/>
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="twitter:title" content="RK Grocery Mart — Online Grocery Delivery"/>
 <meta name="twitter:description" content="Fresh sabzi, kirana aur daily essentials — 20-55 minute mein delivery."/>
+<meta name="twitter:image" content="https://rkgrocerymart.vercel.app/icons/icon-512.png"/>
 <link rel="canonical" href="https://rkgrocerymart.vercel.app/"/>
 <script>
 /* Dark Reader shield (dynamic): lock only while this page renders its own dark
@@ -79,7 +86,7 @@
      ananya-ai.js + the CDN itself), like modern shopping sites. The React app
      bundles its own @supabase/supabase-js client via src/lib/supabaseClient.js,
      so no CDN is needed on this page anymore. -->
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
 <style>*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 /* Buttons ka browser-default background (halka safed/gray) hatayein — bina bg
    wale buttons (carousel dots, +/- stepper, arrows, See All) par woh default
@@ -146,6 +153,13 @@ input,select,textarea{outline:none;border:none;font-family:'Poppins',sans-serif;
 ::-webkit-scrollbar-thumb{background:#ccc;border-radius:3px;}
 html[data-theme="dark"] ::-webkit-scrollbar-track{background:#1A2332;}
 html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:#3A4A5E;}
+/* Firefox webkit scrollbar rule nahi padhta — wahan moti default
+   scrollbar aati thi. scrollbar-width/color se wahi patli grey
+   (dark mein gehri) milegi jo Chrome mein hai. Mobile par neeche
+   wala media rule html ki scrollbar chhupa deta hai, wahi jeetega;
+   rails ki scrollbar-hide class bhi isse upar hai. */
+*{scrollbar-width:thin;scrollbar-color:#ccc #f1f1f1;}
+html[data-theme="dark"]{scrollbar-color:#3A4A5E #1A2332;}
 .ticker{background:linear-gradient(90deg,#7F1D1D,#D32F2F,#1A365D,#E53935,#B71C1C,#D32F2F);background-size:400%;animation:gradAnim 8s linear infinite;overflow:hidden;padding:7px 0;}
 @keyframes gradAnim{0%{background-position:0%}100%{background-position:400%}}
 .ticker-track{display:flex;animation:tickerScroll 25s linear infinite;white-space:nowrap;}
@@ -230,6 +244,8 @@ html[data-theme="dark"] .pdp-add-section{background:#151B26;}
      chalta hai, strip wapas content ko mil jata hai. Desktop/tablet untouched. */html{scrollbar-width:none;-ms-overflow-style:none;}
 html::-webkit-scrollbar{width:0;height:0;display:none;}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important;}}
+/* Reduce Transparency: cart drawer ke peeche wala pardah blur ke bina, thoda gehra taaki peeche ka page text se na takraye. */
+@media(prefers-reduced-transparency:reduce){.drawer-bg{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(0,0,0,0.65);}}
 /* ══════════════════════════════════════════════════════════════════
    DARK MODE ISOLATION BLOCK
    Appended at the very bottom. Fires ONLY when the environment reports a
@@ -281,8 +297,27 @@ html[data-darkreader-inline-color],
 })();
 </script>
 <script src="/js/favicon.js"></script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://rkgrocerymart.vercel.app/#organization","name":"RK Grocery Mart","url":"https://rkgrocerymart.vercel.app/","logo":"https://rkgrocerymart.vercel.app/icons/icon-512.png","description":"RK Grocery Mart — online grocery dukaan. Fresh sabzi, kirana aur daily essentials, 20-55 minute mein delivery. Online payment (Razorpay) ya Cash on Delivery."},{"@type":"WebSite","@id":"https://rkgrocerymart.vercel.app/#website","name":"RK Grocery Mart","url":"https://rkgrocerymart.vercel.app/","inLanguage":"hi-IN","publisher":{"@id":"https://rkgrocerymart.vercel.app/#organization"}}]}
+</script>
 </head>
 <body>
+<!-- JavaScript band/block ho to ye page sirf khaali div hai — customer ko
+     khaali safed page dikhta tha, koi sandesh ya madad ka rasta nahi.
+     Noscript card offline/404 jaisa self-contained hai (inline style,
+     CSP style-src unsafe-inline pehle se hai); JS chalne par ye
+     dikhta hi nahi. -->
+<noscript>
+  <div style="min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:#F4F6F8;color:#102027;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Inter,Arial,sans-serif;padding:24px;text-align:center;box-sizing:border-box">
+    <main style="max-width:380px;width:100%;background:#fff;border-radius:20px;padding:32px 24px;box-shadow:0 8px 28px rgba(16,32,39,.08);box-sizing:border-box">
+      <div aria-hidden="true" style="width:84px;height:84px;margin:0 auto 18px;border-radius:22px;background:#D32F2F;display:flex;align-items:center;justify-content:center;font-size:2.4rem">&#128722;</div>
+      <p style="font-size:.8rem;font-weight:700;letter-spacing:.14em;color:#C2185B;margin:0 0 6px">RK GROCERY MART</p>
+      <h1 style="font-size:1.3rem;font-weight:800;margin:0 0 8px">JavaScript Chalu Karein</h1>
+      <p style="color:#5B6B73;font-size:.92rem;line-height:1.55;margin:0 0 22px">Dukaan chalane ke liye browser mein JavaScript chalu hona zaroori hai. Browser settings mein JavaScript on karke page phir se kholein.</p>
+      <a href="/support.html" style="display:block;background:#D32F2F;color:#fff;text-decoration:none;border-radius:12px;padding:13px 22px;font-size:.95rem;font-weight:700">Madad Ke Liye Help &amp; Support</a>
+    </main>
+  </div>
+</noscript>
 
 <div id="root"></div>
 <script type="module" src="/src/main.jsx"></script>

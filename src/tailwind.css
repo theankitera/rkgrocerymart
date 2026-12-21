@@ -14,6 +14,18 @@
 html[data-theme="dark"]{color-scheme:dark;}
 html[data-theme="light"]{color-scheme:light;}
 
+/* Desktop par cart drawer, login modal, product sheet ya account
+   sheet khulne par body scroll lock (overflow:hidden) ho jaata hai
+   aur vertical scrollbar gayab ho jaata tha — uski jagah khaali
+   hote hi peeche ka poora page side mein hil jaata tha, band karne
+   par wapas. scrollbar-gutter:stable scrollbar ki jagah hamesha
+   rakhta hai, isliye lock/unlock par layout nahi hilta. Sirf badi
+   screen par hai: mobile par scrollbar overlay/chhupa hota hai,
+   wahan ye jagah khaali strip ban jaati, isliye mobile untouched.
+   Ye file home+account dono par hai — body lock wale page yahi
+   do hain (assistant widget bhi inhi par khulta hai). */
+@media(min-width:768px){html{scrollbar-gutter:stable;}}
+
 /* Native checkbox/radio ka tick brand laal ho: login modal ke
    "Yaad rakhein"/terms aur account ke "Password dikhayein" checkbox
    browser ke default neele rang mein tick hote the, jabki auth pages
@@ -61,6 +73,14 @@ body{font-variant-numeric:tabular-nums;}
    not-allowed hai; dikhna aur click bilkul waisa hi. */
 button:disabled,button[aria-disabled="true"]{cursor:not-allowed;}
 
+/* Underline wale link/button (Terms/Privacy, Help & Support, footer,
+   "Login karein") ki rekha text se chipki hui thi aur "Privacy Policy"
+   jaise shabdon ke neeche latke hisse (p, y, g) ko kaat-ti thi — sirf
+   phone/email link par offset pehle se tha, baaki sab par browser ka
+   default tha. Ab sab par wahi 2px ka faasla hai jo phone/email par
+   tha; bina underline wale hisse bilkul waise hi rahenge. */
+a,button{text-underline-offset:2px;}
+
 /* Heading ki aakhri line mein ek akela shabd latak jaata tha (mobile
    par "Why Choose RK Grocery" / "Mart?" jaisa) aur paragraph ki
    aakhri line mein bhi ek chhota shabd akela reh jaata tha — kahin
@@ -88,6 +108,22 @@ h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
     outline:2px solid Highlight;outline-offset:1px;}
   :focus-visible{outline:2px solid Highlight!important;outline-offset:2px;}
   .search-box:focus-within{outline:2px solid Highlight;outline-offset:2px;}
+}
+
+/* Zyada contrast maangne wale customer (OS/browser mein "Increase
+   contrast" on, prefers-contrast:more — forced-colors se alag
+   setting hai, wahan rang hamare hi rehte hain) ke liye kahin rule
+   tha hi nahi: halka grey --gray/--muted text aur feeki --border
+   kinari waisi hi aati thi, matlab unki setting ka site par koi
+   asar hi nahi padta tha. Ab us mode mein halka text gehra (dark
+   theme mein aur safed), kinari pakki aur keyboard focus 3px hai.
+   html:root isliye ki index ke inline :root aur account.css ke
+   :root se specificity zyada rahe, load order jo bhi ho. Aam mode
+   mein dikhna bilkul waisa hi. */
+@media (prefers-contrast:more){
+  html:root{--gray:#334155;--muted:#334155;--border:#94A3B8;}
+  html[data-theme="dark"]:root{--gray:#E2E8F0;--muted:#E2E8F0;--border:#64748B;}
+  :focus-visible{outline:3px solid var(--primary)!important;outline-offset:2px;}
 }
 
 /* 💎 TitlePill — premium glass pill: shimmer sweep + hover glow + lift.
@@ -219,4 +255,14 @@ h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
   *,*::before,*::after{box-shadow:none!important;text-shadow:none!important;}
   a{color:inherit!important;text-decoration:none!important;}
   img{max-width:100%!important;}
+}
+
+/* Reduce Transparency (prefers-reduced-transparency:reduce) on karne
+   par bhi backdrop-blur wale hisse (hero countdown chip, account
+   sticky header/stat chip) dhundhle-pardarshi hi aate the — setting
+   ka site par koi asar hi nahi padta tha. Ab us mode mein blur band
+   hai; chip/header ka apna background waisa hi rehta hai isliye text
+   saaf padhta hai. Aam mode mein dikhna bilkul waisa hi. */
+@media (prefers-reduced-transparency:reduce){
+  *,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
 }

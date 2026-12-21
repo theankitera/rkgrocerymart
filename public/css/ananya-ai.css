@@ -496,7 +496,10 @@
   background-image: url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.02'%3E%3Cpath d='M50 50c0-5.523 4.477-10 10-10s10 4.477 10 10-4.477 10-10 10c0 5.523-4.477 10-10 10s-10-4.477-10-10 4.477-10 10-10zM10 10c0-5.523 4.477-10 10-10s10 4.477 10 10-4.477 10-10 10c0 5.523-4.477 10-10 10S0 25.523 0 20s4.477-10 10-10z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
 }
 
-/* scrollbar */
+/* scrollbar — Firefox webkit rule nahi padhta, wahan chat/FAQ/info
+   panel mein moti default scrollbar aati thi; scrollbar-width/color
+   se wahi patli wali milegi jo Chrome mein hai. */
+.ananya-messages,.ananya-faq-list,.ananya-info-panel{scrollbar-width:thin;scrollbar-color:var(--an-surface2) transparent;}
 .ananya-messages::-webkit-scrollbar { width: 4px; }
 .ananya-messages::-webkit-scrollbar-thumb {
   background: rgba(0,0,0,0.15);
@@ -1273,4 +1276,26 @@
   #ananya-trigger:focus-visible,#ananya-widget button:focus-visible,
   #ananya-widget a:focus-visible,#ananya-widget [role="button"]:focus-visible,
   .ananya-input:focus-visible{outline:2px solid Highlight;outline-offset:2px;}
+}
+
+/* Zyada contrast (prefers-contrast:more, forced-colors se alag)
+   maangne par bhi assistant ka halka text (--an-text-2/3) aur
+   feeki kinari (--an-border, sirf 7-8% kaala/safed) waisi hi aati
+   thi — setting ka koi asar nahi padta tha. Ab us mode mein halka
+   text gehra (dark theme mein aur safed), kinari pakki aur
+   keyboard focus 3px hai. Aam mode mein dikhna bilkul waisa hi. */
+@media (prefers-contrast:more){
+  :root{--an-text-2:#374151;--an-text-3:#4B5563;--an-border:rgba(0,0,0,0.35);--an-input-border:#9CA3AF;}
+  [data-ananya-theme="dark"]{--an-text-2:#E5E5EA;--an-text-3:#C7C7CC;--an-border:rgba(255,255,255,0.4);--an-input-border:#8E8E93;}
+  #ananya-trigger:focus-visible,#ananya-widget button:focus-visible,
+  #ananya-widget a:focus-visible,#ananya-widget [role="button"]:focus-visible,
+  .ananya-input:focus-visible{outline:3px solid var(--an-primary-dark);outline-offset:2px;}
+}
+
+/* Reduce Transparency on karne par bhi assistant ke gol button/avatar
+   par backdrop blur chalta rehta tha — setting ka koi asar nahi
+   padta tha. Ab us mode mein blur band hai, rang waisa hi rehta hai.
+   Aam mode mein dikhna bilkul waisa hi. */
+@media (prefers-reduced-transparency:reduce){
+  #ananya-trigger,#ananya-widget *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
 }

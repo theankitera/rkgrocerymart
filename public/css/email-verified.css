@@ -1,6 +1,23 @@
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 /* iPhone landscape mein text apne aap na phoole + tap par neeli/grey chamak na aaye — home/account/auth wala hi rule. */
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;}
+/* Ye page hamesha light design mein hai, lekin color-scheme set nahi
+   tha — phone ka browser auto-dark safed card ko zabardasti gehra kar
+   sakta tha. Home/account/support par ye pehle se hai; yahan light
+   pakka kar diya. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;color-scheme:light;}
+/* Scrollbar patli aur theme wali har browser mein: home par sirf
+   Chrome/Safari (webkit) wali 5px grey thi — Firefox mein moti default
+   scrollbar aati thi, aur account/auth/support/offline/email-verified
+   par scrollbar styling thi hi nahi isliye wahan Chrome mein bhi moti
+   default dikhti thi. Ab webkit + Firefox (scrollbar-width/color)
+   dono par wahi patli grey hai, dark theme mein wahi gehri wali jo
+   home par pehle se thi. Mobile par home ki scrollbar chhupi rehti
+   hai (neeche wala media rule baad mein hai, wahi jeet-ta hai) aur
+   horizontal rails ki scrollbar-hide class bhi isse upar hai. */
+*{scrollbar-width:thin;scrollbar-color:#ccc #f1f1f1;}
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:#f1f1f1;}
+::-webkit-scrollbar-thumb{background:#ccc;border-radius:3px;}
 /* Text select par browser ki neeli highlight ki jagah brand laal halki highlight — palette se bahar ka neela khalta tha; text ka rang waisa hi rehta hai isliye light/dark dono mein padhna aasan. */
 ::selection{background:rgba(211,47,47,.25);}
 ::-moz-selection{background:rgba(211,47,47,.25);}
@@ -48,4 +65,14 @@ footer span{font-weight:700;color:var(--green);}
 @media (forced-colors:active){
   .btn-primary,.btn-secondary{border:1px solid ButtonText;}
   .btn-primary:focus-visible,.btn-secondary:focus-visible{outline:2px solid Highlight;outline-offset:2px;}
+}
+/* Zyada contrast (prefers-contrast:more, forced-colors se alag)
+   maangne par bhi halka --text-soft/--text-mid text aur secondary
+   button ki feeki kinari waisi hi aati thi — setting ka koi asar
+   nahi padta tha. Ab us mode mein halka text gehra, kinari pakki
+   aur keyboard focus 3px hai. Aam mode mein dikhna waisa hi. */
+@media (prefers-contrast:more){
+  :root{--text-mid:#374151;--text-soft:#4B5563;}
+  .btn-secondary{border-color:#9CA3AF;}
+  .btn-primary:focus-visible,.btn-secondary:focus-visible{outline:3px solid var(--green-dark);outline-offset:2px;}
 }

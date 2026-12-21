@@ -23,7 +23,7 @@
 <!-- Supabase preconnect (crossorigin: API fetch CORS mode mein jaata hai) —
      login/session ki pehli call par DNS+TLS ka intezaar bache. -->
 <link rel="preconnect" href="https://fheewnarnocdzcvvshrj.supabase.co" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
 <script>
 (function(){
   window.__RK_CONFIG__={
@@ -35,6 +35,22 @@
 <script src="/js/favicon.js"></script>
 </head>
 <body>
+<!-- JavaScript band/block ho to ye page sirf khaali div hai — customer ko
+     khaali safed page dikhta tha, koi sandesh ya madad ka rasta nahi.
+     Noscript card offline/404 jaisa self-contained hai (inline style,
+     CSP style-src unsafe-inline pehle se hai); JS chalne par ye
+     dikhta hi nahi. -->
+<noscript>
+  <div style="min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:#F4F6F8;color:#102027;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Inter,Arial,sans-serif;padding:24px;text-align:center;box-sizing:border-box">
+    <main style="max-width:380px;width:100%;background:#fff;border-radius:20px;padding:32px 24px;box-shadow:0 8px 28px rgba(16,32,39,.08);box-sizing:border-box">
+      <div aria-hidden="true" style="width:84px;height:84px;margin:0 auto 18px;border-radius:22px;background:#D32F2F;display:flex;align-items:center;justify-content:center;font-size:2.4rem">&#128722;</div>
+      <p style="font-size:.8rem;font-weight:700;letter-spacing:.14em;color:#C2185B;margin:0 0 6px">RK GROCERY MART</p>
+      <h1 style="font-size:1.3rem;font-weight:800;margin:0 0 8px">JavaScript Chalu Karein</h1>
+      <p style="color:#5B6B73;font-size:.92rem;line-height:1.55;margin:0 0 22px">Dukaan chalane ke liye browser mein JavaScript chalu hona zaroori hai. Browser settings mein JavaScript on karke page phir se kholein.</p>
+      <a href="/support.html" style="display:block;background:#D32F2F;color:#fff;text-decoration:none;border-radius:12px;padding:13px 22px;font-size:.95rem;font-weight:700">Madad Ke Liye Help &amp; Support</a>
+    </main>
+  </div>
+</noscript>
 <div id="auth-root"></div>
 <script type="module" src="/src/pages/auth/signup-main.jsx"></script>
 <script src="/pwa.js?v=1"></script>
