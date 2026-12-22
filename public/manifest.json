@@ -96,6 +96,30 @@
       ]
     },
     {
+      "name": "Orders",
+      "short_name": "Orders",
+      "description": "Apne orders dekhen",
+      "url": "/account.html?tab=orders",
+      "icons": [
+        {
+          "src": "icons/icon-96.png",
+          "sizes": "96x96"
+        }
+      ]
+    },
+    {
+      "name": "Support",
+      "short_name": "Support",
+      "description": "Madad ke liye support kholen",
+      "url": "/support.html",
+      "icons": [
+        {
+          "src": "icons/icon-96.png",
+          "sizes": "96x96"
+        }
+      ]
+    },
+    {
       "name": "Login",
       "short_name": "Login",
       "description": "Account me login karen",

@@ -3,10 +3,18 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<meta name="format-detection" content="telephone=no"/>
 <title>Offline — RK Grocery Mart</title>
 <meta name="description" content="RK Grocery Mart — aap offline hain. Internet aate hi site wapas chalegi."/>
 <meta name="robots" content="noindex"/>
 <meta name="theme-color" content="#D32F2F"/>
+<!-- Favicon yahan tha hi nahi (404 par tha): net jaane par ye page khulta
+     tha to tab mein browser ka default khaali icon dikhta tha, dukaan ki
+     pehchan gayab. rk-logo.svg service-worker precache mein hai, isliye
+     offline bhi cache se icon mil jaata hai; PNG seedha visit par kaam
+     aata hai. -->
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png"/>
+<link rel="icon" type="image/svg+xml" href="/icons/rk-logo.svg"/>
 <style>
   /* Self-contained on purpose: no Google Fonts / CDN links here. This file
      must render correctly with zero network, so it only uses system fonts

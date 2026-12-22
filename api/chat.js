@@ -665,13 +665,24 @@ async function fetchUserOrders(userId, orderNumber) {
 }
 
 function formatOrderLine(o) {
-  const date = new Date(o.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  // Taareekh IST mein: ye function Vercel server (UTC) par chalta hai,
+  // isliye bina timeZone ke raat 12–5:30 IST ke beech diya order
+  // assistant ko pichle din ka dikhta tha, jabki account page wahi
+  // order Asia/Kolkata se sahi din dikhata hai — customer ko do
+  // alag taareekh milti thi. Upar "aaj ki taareekh" pehle se IST
+  // mein hai, sirf order wali line bachi thi. created_at khaali/
+  // galat ho to "Invalid Date"/1970 bolne ke bajaye taareekh hi
+  // mat dikhao.
+  const dt = o.created_at ? new Date(o.created_at) : null;
+  const date = (dt && !Number.isNaN(dt.getTime()))
+    ? dt.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' })
+    : '';
   const statusLabel = {
     pending: 'Pending ⏳', confirmed: 'Confirmed ✅', packed: 'Pack ho gaya 📦',
     out_for_delivery: 'Out for Delivery 🚚', delivered: 'Delivered ✅', cancelled: 'Cancelled ❌',
     returned: 'Wapas (return) ↩️', pending_payment: 'Payment baaki ⏳',
   }[o.status] || o.status;
-  return `• Order #${o.order_number} (${date}) — ${statusLabel}\n  ₹${o.final_amount} · ${o.payment_method.toUpperCase()} (${o.payment_status})`;
+  return `• Order #${o.order_number}${date ? ` (${date})` : ''} — ${statusLabel}\n  ₹${o.final_amount} · ${o.payment_method.toUpperCase()} (${o.payment_status})`;
 }
 
 function buildOrdersDataBlock(userId, orders, orderNumberAsked) {

@@ -38,11 +38,20 @@ const OFFLINE_URL = "/offline.html";
 const SUPABASE_URL = "https://fheewnarnocdzcvvshrj.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_u5a41INjYZJ81r7QGCiLaQ_B3PxsTm9";
 
+// offline.html jo kuch load karta hai woh sab yahan hona chahiye —
+// pwa.js (update/install banner) aur favicon-32 pehle precache mein
+// the hi nahi, isliye pehli baar aaya customer net jaane par offline
+// page par bina banner aur bina tab-icon ke reh jaata tha (doosri
+// baar wale ke paas stale-while-revalidate se cache ho jaata tha).
+// pwa.js ka URL page par "/pwa.js?v=1" hai aur caches.match query
+// samet milata hai, isliye precache mein bhi wahi poora URL hai.
 const PRECACHE_URLS = [
   "/offline.html",
   "/manifest.json",
   "/css/auth.css",
   "/pwa.css",
+  "/pwa.js?v=1",
+  "/icons/favicon-32.png",
   "/icons/app-logo.png",
   "/icons/icon-192.png",
   "/icons/icon-512.png",

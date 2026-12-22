@@ -49,11 +49,29 @@
       } catch (e) { /* ignore */ }
     }
 
+    // Referrer poora ka poora database mein jaata tha: jis site se
+    // customer aaya, uske URL ki query-string (search shabd, campaign
+    // code, kabhi-kabhi token jaisi cheez) bhi page_views mein save
+    // ho jaati thi, jabki Admin ko sirf source page chahiye. Ab sirf
+    // origin + path jaata hai, query/hash kat jaata hai; ajeeb
+    // referrer parse na ho to null. Lambai par bhi seema hai taaki
+    // vishaal URL database mein na ghuse.
+    function safeReferrer() {
+      try {
+        if (!document.referrer) return null;
+        var u = new URL(document.referrer);
+        var base = (u.protocol === 'http:' || u.protocol === 'https:')
+          ? u.origin
+          : u.protocol + '//' + u.host;
+        return (base + u.pathname).slice(0, 500);
+      } catch (e) { return null; }
+    }
+
     // ── Insert page view (fire-and-forget) ─────────────────────────────
     var payload = {
       visitor_id: visitorId,
       path: location.pathname,
-      referrer: document.referrer || null,
+      referrer: safeReferrer(),
     };
     var url = cfg.supabaseUrl.replace(/\/$/, '') + '/rest/v1/page_views';
     fetch(url, {

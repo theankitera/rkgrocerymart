@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"/>
+<meta name="format-detection" content="telephone=no"/>
 <title>Help &amp; Support — RK Grocery Mart</title>
 <meta name="description" content="RK Grocery Mart Help &amp; Support — RK Mart Assistant se poochhein ya WhatsApp/call par sampark karein. Delivery, payment aur refund ke sawaal."/>
 <link rel="canonical" href="https://rkgrocerymart.vercel.app/support.html"/>
@@ -262,6 +263,15 @@ window.__RK_CONFIG__={
 };
 </script>
 <script src="/js/favicon.js"></script>
+<!-- Structured data: ye site ka dusra index hone wala page hai (canonical/OG
+     pehle se hai) lekin JSON-LD sirf home par tha, isliye search engine ko
+     ye page dukaan se juda ContactPage hai ye pakka pata nahi chalta tha.
+     Home wale Organization @id se hi joda hai. Phone/hours yahan jaan-boojh
+     kar nahi likhe — woh Admin/Supabase settings se aate hain, hardcode
+     karne par purana number search mein chipak sakta hai. -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"ContactPage","@id":"https://rkgrocerymart.vercel.app/support.html#contactpage","name":"Help & Support — RK Grocery Mart","url":"https://rkgrocerymart.vercel.app/support.html","inLanguage":"hi-IN","description":"RK Grocery Mart Help & Support — RK Mart Assistant se poochhein ya WhatsApp/call par sampark karein. Delivery, payment aur refund ke sawaal.","isPartOf":{"@id":"https://rkgrocerymart.vercel.app/#website"},"about":{"@id":"https://rkgrocerymart.vercel.app/#organization"}}
+</script>
 </head>
 <body>
   <a href="#main-content" class="sp-skip-link">Seedha main content par jayein</a>
