@@ -952,20 +952,20 @@ function AddressesTab({ state, setState, showToast }) {
                 dikhai dene wale "Label" se alag tha — voice-control
                 se "Label" bolkar field chuna nahi ja sakta tha. */}
             <label className={labelCls} htmlFor="acc-addr-label" style={{color:'var(--gray)'}}>Label</label>
-            <input id="acc-addr-label" className={inputCls} style={inputStyle} name="address-label" autoComplete="off" enterKeyHint="next" placeholder="e.g. Home / Office" readOnly={addrBusy} value={f.label||''} onChange={e=>upd({label:e.target.value})}/>
+            <input id="acc-addr-label" maxLength={40} className={inputCls} style={inputStyle} name="address-label" autoComplete="off" enterKeyHint="next" placeholder="e.g. Home / Office" readOnly={addrBusy} value={f.label||''} onChange={e=>upd({label:e.target.value})}/>
           </div>
           <div className="mb-3">
             <label className={labelCls} htmlFor="acc-addr-line1" style={{color:'var(--gray)'}}>Address Line 1 *</label>
-            <input id="acc-addr-line1" className={inputCls} style={inputStyle} name="address-line1" autoComplete="address-line1" enterKeyHint="next" placeholder="House no., Street name" readOnly={addrBusy} value={f.line1||''} aria-invalid={addrErrField==='line1'?true:undefined} aria-describedby={addrErrField==='line1'?'acc-addr-form-error':undefined} onChange={e=>{upd({line1:e.target.value});if(addrErrField==='line1')setAddrErrField('');}} required/>
+            <input id="acc-addr-line1" maxLength={200} className={inputCls} style={inputStyle} name="address-line1" autoComplete="address-line1" enterKeyHint="next" placeholder="House no., Street name" readOnly={addrBusy} value={f.line1||''} aria-invalid={addrErrField==='line1'?true:undefined} aria-describedby={addrErrField==='line1'?'acc-addr-form-error':undefined} onChange={e=>{upd({line1:e.target.value});if(addrErrField==='line1')setAddrErrField('');}} required/>
           </div>
           <div className="mb-3">
             <label className={labelCls} htmlFor="acc-addr-line2" style={{color:'var(--gray)'}}>Address Line 2 (Landmark) *</label>
-            <input id="acc-addr-line2" className={inputCls} style={inputStyle} name="address-line2" autoComplete="address-line2" enterKeyHint="next" placeholder="Mohalla, Landmark" readOnly={addrBusy} value={f.line2||''} aria-invalid={addrErrField==='line2'?true:undefined} aria-describedby={addrErrField==='line2'?'acc-addr-form-error':undefined} onChange={e=>{upd({line2:e.target.value});if(addrErrField==='line2')setAddrErrField('');}} required/>
+            <input id="acc-addr-line2" maxLength={200} className={inputCls} style={inputStyle} name="address-line2" autoComplete="address-line2" enterKeyHint="next" placeholder="Mohalla, Landmark" readOnly={addrBusy} value={f.line2||''} aria-invalid={addrErrField==='line2'?true:undefined} aria-describedby={addrErrField==='line2'?'acc-addr-form-error':undefined} onChange={e=>{upd({line2:e.target.value});if(addrErrField==='line2')setAddrErrField('');}} required/>
           </div>
           <div className="grid grid-cols-2 gap-2.5 mb-3">
             <div>
               <label className={labelCls} htmlFor="acc-addr-city" style={{color:'var(--gray)'}}>City *</label>
-              <input id="acc-addr-city" className={inputCls} style={inputStyle} name="city" autoComplete="address-level2" enterKeyHint="next" autoCapitalize="words" readOnly={addrBusy} value={f.city||''} aria-invalid={addrErrField==='city'?true:undefined} aria-describedby={addrErrField==='city'?'acc-addr-form-error':undefined} onChange={e=>{upd({city:e.target.value});if(addrErrField==='city')setAddrErrField('');}} required/>
+              <input id="acc-addr-city" maxLength={60} className={inputCls} style={inputStyle} name="city" autoComplete="address-level2" enterKeyHint="next" autoCapitalize="words" readOnly={addrBusy} value={f.city||''} aria-invalid={addrErrField==='city'?true:undefined} aria-describedby={addrErrField==='city'?'acc-addr-form-error':undefined} onChange={e=>{upd({city:e.target.value});if(addrErrField==='city')setAddrErrField('');}} required/>
             </div>
             <div>
               <label className={labelCls} htmlFor="acc-addr-pin" style={{color:'var(--gray)'}}>Pincode *</label>
@@ -1112,7 +1112,7 @@ function ProfileTab({ state, setState, showToast }) {
 
       <div className="mb-3">
         <label className={labelCls} htmlFor="acc-profile-name" style={{color:'var(--gray)'}}>Full Name *</label>
-        <input id="acc-profile-name" className={inputCls} style={inputStyle} name="name" autoComplete="name" enterKeyHint="next" autoCapitalize="words" readOnly={saving} value={name} aria-invalid={errField==='name'?true:undefined} aria-describedby={errField==='name'?'acc-profile-name-error':undefined} onChange={e=>{setName(e.target.value);if(errField==='name')setErrField('');}} placeholder="Aapka naam" required/>
+        <input id="acc-profile-name" maxLength={80} className={inputCls} style={inputStyle} name="name" autoComplete="name" enterKeyHint="next" autoCapitalize="words" readOnly={saving} value={name} aria-invalid={errField==='name'?true:undefined} aria-describedby={errField==='name'?'acc-profile-name-error':undefined} onChange={e=>{setName(e.target.value);if(errField==='name')setErrField('');}} placeholder="Aapka naam" required/>
         {errField==='name'&&<div id="acc-profile-name-error" className="text-[11px] font-poppins font-semibold mt-1" style={{color:'var(--red)'}} role="alert"><span aria-hidden="true">⚠️</span> {name.trim()?'Sahi naam daalein — sirf ank/symbol nahi chalega':'Naam zaroori hai'}</div>}
       </div>
       <div className="mb-3">
@@ -1942,6 +1942,15 @@ export default function AccountPage() {
   const urlTab = new URLSearchParams(window.location.search).get('tab');
   const VALID  = TABS.map(t=>t.id);
   const [activeTab, setActiveTab] = useState(VALID.includes(urlTab)?urlTab:'overview');
+  // Browser tab ka title account tab ke saath badle (home wala hi niyam):
+  // pehle Orders/Addresses/Wishlist sab par ek hi 'My Account' title
+  // rehta tha, isliye kai tab khule hon to kaun sa tab kya hai pata nahi
+  // chalta tha aur screen reader bhi tab badalne par purana naam sunata
+  // tha. Overview par asal static title waisa hi rehta hai.
+  useEffect(()=>{
+    const label=TABS.find(t=>t.id===activeTab)?.label;
+    document.title=(!label||activeTab==='overview')?'My Account — RK Grocery Mart':`${label} — RK Grocery Mart`;
+  },[activeTab]);
   // Price-alert double-tap guard (per-product ref Set): bina iske tez
   // doosra tap purani has value par doosra insert/delete bhejta tha —
   // on ke turant baad off wala tap bhi insert bhej kar alert ON chhod deta tha.
@@ -2142,14 +2151,14 @@ export default function AccountPage() {
        khaali page sunta tha — loading text announce hi nahi hota tha
        (load-fail par role=alert pehle se tha, loading reh gaya tha).
        Spinner sajawati hai, aria-hidden. */
-    <div className="flex flex-col items-center justify-center gap-3.5" style={{minHeight:'100vh', background:'var(--page-bg)'}} role="status" aria-live="polite">
+    <div className="flex flex-col items-center justify-center gap-3.5 rk-min-h-screen" style={{background:'var(--page-bg)'}} role="status" aria-live="polite">
       <div className="w-12 h-12 rounded-full animate-spin" style={{border:'4px solid var(--primary-light)', borderTopColor:'var(--primary)'}} aria-hidden="true"/>
       <div className="text-sm font-semibold font-poppins" style={{color:'var(--muted)'}}>Loading your account…</div>
     </div>
   );
 
   if (loadFailed) return (
-    <div className="flex flex-col items-center justify-center gap-3.5 px-6 text-center" style={{minHeight:'100vh', background:'var(--page-bg)'}} role="alert">
+    <div className="flex flex-col items-center justify-center gap-3.5 px-6 text-center rk-min-h-screen" style={{background:'var(--page-bg)'}} role="alert">
       <div className="text-4xl" aria-hidden="true">⚠️</div>
       <div className="text-sm font-semibold font-poppins" style={{color:'var(--dark)'}}>Account load nahi hua — internet check karke dobara try karein.</div>
       <button onClick={()=>window.location.reload()} className="text-white text-sm font-bold font-poppins rounded-full px-5 py-2.5 min-h-11" style={{background:'var(--primary)'}}>Dobara try karein</button>
@@ -2205,15 +2214,17 @@ export default function AccountPage() {
   const loyalty = loyaltyLevel(deliveredCount);
 
   return (
-    <div style={{background:'var(--page-bg)', minHeight:'100vh'}}>
+    <div className="rk-min-h-screen" style={{background:'var(--page-bg)'}}>
       {/* A11y skip link (home jaisa): keyboard/screen-reader user ko har
           baar topnav + hero + saare tab buttons Tab karke paar na karna
           pade — pehla Tab seedha main content par le jaata hai.
           .rk-skip-link CSS tailwind.css mein hai (account page wahi
           import karta hai). */}
       <a href="#main-content" className="rk-skip-link">Seedha main content par jayein</a>
-      {/* Topnav */}
-      <div className="sticky top-0 z-[200] flex items-center gap-2.5 px-4 h-[58px] backdrop-blur-md" style={{background:'var(--card-bg)', borderBottom:'1px solid var(--border)', opacity:0.98}}>
+      {/* Topnav — data-rk-header: pwa.js install banner ko is sticky
+          topnav ke theek neeche rakhta hai (home/support par <header>
+          element se naap mil jaata hai, yahan topnav div hai). */}
+      <div data-rk-header="true" className="sticky top-0 z-[200] flex items-center gap-2.5 px-4 h-[58px] backdrop-blur-md" style={{background:'var(--card-bg)', borderBottom:'1px solid var(--border)', opacity:0.98}}>
         <button onClick={()=>window.location.href='index.html'} aria-label="Back" className="relative w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 after:absolute after:content-[''] after:-inset-1" style={{background:'var(--light)', border:'1.5px solid var(--border)', color:'var(--gray)'}}>
           <ChevronLeft aria-hidden="true" size={18}/>
         </button>

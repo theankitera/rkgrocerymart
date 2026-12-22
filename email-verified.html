@@ -16,6 +16,11 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png"/>
   <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png"/>
   <link rel="shortcut icon" href="/icons/favicon.ico"/><link rel="icon" type="image/svg+xml" href="/icons/rk-logo.svg"/>
+  <!-- Supabase preconnect (crossorigin: API fetch CORS mode mein jaata hai) —
+       favicon.js page khulte hi shop_settings padhta hai; baaki sab page par
+       ye preconnect pehle se tha, sirf yahan bacha tha, isliye us pehli call
+       par DNS+TLS ka poora intezaar padta tha. -->
+  <link rel="preconnect" href="https://fheewnarnocdzcvvshrj.supabase.co" crossorigin>
   <link rel="stylesheet" href="/pwa.css"/>
   <link rel="stylesheet" href="/css/email-verified.css"/>
 <script>

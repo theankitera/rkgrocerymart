@@ -1143,7 +1143,7 @@ function Newsletter({showToast}){
             keyboard customer ko page ke upar se Tab phir shuru karna padta
             tha. readOnly likhna rokta hai lekin focus bana rehta hai;
             double-submit guard busyRef mein pehle se hai. */}
-        <input id="newsletter-email" type="email" name="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="email" enterKeyHint="send" value={email} readOnly={busy} aria-busy={busy||undefined} onChange={e=>{setEmail(e.target.value);if(err)setErr('');}} placeholder="aapka@email.com" aria-label="Newsletter email" aria-invalid={err?true:undefined} aria-describedby={err?'newsletter-email-error':undefined}
+        <input id="newsletter-email" maxLength={254} type="email" name="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="email" enterKeyHint="send" value={email} readOnly={busy} aria-busy={busy||undefined} onChange={e=>{setEmail(e.target.value);if(err)setErr('');}} placeholder="aapka@email.com" aria-label="Newsletter email" aria-invalid={err?true:undefined} aria-describedby={err?'newsletter-email-error':undefined}
           className={`flex-1 rounded-xl px-4 py-3 text-sm font-poppins outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${busy?'opacity-60':''}`}
           style={{border:'1.5px solid var(--border)',background:'var(--card-bg)',color:'var(--dark)'}}/>
         <button type="submit" aria-disabled={busy} className={`text-white font-bold font-poppins text-sm rounded-xl px-5 py-3 flex items-center justify-center gap-2 ${busy?'opacity-60 cursor-not-allowed':''}`}
@@ -2821,8 +2821,9 @@ export default function App(){
 
   // DesktopShop → hoisted to module level (Module 13).
 
+  // rk-min-h-screen (tailwind.css): mobile address bar ke saath asal height, purane browser par 100vh fallback.
   return(
-    <div style={{background:'var(--page-bg)',minHeight:'100vh'}}>
+    <div className="rk-min-h-screen" style={{background:'var(--page-bg)'}}>
       {/* A11y skip link: keyboard/screen-reader user Tab dabate hi header
           paar karke seedha main content par ja sake (sirf focus par dikhta
           hai, .rk-skip-link CSS tailwind.css mein hai). */}
@@ -2860,7 +2861,7 @@ export default function App(){
               <div className="search-box w-full flex items-center gap-3 rounded-2xl p-2.5 focus-within:ring-2 focus-within:ring-[var(--primary)]"
                 style={{background:'var(--light)',border:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))',opacity:searchDisabled?0.5:1}}>
                 <Search aria-hidden="true" size={18} style={{color:'var(--gray)'}} className="flex-shrink-0"/>
-                <input type="search" ref={desktopSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" aria-keyshortcuts="Control+K Meta+K" title="Search (Ctrl+K)" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
+                <input type="search" maxLength={100} ref={desktopSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" aria-keyshortcuts="Control+K Meta+K" title="Search (Ctrl+K)" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
                   spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
                   onClick={()=>{if(searchDisabled)showToast('Pehle yeh kaam poora karein 🙏');}}
                   onKeyDown={e=>{if(e.key==='Escape'&&search&&!searchDisabled){e.preventDefault();clearSearch(desktopSearchRef);}}}
@@ -2909,7 +2910,7 @@ export default function App(){
             <div className="search-box w-full flex items-center gap-3 rounded-2xl p-3 focus-within:ring-2 focus-within:ring-[var(--primary)]"
               style={{background:'var(--light)',border:'1.5px solid color-mix(in srgb,var(--dark) 38%,var(--border))',opacity:searchDisabled?0.5:1}}>
               <Search aria-hidden="true" size={16} style={{color:'var(--gray)'}} className="flex-shrink-0"/>
-              <input type="search" ref={mobileSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" aria-keyshortcuts="Control+K Meta+K" title="Search (Ctrl+K)" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
+              <input type="search" maxLength={100} ref={mobileSearchRef} name="search" enterKeyHint="search" aria-label="Products search karein" aria-keyshortcuts="Control+K Meta+K" title="Search (Ctrl+K)" placeholder="Search groceries, snacks, dairy..." value={search} readOnly={searchDisabled}
                 spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
                 onClick={()=>{if(searchDisabled)showToast('Pehle yeh kaam poora karein 🙏');}}
                 onKeyDown={e=>{if(e.key==='Escape'&&search&&!searchDisabled){e.preventDefault();clearSearch(mobileSearchRef);}}}

@@ -124,7 +124,9 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 
 body {
   font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+  /* dvh: mobile address bar ke saath asal height (sirf 100vh par card neeche kata/uchhalta tha). */
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--dark);
   color: var(--text);
   overflow-x: hidden;
@@ -204,6 +206,7 @@ h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
   position: relative;
   z-index: 1;
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -478,7 +481,8 @@ h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
   z-index: 1;
 }
 
-.pass-toggle:hover { color: var(--gray); }
+/* Hover sirf asal mouse/trackpad par: mobile tap par Chrome :hover ko aakhri tap hue element par chipka deta hai, isliye ye hover niyam @media (hover:hover) ke andar hain — touch par chipka hover nahi, mouse par bilkul waisa hi. */
+@media (hover:hover){.pass-toggle:hover { color: var(--gray); }}
 
 /* Password strength */
 .strength-bar-wrap {
@@ -533,7 +537,7 @@ h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
   text-decoration: none;
 }
 
-.check-label a:hover { text-decoration: underline; }
+@media (hover:hover){.check-label a:hover { text-decoration: underline; }}
 
 /* ── DIVIDER ──────────────────────────────────── */
 .divider {
@@ -582,12 +586,12 @@ h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
   min-height: 44px;
 }
 
-.social-btn:hover {
+@media (hover:hover){.social-btn:hover {
   background: #F7FAFC;
   border-color: #C0CEDE;
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-}
+}}
 
 .social-icon { font-size: 1.1rem; line-height: 1; }
 
@@ -631,8 +635,8 @@ h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
   transition: opacity 0.2s;
 }
 
-.submit-btn:hover:not(:disabled)::after { opacity: 1; }
-.submit-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(211,47,47,0.5); }
+@media (hover:hover){.submit-btn:hover:not(:disabled)::after { opacity: 1; }}
+@media (hover:hover){.submit-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(211,47,47,0.5); }}
 .submit-btn:active:not(:disabled) { transform: translateY(0); }
 .submit-btn:disabled { opacity: 0.75; cursor: not-allowed; }
 
@@ -690,7 +694,7 @@ h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
   text-decoration: none;
 }
 
-.bottom-link a:hover { text-decoration: underline; }
+@media (hover:hover){.bottom-link a:hover { text-decoration: underline; }}
 
 /* ── FEATURES ROW ─────────────────────────────── */
 .features-row {
@@ -730,7 +734,7 @@ h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
   text-decoration: none;
 }
 
-.forgot-link a:hover { text-decoration: underline; }
+@media (hover:hover){.forgot-link a:hover { text-decoration: underline; }}
 
 /* ── EMAIL SENT STATE ─────────────────────────── */
 .email-sent-wrap {
@@ -783,7 +787,7 @@ h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
   margin-top: 10px;
 }
 
-.back-link:hover { text-decoration: underline; }
+@media (hover:hover){.back-link:hover { text-decoration: underline; }}
 
 /* ── FIELD ROW (2 columns) ───────────────────── */
 .field-row {

@@ -56,7 +56,8 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:#3A4A5E;}
 input,textarea{caret-color:var(--primary);}
 input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus,textarea:-webkit-autofill,select:-webkit-autofill{-webkit-text-fill-color:var(--text);caret-color:var(--primary);transition:background-color 9999s ease-in-out 0s;}
 
-body{font-family:'Poppins',system-ui,sans-serif;background:#F0F4F8;color:var(--text);min-height:100vh;overflow-x:hidden;}
+/* dvh: mobile address bar ke saath asal height, sirf 100vh par neeche kata/uchhalta tha. */
+body{font-family:'Poppins',system-ui,sans-serif;background:#F0F4F8;color:var(--text);min-height:100vh;min-height:100dvh;overflow-x:hidden;}
 
 button{cursor:pointer;border:none;outline:none;font-family:inherit;}
 
@@ -111,7 +112,8 @@ a{text-decoration:none;color:inherit;}
 
 .btn-primary{width:100%;padding:13px;background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:#fff;border-radius:var(--radius);font-weight:800;font-size:.88rem;border:none;cursor:pointer;box-shadow:var(--shadow-primary);transition:all .2s;display:flex;align-items:center;justify-content:center;gap:6px;}
 
-.btn-primary:hover{transform:translateY(-1px);box-shadow:0 6px 24px rgba(211,47,47,0.35);}
+/* Hover sirf asal mouse/trackpad par: mobile tap par Chrome :hover ko aakhri tap hue element par chipka deta hai, isliye ye hover niyam @media (hover:hover) ke andar hain — touch par chipka hover nahi, mouse par bilkul waisa hi. */
+@media (hover:hover){.btn-primary:hover{transform:translateY(-1px);box-shadow:0 6px 24px rgba(211,47,47,0.35);}}
 
 .btn-primary:active{transform:translateY(0);}
 
@@ -119,7 +121,7 @@ a{text-decoration:none;color:inherit;}
 
 .btn-secondary{width:100%;padding:12px;background:var(--light);color:var(--gray);border-radius:var(--radius);font-weight:700;font-size:.88rem;border:1.5px solid var(--border);cursor:pointer;transition:all .2s;}
 
-.btn-secondary:hover{border-color:var(--gray);}
+@media (hover:hover){.btn-secondary:hover{border-color:var(--gray);}}
 
 .toggle{width:46px;height:26px;background:#CBD5E1;border-radius:13px;position:relative;cursor:pointer;transition:background .3s;flex-shrink:0;}
 
@@ -154,7 +156,7 @@ a{text-decoration:none;color:inherit;}
 
 @media(min-width:768px){.bottom-nav{display:none;}}
 
-#loadingPage{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100vh - 58px);gap:14px;}
+#loadingPage{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100vh - 58px);min-height:calc(100dvh - 58px);gap:14px;}
 
 @keyframes spin{to{transform:rotate(360deg)}}
 

@@ -539,7 +539,14 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
               {/* readOnly (disabled nahi): bhejte samay badlav ab bhi rukta
                   hai, lekin keyboard focus textarea par bana rehta hai —
                   disabled hone par focus body par gir jaata tha. */}
-              <textarea value={rvComment} readOnly={rvSending} aria-busy={rvSending} onChange={e=>{setRvComment(e.target.value);if(rvMsg)setRvMsg(null);}} rows={2} name="review" aria-label="Apna review likhein" aria-describedby="review-comment-hint"
+              {/* maxLength 1000: pehle lambai ki koi seema nahi thi — galti se
+                  poora page/lafz paste ho jaaye to wohi vishaal text seedha
+                  reviews table aur admin approval list mein jaata tha, aur
+                  approve hone par product page par bhi waisa hi dikhta.
+                  Assistant chat par 800 ki seema pehle se hai, review bacha
+                  tha. Seema ke paas (800+) hint mein ginti dikhti hai taaki
+                  kata hua aakhri hissa chup-chaap gayab na lage. */}
+              <textarea value={rvComment} readOnly={rvSending} aria-busy={rvSending} onChange={e=>{setRvComment(e.target.value);if(rvMsg)setRvMsg(null);}} rows={2} maxLength={1000} name="review" aria-label="Apna review likhein" aria-describedby="review-comment-hint"
                 placeholder="Product ka experience share karein…"
                 className={`w-full rounded-xl px-3 py-2.5 text-sm font-poppins outline-none resize-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${rvSending?'opacity-60':''}`}
                 style={{border:'1.5px solid var(--border)',background:'var(--card-bg)',color:'var(--dark)'}}/>
@@ -555,7 +562,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
               </button>
               {rvMsg&&<p id="review-submit-msg" role={rvMsg.ok?'status':'alert'} className="text-xs font-poppins font-semibold rounded-xl px-3 py-2.5 mt-2.5" style={rvMsg.ok?{background:'var(--primary-light)',color:'var(--primary-dark)'}:{background:'var(--tint-red-bg)',color:'var(--tint-red-text)'}}><span aria-hidden="true">{rvMsg.ok?'✅ ':'⚠️ '}</span>{rvMsg.text}</p>}
               <p id="review-comment-hint" className="text-[10px] font-poppins mt-1.5" style={{color:'var(--gray)'}}>
-                {rvComment.trim().length<3?'Kam se kam 3 akshar likhein — phir Review Bhejein button chalega. ':''}Review admin approval ke baad public dikhta hai.
+                {rvComment.trim().length<3?'Kam se kam 3 akshar likhein — phir Review Bhejein button chalega. ':''}{rvComment.length>=800?`${rvComment.length}/1000 akshar. `:''}Review admin approval ke baad public dikhta hai.
               </p>
             </div>
 

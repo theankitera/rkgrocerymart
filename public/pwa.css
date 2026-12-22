@@ -75,7 +75,8 @@ button, a, .rk-pwa-touch {
     padding: 8px 10px 8px 12px;
     gap: 8px;
     border-radius: 12px;
-    /* JS se actual .header height set hogi, fallback ~116px */
+    /* JS asal sticky header (<header> / account topnav) naap kar top set
+       karta hai; ye sirf usse pehle ka fallback hai */
     top: 116px;
   }
 }
@@ -194,4 +195,34 @@ html[data-theme="dark"] .rk-pwa-btn-ghost { color: #6B7280; }
 @media print{
   .rk-pwa-install-banner,.rk-pwa-update-banner,.rk-pwa-ios-sheet,
   .rk-pwa-skeleton{display:none!important;}
+}
+
+/* Forced-colors (Windows High Contrast) mein is file ke liye rule tha
+   hi nahi — baaki page apne button sambhaal lete the, lekin banner/
+   update-bar/iOS card ki kinari sirf gehra background + shadow thi,
+   jo us mode mein system rangon se badal jaati hai, isliye banner
+   page mein ghula hua lagta tha; email-verified par banner button
+   (border:none, ghost transparent) ki kinari bhi nahi banti thi aur
+   skeleton ka shimmer background gayab hokar khaali jagah reh jaati
+   thi. Ab us mode mein banner/card/skeleton par CanvasText kinari,
+   button par ButtonText kinari aur keyboard focus par Highlight
+   outline hai. Aam mode mein dikhna bilkul waisa hi. */
+@media (forced-colors:active){
+  .rk-pwa-install-banner,.rk-pwa-update-banner,.rk-pwa-ios-card,
+  .rk-pwa-skeleton{border:1px solid CanvasText;}
+  .rk-pwa-btn{border:1px solid ButtonText;}
+  .rk-pwa-btn:focus-visible{outline:2px solid Highlight;outline-offset:2px;}
+}
+
+/* Zyada contrast (prefers-contrast:more) maangne par bhi banner ka
+   halka sub-text aur "Baad Mein" ghost button waisa hi feeka aata
+   tha — setting ka is file par koi asar hi nahi padta tha. Ab us
+   mode mein gehre banner par woh text aur safed, dark-theme ke safed
+   banner par aur gehra hai, aur keyboard focus 3px hai. Aam mode
+   mein dikhna bilkul waisa hi. */
+@media (prefers-contrast:more){
+  .rk-pwa-install-sub,.rk-pwa-btn-ghost{color:#D1D5DB;}
+  html[data-theme="dark"] .rk-pwa-install-sub,
+  html[data-theme="dark"] .rk-pwa-btn-ghost{color:#374151;}
+  .rk-pwa-btn:focus-visible{outline:3px solid var(--rk-pwa-primary,#D32F2F);outline-offset:2px;}
 }

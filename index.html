@@ -28,7 +28,13 @@
    stylesheet is parsed so the meta exists when the extension scans the page. */
 (function(){
   try{
-    var saved=localStorage.getItem('rk_theme');
+    /* Storage alag try mein: localStorage block ho (private mode/cookie
+       band) to getItem throw karta tha aur poora block ruk jaata tha —
+       OS-dark customer ko home light khulta tha, jabki account/support
+       par ye niyam pehle se sahi tha. Ab saved na mile to OS hi faisla
+       karta hai, garbage saved value bhi ignore hoti hai. */
+    var saved=null;
+    try{ saved=localStorage.getItem('rk_theme'); }catch(e){}
     var dark=(saved==='dark')||(saved!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches);
     document.documentElement.setAttribute('data-theme',dark?'dark':'light');
     var sync=function(){
@@ -133,7 +139,8 @@ html{-webkit-text-size-adjust:100%;}
    pakka karo, aur likhne wala cursor (caret) brand laal rakho. */
 input,textarea{caret-color:var(--primary);}
 input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus,textarea:-webkit-autofill,select:-webkit-autofill{-webkit-text-fill-color:var(--text);caret-color:var(--primary);transition:background-color 9999s ease-in-out 0s;}
-body{font-family:'Poppins',sans-serif;background:#F5F5F5;color:var(--text);margin:0;min-height:100vh;overflow-x:hidden;}
+/* dvh: mobile address bar aane-jaane par asal dikhne wali height — sirf 100vh par page neeche se kata/uchhalta tha (404/noscript wala hi pattern). */
+body{font-family:'Poppins',sans-serif;background:#F5F5F5;color:var(--text);margin:0;min-height:100vh;min-height:100dvh;overflow-x:hidden;}
 button{cursor:pointer;border:none;outline:none;font-family:'Poppins',sans-serif;}
 /* Tez-tez tap (qty +/-, Add, category) par browser double-tap zoom na samjhe —
    manipulation sirf double-tap zoom band karta hai, scroll aur pinch-zoom
@@ -171,7 +178,9 @@ html[data-theme="dark"]{scrollbar-color:#3A4A5E #1A2332;}
 .ticker{background:linear-gradient(90deg,#7F1D1D,#D32F2F,#1A365D,#E53935,#B71C1C,#D32F2F);background-size:400%;animation:gradAnim 8s linear infinite;overflow:hidden;padding:7px 0;}
 @keyframes gradAnim{0%{background-position:0%}100%{background-position:400%}}
 .ticker-track{display:flex;animation:tickerScroll 25s linear infinite;white-space:nowrap;}
-.ticker:hover .ticker-track,.ticker:focus-within .ticker-track{animation-play-state:paused;}
+/* Ticker hover-pause sirf asal mouse par: mobile tap par chipka :hover ticker ko hamesha roke rakhta; keyboard focus-within wala pause sab par waisa hi. */
+.ticker:focus-within .ticker-track{animation-play-state:paused;}
+@media (hover:hover){.ticker:hover .ticker-track{animation-play-state:paused;}}
 .ticker-item{color:#fff;font-size:0.72rem;font-weight:600;padding:0 24px;letter-spacing:0.3px;}
 @keyframes tickerScroll{from{transform:translateX(0);}to{transform:translateX(-50%);}}
 .bn-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 0;cursor:pointer;color:var(--gray);transition:color 0.2s;min-height:44px;justify-content:center;}
@@ -198,7 +207,7 @@ html[data-theme="dark"]{scrollbar-color:#3A4A5E #1A2332;}
 .osi{display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:4px;}
 .place-order-btn{width:100%;padding:15px;background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:var(--on-primary);border-radius:14px;font-weight:800;font-size:1rem;box-shadow:0 6px 16px rgba(211,47,47,0.35);margin-top:16px;min-height:48px;cursor:pointer;}
 .place-order-btn:disabled{opacity:0.6;cursor:not-allowed;}
-.success-page{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;padding:24px;text-align:center;}
+.success-page{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;min-height:80dvh;padding:24px;text-align:center;}
 .success-anim{font-size:5rem;animation:successPop 0.6s cubic-bezier(0.34,1.56,0.64,1);}
 @keyframes successPop{from{transform:scale(0) rotate(-30deg);}to{transform:scale(1) rotate(0);}}
 .success-page h2{font-size:1.4rem;font-weight:900;color:var(--primary);margin:16px 0 6px;}
@@ -299,11 +308,15 @@ html[data-darkreader-inline-color],
 /* Apply saved/preferred theme BEFORE paint to avoid a light->dark flash on load.
    This does not touch any backend logic — purely cosmetic, runs once. */
 (function(){
-  try{
-    var saved=localStorage.getItem('rk_theme');
-    var theme=(saved==='dark'||saved==='light')?saved:(window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
-    document.documentElement.setAttribute('data-theme',theme);
-  }catch(e){}
+  var saved=null;
+  try{ saved=localStorage.getItem('rk_theme'); }catch(e){}
+  var theme=(saved==='dark'||saved==='light')?saved:(window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
+  document.documentElement.setAttribute('data-theme',theme);
+  /* Browser bar ka rang bhi pre-paint hi: dark load par meta laal rehta
+     tha jab tak React mount hokar effect na chalaye — account/support
+     wala hi niyam. Light mein meta waisa hi laal rehta hai; Admin
+     theme_color aane par App effect use badal deta hai. */
+  if(theme==='dark'){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#0F1521');}
 })();
 </script>
 <script src="/js/favicon.js"></script>

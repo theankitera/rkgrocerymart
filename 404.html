@@ -65,6 +65,17 @@
     .home-btn:focus-visible,.support-link:focus-visible{
       outline:2px solid Highlight;outline-offset:2px;}
   }
+  /* Zyada contrast (prefers-contrast:more) maangne par bhi halka
+     --muted text aur bina-kinari wala card waisa hi aata tha —
+     baaki page par ye rule hai, sirf 404 par bacha tha. Ab us mode
+     mein muted text gehra, card par pakki kinari aur keyboard
+     focus 3px hai. Aam mode mein dikhna bilkul waisa hi. */
+  @media (prefers-contrast:more){
+    :root{--muted:#37474F;}
+    .wrap{border:1px solid #90A4AE;}
+    .home-btn:focus-visible,.support-link:focus-visible{
+      outline:3px solid var(--primary);outline-offset:2px;}
+  }
   /* Print (Ctrl+P): card ki shadow kagaz par bekaar syahi khaati thi.
      Ab print mein background safed aur shadow band hai. Screen par
      dikhna bilkul waisa hi. */

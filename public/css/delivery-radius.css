@@ -45,12 +45,13 @@
   border-radius: inherit;
 }
 
-.rk-loc-btn:hover:not(:disabled) {
+/* Hover sirf asal mouse/trackpad par: mobile tap par Chrome :hover ko aakhri tap hue element par chipka deta hai, isliye ye hover niyam @media (hover:hover) ke andar hain — touch par chipka hover nahi, mouse par bilkul waisa hi. */
+@media (hover:hover){.rk-loc-btn:hover:not(:disabled) {
   background: var(--primary, #1BA672);
   color: #fff;
   box-shadow: 0 4px 18px rgba(27, 166, 114, 0.3);
   transform: translateY(-1px);
-}
+}}
 
 .rk-loc-btn:active:not(:disabled) {
   transform: translateY(0);
@@ -93,12 +94,12 @@
   border-color: #FED7AA;
 }
 
-.rk-loc-btn--denied:hover:not(:disabled) {
+@media (hover:hover){.rk-loc-btn--denied:hover:not(:disabled) {
   background: #C2185B;
   color: #fff;
   border-color: #C2185B;
   box-shadow: 0 4px 18px rgba(194, 24, 91, 0.3);
-}
+}}
 
 /* ────────────────────────────────────────────────────────────────────
    2. Delivery Status Card — base + animated reveal
@@ -329,9 +330,9 @@
   border: 1px solid #DBEAFE;
 }
 
-.mu-btn--view:hover {
+@media (hover:hover){.mu-btn--view:hover {
   background: #DBEAFE;
-}
+}}
 
 .mu-btn--nav {
   background: #E8F8F1;
@@ -339,11 +340,11 @@
   border: 1px solid #A7F3D0;
 }
 
-.mu-btn--nav:hover {
+@media (hover:hover){.mu-btn--nav:hover {
   background: var(--primary, #1BA672);
   color: #fff;
   border-color: var(--primary, #1BA672);
-}
+}}
 
 /* Distance badge in admin order rows */
 .mu-dist-badge {
@@ -408,10 +409,10 @@ html[data-theme="dark"] .rk-loc-btn {
   border-color: rgba(46, 204, 130, 0.4);
 }
 
-html[data-theme="dark"] .rk-loc-btn:hover:not(:disabled) {
+@media (hover:hover){html[data-theme="dark"] .rk-loc-btn:hover:not(:disabled) {
   background: #2ECC82;
   color: #0F1521;
-}
+}}
 
 html[data-theme="dark"] .rk-loc-btn--success {
   background: #2ECC82;
@@ -425,10 +426,10 @@ html[data-theme="dark"] .rk-loc-btn--denied {
   border-color: rgba(255, 138, 92, 0.35);
 }
 
-html[data-theme="dark"] .rk-loc-btn--denied:hover:not(:disabled) {
+@media (hover:hover){html[data-theme="dark"] .rk-loc-btn--denied:hover:not(:disabled) {
   background: #C2185B;
   color: #fff;
-}
+}}
 
 html[data-theme="dark"] .dr-status-card {
   border-color: rgba(255, 255, 255, 0.08);
@@ -496,10 +497,10 @@ html[data-theme="dark"] .mu-btn--view {
   border-color: rgba(91, 157, 246, 0.25);
 }
 
-html[data-theme="dark"] .mu-btn--view:hover {
+@media (hover:hover){html[data-theme="dark"] .mu-btn--view:hover {
   background: #1D4ED8;
   color: #fff;
-}
+}}
 
 html[data-theme="dark"] .mu-btn--nav {
   background: #11241C;
@@ -507,10 +508,10 @@ html[data-theme="dark"] .mu-btn--nav {
   border-color: rgba(46, 204, 130, 0.25);
 }
 
-html[data-theme="dark"] .mu-btn--nav:hover {
+@media (hover:hover){html[data-theme="dark"] .mu-btn--nav:hover {
   background: #2ECC82;
   color: #0F1521;
-}
+}}
 
 html[data-theme="dark"] .mu-dist--free  { background: #11241C; color: #2ECC82; }
 html[data-theme="dark"] .mu-dist--paid  { background: #142A3D; color: #7CB4FF; }
@@ -557,4 +558,32 @@ html[data-theme="dark"] .mu-static-map {
 @media (prefers-reduced-transparency:reduce){
   .dr-status-card,.dr-meta-item{backdrop-filter:none;-webkit-backdrop-filter:none;}
   .dr-meta-item{background:#fff;}
+}
+
+/* Forced-colors (Windows High Contrast) mein is file ke liye rule tha
+   hi nahi — delivery status card, meta chip, unavailable/permission
+   note aur fallback badge ki kinari halki tint/transparent thi aur
+   background system rangon se badal jaata tha, isliye card aur chip
+   page mein ghule hue lagte the aur FREE tag bhi bina kinari ke reh
+   jaata tha (location button tailwind.css ke generic rule se sambhal
+   jaata tha). Ab us mode mein sab par CanvasText kinari aur FREE tag
+   par ButtonText kinari hai. Aam mode mein dikhna bilkul waisa hi;
+   delivery ka hisaab/logic bilkul nahi chhua. */
+@media (forced-colors:active){
+  .dr-status-card,.dr-meta-item,.dr-unavail-msg,.dr-perm-hint,
+  .rk-ds-fallback{border:1px solid CanvasText;}
+  .dr-free-tag{border:1px solid ButtonText;}
+}
+
+/* Zyada contrast (prefers-contrast:more) maangne par bhi status card
+   aur meta chip ki feeki kinari waisi hi aati thi (halka --gray text
+   tailwind.css ke rule se pehle se gehra ho jaata hai). Ab us mode
+   mein kinari pakki hai — dark theme mein safed wali. Aam mode mein
+   dikhna bilkul waisa hi. */
+@media (prefers-contrast:more){
+  .dr-status-card,.dr-meta-item{border-color:rgba(0,0,0,0.35);}
+  .dr-unavail-msg{border-color:rgba(185,28,28,0.55);}
+  .dr-perm-hint{border-color:rgba(146,64,14,0.55);}
+  html[data-theme="dark"] .dr-status-card,
+  html[data-theme="dark"] .dr-meta-item{border-color:rgba(255,255,255,0.45);}
 }

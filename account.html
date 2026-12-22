@@ -32,10 +32,21 @@
 <link rel="preconnect" href="https://res.cloudinary.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
 <script>
-/* Pre-paint theme: apply saved theme before first render to avoid flash */
+/* Pre-paint theme: saved theme, warna phone ka OS dark/light (home
+   jaisa) — pehle yahan saved na ho to hamesha light aata tha, isliye
+   OS-dark customer ko home dark aur seedha account kholne par light
+   milta tha. localStorage block ho (private mode/cookie band) to
+   getItem throw karta tha aur neeche wala __RK_CONFIG__ set hi nahi
+   hota tha, isliye padhna alag try mein hai. Dark load par browser
+   bar ka rang bhi pre-paint gehra — pehle meta sirf Settings toggle
+   par badalta tha, dark page par upar laal patti rehti thi. */
 (function(){
-  var t=localStorage.getItem('rk_theme')||'light';
-  document.documentElement.setAttribute('data-theme',t);
+  var t=null;
+  try{ t=localStorage.getItem('rk_theme'); }catch(e){}
+  var dark=(t==='dark')||(t!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme',dark?'dark':'light');
+  var m=document.querySelector('meta[name="theme-color"]');
+  if(m)m.setAttribute('content',dark?'#0F1521':'#D32F2F');
   window.__RK_CONFIG__={
     supabaseUrl:"https://fheewnarnocdzcvvshrj.supabase.co",
     supabaseAnonKey:"sb_publishable_u5a41INjYZJ81r7QGCiLaQ_B3PxsTm9"

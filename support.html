@@ -41,14 +41,16 @@
 <link rel="preconnect" href="https://fheewnarnocdzcvvshrj.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
 <script>
-/* Pre-paint theme: apply saved theme before first render to avoid flash */
+/* Pre-paint theme: saved theme, warna phone ka OS dark/light (home
+   jaisa) — pehle saved na ho to ye page hamesha light khulta tha,
+   jabki wahi customer ko home OS-dark mein dark milta tha. */
 (function(){
-  try{
-    var t=localStorage.getItem('rk_theme');
-    if(t==='dark'||t==='light') document.documentElement.setAttribute('data-theme',t);
-    var m=document.querySelector('meta[name="theme-color"]');
-    if(m)m.setAttribute('content',t==='dark'?'#0F1521':'#D32F2F');
-  }catch(e){}
+  var t=null;
+  try{ t=localStorage.getItem('rk_theme'); }catch(e){}
+  var dark=(t==='dark')||(t!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme',dark?'dark':'light');
+  var m=document.querySelector('meta[name="theme-color"]');
+  if(m)m.setAttribute('content',dark?'#0F1521':'#D32F2F');
 })();
 </script>
 <style>
@@ -74,7 +76,7 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:#3A4A5E;}
 ::selection{background:rgba(211,47,47,.25);}
 ::-moz-selection{background:rgba(211,47,47,.25);}
   /* overflow-wrap: bina space wala lamba text card se bahar nikal kar na kate. */
-  body{font-family:'Poppins',system-ui,sans-serif;background:var(--page-bg,#F5F5F5);color:var(--text,#1E293B);min-height:100vh;margin:0;overflow-wrap:break-word;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;}
+  body{font-family:'Poppins',system-ui,sans-serif;background:var(--page-bg,#F5F5F5);color:var(--text,#1E293B);min-height:100vh;min-height:100dvh;margin:0;overflow-wrap:break-word;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;}
   /* Heading/paragraph ki aakhri line mein akela shabd na latke. */
   h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
   /* Tez-tez tap par browser double-tap zoom na samjhe — manipulation sirf
@@ -93,13 +95,22 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:#3A4A5E;}
   .sp-home{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;font-weight:700;color:var(--primary-dark,#B71C1C);text-decoration:none;padding:8px 14px;border-radius:12px;background:var(--primary-light,#FDECEA);flex-shrink:0;transition:transform .15s;}
   .sp-home:active{transform:scale(.96);}
   .sp-main{max-width:860px;margin:0 auto;padding:22px 16px 40px;}
+  /* A11y skip link: home/account par pehle se hai, support par nahi tha —
+     keyboard/screen-reader customer ko har baar brand + Home link paar
+     karke chat/topics tak jaana padta tha. Aam taur par chhupa, keyboard
+     focus aate hi upar-left mein dikhta hai (tailwind.css wala hi roop). */
+  .sp-skip-link{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;}
+  .sp-skip-link:focus{position:fixed;left:12px;top:12px;width:auto;height:auto;z-index:2000;padding:10px 16px;border-radius:12px;background:var(--primary-dark,#B71C1C);color:#fff;font-weight:700;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.25);}
+  /* Skip-link jump par sticky header main content ko na dhaanke. */
+  #main-content{scroll-margin-top:72px;outline:none;}
   .sp-hero{text-align:center;margin-bottom:20px;}
   .sp-hero h1{font-size:1.3rem;font-weight:800;margin:0 0 6px;color:var(--dark,#0F172A);}
   .sp-hero p{font-size:.84rem;margin:0;color:var(--gray,#64748B);line-height:1.5;}
   .sp-chat-box{border-radius:22px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.10);border:1px solid var(--border,#E2E8F0);height:min(68vh,620px);height:min(68dvh,620px);background:var(--card-bg,#fff);}
   .sp-contact{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:20px;}
   .sp-card{display:flex;align-items:center;gap:12px;padding:13px 15px;border-radius:16px;background:var(--card-bg,#fff);border:1px solid var(--border,#E2E8F0);text-decoration:none;transition:transform .15s,box-shadow .15s;}
-  .sp-card:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.08);}
+  /* Hover sirf asal mouse/trackpad par: mobile tap par Chrome :hover ko aakhri tap hue element par chipka deta hai, isliye ye hover niyam @media (hover:hover) ke andar hain — touch par chipka hover nahi, mouse par bilkul waisa hi. */
+  @media (hover:hover){.sp-card:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.08);}}
   .sp-card:active{transform:scale(.98);}
   .sp-card-icon{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;}
   .sp-card-title{font-size:.82rem;font-weight:700;color:var(--dark,#0F172A);}
@@ -114,7 +125,7 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:#3A4A5E;}
   .sp-section .sp-sub{font-size:.72rem;color:var(--gray,#64748B);margin:0 0 12px;line-height:1.5;}
   .sp-topics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;}
   .sp-topic{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:14px;background:var(--page-bg,#F5F5F5);border:1px solid var(--border,#E2E8F0);text-decoration:none;transition:transform .15s,box-shadow .15s;}
-  .sp-topic:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.07);}
+  @media (hover:hover){.sp-topic:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.07);}}
   .sp-topic .t-ic{font-size:1.15rem;}
   .sp-topic .t-t{font-size:.78rem;font-weight:700;color:var(--dark,#0F172A);}
   .sp-topic .t-d{font-size:.66rem;color:var(--gray,#64748B);line-height:1.45;}
@@ -129,7 +140,7 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:#3A4A5E;}
   .sp-hours>span{font-size:.68rem;font-weight:600;color:var(--primary-dark,#B71C1C);background:var(--primary-light,#FDECEA);border-radius:99px;padding:5px 11px;}
   .sp-legal{display:flex;flex-wrap:wrap;gap:8px;}
   .sp-legal a{font-size:.7rem;font-weight:700;color:var(--primary-dark,#B71C1C);background:var(--primary-light,#FDECEA);border:1px solid var(--border,#E2E8F0);border-radius:99px;padding:7px 13px;text-decoration:none;transition:transform .15s;}
-  .sp-legal a:hover{transform:translateY(-1px);}
+  @media (hover:hover){.sp-legal a:hover{transform:translateY(-1px);}}
   html[data-theme="dark"] .sp-section{background:#151B26;}
   html[data-theme="dark"] .sp-faq details{background:#10151F;}
   html[data-theme="dark"] .sp-topic{background:#10151F;}
@@ -237,7 +248,7 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:#3A4A5E;}
      aur assistant chat box print mein nahi aayenge, dark theme ka kaala
      background bhi nahi. Screen par dikhna bilkul waisa hi. */
   @media print{
-    .sp-header,.sp-home,.sp-chat-box,#ananya-trigger,#ananya-widget{display:none!important;}
+    .sp-header,.sp-home,.sp-skip-link,.sp-chat-box,#ananya-trigger,#ananya-widget{display:none!important;}
     body{background:#fff!important;color:#102027!important;}
     *,*::before,*::after{box-shadow:none!important;text-shadow:none!important;}
     a{color:inherit!important;text-decoration:none!important;}
@@ -253,6 +264,7 @@ window.__RK_CONFIG__={
 <script src="/js/favicon.js"></script>
 </head>
 <body>
+  <a href="#main-content" class="sp-skip-link">Seedha main content par jayein</a>
 
   <header class="sp-header">
     <div class="sp-header-inner">
@@ -267,7 +279,7 @@ window.__RK_CONFIG__={
     </div>
   </header>
 
-  <main class="sp-main">
+  <main class="sp-main" id="main-content" tabindex="-1">
     <div class="sp-hero">
       <h1>RK Mart Assistant — Aapka Shopping Assistant <span aria-hidden="true">💬</span></h1>
       <p id="sp-hours-line">Kuch bhi poochhein — products, prices, orders, delivery ya offers. RK Mart Assistant se kabhi bhi pooch sakte hain — human support subah 5:30 se raat 12 (5:30 AM – 12:00 AM).</p>

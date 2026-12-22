@@ -211,11 +211,32 @@
     banner.id = "rkPwaInstallBanner";
     document.body.appendChild(banner);
 
-    // Mobile par actual header ki height le kar banner ki top position set karo
-    var mobileHeader = document.querySelector(".header");
-    if (mobileHeader && window.innerWidth < 768) {
-      var h = mobileHeader.offsetHeight;
-      banner.style.top = (h + 6) + "px";
+    // Mobile par actual sticky header ki height le kar banner uske theek
+    // neeche rakho. Pehle ".header" class dhoondhi jaati thi, lekin unified
+    // header ke baad woh class bachi hi nahi (home/support par <header>
+    // element hai, account par data-rk-header wala topnav) — isliye naap
+    // kabhi milta hi nahi tha aur banner pwa.css ke fixed 116px par atka
+    // rehta tha: home par woh sticky header (~120px, search box samet) ke
+    // neeche wale hisse ko dhaankta tha, aur support/account par header
+    // (~58–64px) se ~50px neeche hawa mein latka dikhta tha. Header hi na
+    // ho (auth/email-verified) to banner upar 12px par aayega, beech card
+    // par nahi. Phone ghumane/resize par header ki height badal sakti hai,
+    // isliye jagah dobara naap lo (desktop par CSS wala --header-h rule
+    // hi chalta hai, inline top wahan saaf kar do).
+    function positionInstallBanner() {
+      var b = document.getElementById("rkPwaInstallBanner");
+      if (!b) return;
+      if (window.innerWidth >= 768) {
+        b.style.top = "";
+        return;
+      }
+      var header = document.querySelector("[data-rk-header], header");
+      b.style.top = header ? (header.offsetHeight + 6) + "px" : "12px";
+    }
+    positionInstallBanner();
+    if (!window.__RK_PWA_BANNER_RESIZE__) {
+      window.__RK_PWA_BANNER_RESIZE__ = true;
+      window.addEventListener("resize", positionInstallBanner);
     }
 
     requestAnimationFrame(function () {

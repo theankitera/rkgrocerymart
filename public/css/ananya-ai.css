@@ -101,10 +101,11 @@
   animation: an-pulse-ring 2.5s ease-in-out infinite;
 }
 
-#ananya-trigger:hover {
+/* Hover sirf asal mouse/trackpad par: mobile tap par Chrome :hover ko aakhri tap hue element par chipka deta hai, isliye ye hover niyam @media (hover:hover) ke andar hain — touch par chipka hover nahi, mouse par bilkul waisa hi. */
+@media (hover:hover){#ananya-trigger:hover {
   transform: scale(1.1) translateY(-2px);
   box-shadow: 0 8px 30px rgba(22,163,74,0.55), 0 0 0 8px rgba(22,163,74,0.12);
-}
+}}
 
 #ananya-trigger:active {
   transform: scale(0.95);
@@ -128,9 +129,9 @@
   transition: transform 0.3s var(--an-ease);
 }
 
-#ananya-trigger:hover .ananya-avatar-emoji {
+@media (hover:hover){#ananya-trigger:hover .ananya-avatar-emoji {
   transform: rotate(-10deg) scale(1.1);
-}
+}}
 
 .ananya-avatar-ring {
   position: absolute;
@@ -392,10 +393,10 @@
   backdrop-filter: blur(4px);
 }
 
-.ananya-header-btn:hover {
+@media (hover:hover){.ananya-header-btn:hover {
   background: rgba(255,255,255,0.3);
   transform: scale(1.1);
-}
+}}
 
 /* ══════════════════════════════════════════════════════════
    TABS
@@ -455,9 +456,9 @@
   font-weight: 600;
 }
 
-.ananya-tab:hover:not(.active) {
+@media (hover:hover){.ananya-tab:hover:not(.active) {
   color: var(--an-text);
-}
+}}
 
 /* ══════════════════════════════════════════════════════════
    PANELS
@@ -666,10 +667,10 @@
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
-.ananya-retry-btn:hover {
+@media (hover:hover){.ananya-retry-btn:hover {
   background: var(--ananya-primary, #D32F2F);
   color: #fff;
-}
+}}
 
 .ananya-typing {
   display: flex;
@@ -837,10 +838,10 @@
   transition: transform 0.15s ease, opacity 0.15s ease;
 }
 
-.ananya-login-gate-btn:hover {
+@media (hover:hover){.ananya-login-gate-btn:hover {
   transform: translateY(-1px);
   opacity: 0.94;
-}
+}}
 
 .ananya-login-gate-btn:active {
   transform: translateY(0) scale(0.98);
@@ -875,10 +876,10 @@
   animation: an-msg-in 0.3s var(--an-ease) both;
 }
 
-.ananya-whatsapp-banner:hover {
+@media (hover:hover){.ananya-whatsapp-banner:hover {
   opacity: 0.92;
   transform: translateY(-1px);
-}
+}}
 
 .ananya-whatsapp-icon { font-size: 22px; flex-shrink: 0; }
 .ananya-whatsapp-text { flex: 1; }
@@ -967,10 +968,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.ananya-send-btn:hover {
+@media (hover:hover){.ananya-send-btn:hover {
   background: #B71C1C;
   transform: scale(1.08);
-}
+}}
 
 .ananya-send-btn:active {
   transform: scale(0.92);
@@ -1005,9 +1006,9 @@
   transition: box-shadow 0.2s ease;
 }
 
-.ananya-faq-item:hover {
+@media (hover:hover){.ananya-faq-item:hover {
   box-shadow: 0 2px 12px rgba(0,0,0,0.06);
-}
+}}
 
 .ananya-faq-q {
   /* Button reset: FAQ question ab asli <button> hai (keyboard se khule),
@@ -1088,10 +1089,10 @@
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.ananya-info-card:hover {
+@media (hover:hover){.ananya-info-card:hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 14px rgba(0,0,0,0.07);
-}
+}}
 
 .ananya-info-card-icon {
   width: 42px;

@@ -6,6 +6,15 @@
    module — no need to duplicate it. */
 @tailwind utilities;
 
+/* Poori-screen height mobile address bar ke saath: sirf 100vh par
+   address bar dikhne par neeche ka hissa kata rehta tha aur bar
+   chhupne par page uchhalta tha. 100dvh asal dikhne wali height
+   hai; purane browser par dvh wali line gir jaati hai aur 100vh
+   chalta hai. Tailwind ki min-h-screen+min-h-dvh jodi kaam nahi
+   karti — generated CSS mein min-h-dvh pehle aata hai, isliye
+   min-h-screen jeet jaata tha (dist mein naap kar pakda). */
+.rk-min-h-screen{min-height:100vh;min-height:100dvh;}
+
 /* Native controls (scrollbar, date/select popup, autofill) theme ke
    saath chalein: home par color-scheme sirf OS-dark media ke andar tha,
    isliye phone light + site manual dark par native hisse safed reh
@@ -108,6 +117,12 @@ h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
     outline:2px solid Highlight;outline-offset:1px;}
   :focus-visible{outline:2px solid Highlight!important;outline-offset:2px;}
   .search-box:focus-within{outline:2px solid Highlight;outline-offset:2px;}
+  /* Toast (home .toast, account #toastEl) sirf gehre background +
+     shadow se alag dikhta tha — forced-colors mein background Canvas
+     aur shadow gayab ho jaata tha, isliye "cart mein joda gaya"
+     jaisa sandesh page mein ghula hua text bhar reh jaata tha.
+     Ab us mode mein toast par CanvasText kinari hai. */
+  .toast,#toastEl{border:1px solid CanvasText;}
 }
 
 /* Zyada contrast maangne wale customer (OS/browser mein "Increase
@@ -236,11 +251,23 @@ h1,h2,h3{text-wrap:balance;}p{text-wrap:pretty;}
   text-decoration:none;
   box-shadow:0 6px 20px rgba(0,0,0,0.25);
 }
-/* Skip link / anchor jump par sticky header main content ko na dhaanke. */
-#main-content{
-  scroll-margin-top:calc(var(--header-h,96px) + 8px);
-  outline:none;
+/* Skip link / anchor jump par sticky header main content ko na dhaanke —
+   pehle ye sirf #main-content ke scroll-margin se tha, isliye keyboard
+   Tab se aage badhne par focus hua button/card sticky header ke neeche
+   chhup sakta tha (browser use screen ke bilkul upar laata tha) aur
+   mobile par neeche wala focus fixed bottom-nav ke peeche ja sakta tha.
+   Ab html par scroll-padding hai: anchor, skip link aur Tab-focus teeno
+   header ke neeche aur (mobile par) bottom-nav ke upar rukte hain.
+   #main-content ka alag scroll-margin hata diya, warna dono jud kar
+   skip-link jump dugna neeche jaata. --header-h home par asal header
+   naap kar set hota hai, account par fallback 96px hai (wahan topnav
+   usse chhota hai, thoda zyada gap bhar hai). Dikhna aur aam scroll
+   bilkul waisa hi. */
+html{scroll-padding-top:calc(var(--header-h,96px) + 8px);}
+@media(max-width:767px){
+  html{scroll-padding-bottom:calc(78px + env(safe-area-inset-bottom,0px));}
 }
+#main-content{outline:none;}
 
 /* Search box type="search" hai (screen reader ko searchbox role mile),
    lekin Chrome ka apna native ✕ hamare clear button ke saath dohra
