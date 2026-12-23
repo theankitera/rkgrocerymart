@@ -24,14 +24,35 @@
   }
 
   function isStandalone() {
+    // Manifest ka display_override pehle "window-controls-overlay"
+    // rakhta hai, isliye desktop par install ki hui app usi mode mein
+    // khulti hai aur "(display-mode: standalone)" wahan match hi nahi
+    // hota — sirf standalone dekhne par install ki hui app ke andar bhi
+    // install banner/Get App wala raasta zinda rehta tha. Dono mode
+    // manifest mein hain, isliye dono ko installed maano. Aam browser
+    // tab mein dono match nahi hote, isliye wahan kuch nahi badalta.
     return (
-      window.matchMedia("(display-mode: standalone)").matches ||
-      window.navigator.standalone === true
+      window.matchMedia(
+        "(display-mode: standalone), (display-mode: window-controls-overlay)"
+      ).matches || window.navigator.standalone === true
     );
   }
 
   function isIOS() {
-    return /iphone|ipad|ipod/i.test(window.navigator.userAgent) && !window.MSStream;
+    // iPadOS 13+ par Safari apne ko Mac batata hai (userAgent mein
+    // "Macintosh", "iPad" nahi) — sirf userAgent wali jaanch par iPad
+    // customer ko install banner kabhi aata hi nahi tha, aur Get App
+    // dabane par use "Browser menu (⋮)" wala galat hint milta tha
+    // (Safari mein ⋮ menu hota hi nahi; sahi raasta Share → Add to
+    // Home Screen hai, jo neeche wali iOS sheet batati hai). Asal Mac
+    // par touch points 0/1 hote hain, iPad par 5 — isliye MacIntel +
+    // maxTouchPoints>1 ko bhi iOS maano. iPhone/purane iPad par
+    // userAgent wali jaanch bilkul waisi hi chalti hai.
+    var nav = window.navigator;
+    return (
+      (/iphone|ipad|ipod/i.test(nav.userAgent) && !window.MSStream) ||
+      (nav.platform === "MacIntel" && nav.maxTouchPoints > 1)
+    );
   }
 
   function isDismissed() {

@@ -76,9 +76,11 @@ window.__RK_CONFIG__={
       <span id="countdown-num">5</span> second mein login page par bhej rahe hain…
     </div>
   </main>
-  <footer>© 2026 <span>RK Grocery Mart</span> · All rights reserved</footer>
+  <footer>© <span id="ev-year">2026</span> <span>RK Grocery Mart</span> · All rights reserved</footer>
   <script>
     (function(){
+      // Saal apne aap badle (home/support jaisa) — pehle 2026 hardcode tha.
+      document.getElementById('ev-year').textContent=new Date().getFullYear();
       const el=document.getElementById('countdown-num');
       const wrap=document.getElementById('countdown-wrap');
       let count=5;

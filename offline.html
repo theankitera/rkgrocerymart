@@ -7,13 +7,31 @@
 <title>Offline — RK Grocery Mart</title>
 <meta name="description" content="RK Grocery Mart — aap offline hain. Internet aate hi site wapas chalegi."/>
 <meta name="robots" content="noindex"/>
-<meta name="theme-color" content="#D32F2F"/>
-<!-- Favicon yahan tha hi nahi (404 par tha): net jaane par ye page khulta
-     tha to tab mein browser ka default khaali icon dikhta tha, dukaan ki
-     pehchan gayab. rk-logo.svg service-worker precache mein hai, isliye
-     offline bhi cache se icon mil jaata hai; PNG seedha visit par kaam
-     aata hai. -->
+<!-- Ye page hamesha gehra (dark, --bg #0F172A) hai, lekin theme-color
+     baaki page wala brand laal tha — net jaane par Android Chrome ki
+     upar wali patti gehre page ke upar laal dikhti thi, jaise koi aur
+     page khul gaya ho (home/account/support par dark theme mein patti
+     gehari karna pehle se hai, ye page hamesha dark hone par bhi bacha
+     tha). Ab patti page ke background jaisi gehari hai. -->
+<meta name="theme-color" content="#0F172A"/>
+<!-- Ye das page mein ekmatra page tha jismein manifest/apple-touch-icon/
+     favicon-16/ico aur mobile-web-app meta the hi nahi (404 par pichle
+     run mein poora set aa gaya, yahan sirf do icon bache the): net jaane
+     par khule is page se iPhone customer Add to Home Screen kare to
+     dukaan ke logo ki jagah page ka screenshot icon banta tha, naam
+     'Offline' aata tha aur manifest bina install criteria bhi nahi
+     banta tha. Ab baaki page wala hi poora set hai; manifest aur teeno
+     naye icon service-worker precache mein hain, isliye offline haalat
+     mein bhi cache se mil jaate hain. -->
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="RK Grocery Mart"/>
+<link rel="manifest" href="/manifest.json"/>
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"/>
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png"/>
+<link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png"/>
+<link rel="shortcut icon" href="/icons/favicon.ico"/>
 <link rel="icon" type="image/svg+xml" href="/icons/rk-logo.svg"/>
 <style>
   /* Self-contained on purpose: no Google Fonts / CDN links here. This file
@@ -36,6 +54,11 @@
 /* Text select par browser ki neeli highlight ki jagah brand laal halki highlight — palette se bahar ka neela khalta tha; text ka rang waisa hi rehta hai isliye light/dark dono mein padhna aasan. */
 ::selection{background:rgba(211,47,47,.25);}
 ::-moz-selection{background:rgba(211,47,47,.25);}
+  /* Tez-tez tap par browser double-tap zoom na samjhe aur retry button
+     par long-press se text select/copy popup na khule — baaki saat
+     page par ye rule pehle se tha, sirf ye teen static page bache the. */
+  a,button{touch-action:manipulation;}
+  button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
   body {
     margin:0; min-height:100vh; min-height:100dvh; display:flex; align-items:center; justify-content:center;
     background:var(--bg); color:#fff;

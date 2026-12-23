@@ -1690,11 +1690,28 @@ export default function App(){
     }
     return out;
   };
-  const isPWA = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true || document.referrer.includes('android-app://');
-  const [theme]=useState(()=>{
+  // Manifest ka display_override pehle window-controls-overlay hai,
+  // isliye desktop par install ki hui app standalone mode mein khulti
+  // hi nahi — sirf standalone dekhne par install ki hui app ke andar
+  // bhi header/bottom-nav mein Get App button dikhta rehta tha.
+  const isPWA = window.matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)').matches || window.navigator.standalone === true || document.referrer.includes('android-app://');
+  const [theme,setTheme]=useState(()=>{
     try{const s=localStorage.getItem('rk_theme');if(s==='dark'||s==='light')return s;}catch(e){}
     return window.matchMedia?.('(prefers-color-scheme:dark)').matches?'dark':'light';
   });
+  // Theme toggle Account → Settings mein hai (alag page/tab). Do tab
+  // khule hon to wahan dark/light badalne par ye tab purane theme par
+  // atka rehta tha — aur neeche wala effect shopSettings badalne par
+  // apni purani theme localStorage par wapas likh kar dusre tab ki
+  // nayi pasand mita bhi sakta tha. storage event sirf dusre tab mein
+  // chalta hai, isliye yahan sirf sunna hai, likhna nahi.
+  useEffect(()=>{
+    const onStorage=e=>{
+      if(e.key==='rk_theme'&&(e.newValue==='dark'||e.newValue==='light'))setTheme(e.newValue);
+    };
+    window.addEventListener('storage',onStorage);
+    return()=>window.removeEventListener('storage',onStorage);
+  },[]);
 
   // Pages where the search field should not auto-redirect away from the current flow
   const SEARCH_LOCKED_PAGES=['checkout','detail','success'];
@@ -1792,6 +1809,20 @@ export default function App(){
       if(url.searchParams.get('action')==='cart'){
         setCartOpen(true);
         url.searchParams.delete('action');
+        window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash);
+      }
+      // ?q=<naam> product share-link hai (ProductDetail ka Share button):
+      // khulte hi shop search mein wahi product dikhe — pehle ye parameter
+      // padha hi nahi jaata tha, share link home kholta tha aur dusre bande
+      // ko naam phir se search karna padta tha. Search input ki 100-akshar
+      // seema yahan bhi hai. Parameter URL se hata do (action=cart jaisa
+      // hi), warna refresh par customer ki badli hui search phir purani
+      // share wali par laut jaayegi.
+      const q=url.searchParams.get('q');
+      if(q!==null){
+        const query=q.trim().slice(0,100);
+        if(query){setSearch(query);setActiveCatId('all');setPage('shop');setShopPage(1);}
+        url.searchParams.delete('q');
         window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash);
       }
     }catch(e){}
@@ -2033,7 +2064,15 @@ export default function App(){
     if(!cats.length)return;
     let cancelled=false;
     let retryTimer=null;
-    const load=async(attempt)=>{
+    let debounceTimer=null;
+    // Realtime refetch aur dheema pehla/retry fetch race kar sakte hain —
+    // purana result baad mein aakar naye daam/stock ko overwrite kar deta
+    // tha. Sirf sabse naye load ka result lagega (dataHooks jaisa guard);
+    // retry usi load ki agli koshish hai, isliye wahi seq rakhta hai.
+    let loadSeq=0;
+    const load=async(attempt,seq=++loadSeq)=>{
+      if(seq!==loadSeq)return;
+      clearTimeout(retryTimer);
       // limit(1000): PostgREST/Supabase ka default cap — catalog 1000
       // se zyada ho to yahan pagination chahiye (aaj ~153 products hain).
       let data=null;
@@ -2053,13 +2092,13 @@ export default function App(){
         if(res.error)throw res.error;
         data=res.data;
       }catch(e){
-        if(cancelled)return;
+        if(cancelled||seq!==loadSeq)return;
         const delays=[2000,5000,15000];
-        if(attempt<delays.length){retryTimer=setTimeout(()=>load(attempt+1),delays[attempt]);return;}
+        if(attempt<delays.length){retryTimer=setTimeout(()=>load(attempt+1,seq),delays[attempt]);return;}
         if(!sectionLoadedRef.current){setSectionProdsError(true);setSectionProdsReady(true);}
         return;
       }
-      if(cancelled)return;
+      if(cancelled||seq!==loadSeq)return;
       const map={};
       // Category rails + sidebar counts: admin_only customer ko nahi.
       for(const pr of visibleProducts(data||[])){
@@ -2084,7 +2123,21 @@ export default function App(){
       setSectionProdsReady(true);
     };
     load(0);
-    return()=>{cancelled=true;clearTimeout(retryTimer);};
+    // Home category rails + sidebar counts hi ekmatra product list thi
+    // jismein realtime nahi tha (shop/featured/search sab useProducts/
+    // useSearchIndex se taaza hote hain) — Admin daam/stock badle, product
+    // band kare ya photo badle to khula home purana daam/stock dikhata
+    // rehta tha, refresh tak. Ab products/product_images badlaav par
+    // chup-chaap taaza padh lete hain; maujooda rails tab tak bane rehte
+    // hain (skeleton flash nahi), error par bhi wahi rehte hain. Bulk
+    // edit ke kai event ek hi refetch mein simat jaayein, isliye 800ms
+    // debounce hai. Channel naam har effect-mount par alag hai taaki
+    // purana channel reuse hokar subscribe ke baad .on() wala crash na ho.
+    const ch=supabase.channel(`section-prods-rt-${Math.random().toString(36).slice(2)}`)
+      .on('postgres_changes',{event:'*',schema:'public',table:'products'},()=>{clearTimeout(debounceTimer);debounceTimer=setTimeout(()=>load(0),800);})
+      .on('postgres_changes',{event:'*',schema:'public',table:'product_images'},()=>{clearTimeout(debounceTimer);debounceTimer=setTimeout(()=>load(0),800);})
+      .subscribe();
+    return()=>{cancelled=true;clearTimeout(retryTimer);clearTimeout(debounceTimer);supabase.removeChannel(ch);};
   },[cats,sectionRetryTick,adminAccessTick]);
   const retrySectionProds=()=>{setSectionProdsError(false);setSectionProdsReady(false);setSectionRetryTick(t=>t+1);};
 
@@ -2240,8 +2293,15 @@ export default function App(){
   },[banners.length]);
 
   useEffect(()=>{
+    // Dusre tab ne theme badal di ho aur storage event kisi wajah se
+    // chhoot gaya ho to purani theme wapas mat likho — stored pasand
+    // hi sach hai, use apna lo (effect nayi theme par dobara chalega).
+    try{
+      const s=localStorage.getItem('rk_theme');
+      if((s==='dark'||s==='light')&&s!==theme){setTheme(s);return;}
+      if(s!==theme)localStorage.setItem('rk_theme',theme);
+    }catch(e){}
     document.documentElement.setAttribute('data-theme',theme);
-    try{localStorage.setItem('rk_theme',theme);}catch(e){}
     // Admin Settings se theme color (agar set ho to) site accent par apply karo
     if(shopSettings.theme_color&&/^#[0-9a-fA-F]{6}$/.test(shopSettings.theme_color)){
       document.documentElement.style.setProperty('--primary',shopSettings.theme_color);
@@ -2391,6 +2451,29 @@ export default function App(){
   const loadGuestWishlist=()=>{
     try{ const g=JSON.parse(localStorage.getItem('rk_guest_wishlist')||'[]'); return Array.isArray(g)?g.filter(id=>id):[]; }catch{ return []; }
   };
+  // Do tab khule hon to guest wishlist sync nahi hoti thi: ek tab mein
+  // heart joda/hataya, dusre tab ke hearts purane bane rehte the, aur
+  // dusre tab mein heart dabate hi uski purani list localStorage par
+  // likh jaati thi — pehle tab wala badlaav mit jaata tha (cart wala
+  // hi mudda). storage event par guest tab taazi list padh leta hai;
+  // event sirf dusre tab mein chalta hai isliye dobara save nahi hota.
+  // Logged-in wishlist DB se chalti hai, wahan ye raasta band hai —
+  // dusre tab ke login-merge ka localStorage saaf hona DB hearts ko
+  // nahi chhuega. key===null matlab dusre tab ne poora storage saaf
+  // kiya, tab guest list khaali hi sach hai.
+  useEffect(()=>{
+    if(user)return;
+    const onStorage=e=>{
+      if(e.key!==null&&e.key!=='rk_guest_wishlist')return;
+      const ids=e.key===null?[]:loadGuestWishlist();
+      setWishlist(l=>{
+        const cur=l.map(w=>w.product_id);
+        return cur.length===ids.length&&cur.every((id,i)=>id===ids[i])?l:ids.map(id=>({product_id:id}));
+      });
+    };
+    window.addEventListener('storage',onStorage);
+    return()=>window.removeEventListener('storage',onStorage);
+  },[user]);
   useEffect(()=>{
     if(!user){wishlistOwnerRef.current='guest';wishlistLoadErrorUidRef.current=null;setWishlist(loadGuestWishlist().map(id=>({product_id:id})));return;}
     let cancelled=false;
@@ -2584,6 +2667,56 @@ export default function App(){
       setPriceAlerts((data||[]).map(d=>d.product_id));
     })();
     return()=>{cancelled=true;};
+  },[user]);
+  // Logged-in wishlist + price-alerts dusre tab/phone se badle jaayein to
+  // khula tab purane hearts/bell dikhata rehta tha — customer ko lagta tha
+  // alert/heart laga hi nahi, aur purani haalat par tap karne se ulta
+  // kaam ho jaata tha (dusre tab mein lagaya alert yahan tap par band).
+  // Guest cart/wishlist/theme cross-tab sync pehle se hai; DB wali ye do
+  // list storage event se nahi aati, isliye tab wapas dikhne par (60
+  // second se zyada purani haalat ho tabhi) chup-chaap taaza padh lete
+  // hain. Error par maujooda haalat hi rehti hai, koi toast nahi; toggle
+  // ya guest-merge chalte samay refetch nahi hota taaki aadha kaam na
+  // mite, aur DB mein save na hue pending guest hearts bane rehte hain.
+  useEffect(()=>{
+    if(!user)return;
+    let last=Date.now();
+    let cancelled=false;
+    const onVisible=async()=>{
+      if(document.visibilityState!=='visible')return;
+      const now=Date.now();
+      if(now-last<60000)return;
+      last=now;
+      const uid=user.uid;
+      if(!wishlistBusyRef.current.size&&!wishlistMergeBusyRef.current.size){
+        try{
+          const {data,error}=await supabase.from('wishlist').select('*').eq('user_id',uid).order('created_at',{ascending:false});
+          if(!cancelled&&!error&&currentUidRef.current===uid){
+            const rows=data||[];
+            wishlistOwnerRef.current=uid;
+            setWishlist(l=>{
+              const ids=new Set(rows.map(r=>r.product_id));
+              const pending=l.filter(w=>!w.id&&!ids.has(w.product_id));
+              const next=[...pending,...rows];
+              const same=l.length===next.length&&l.every((w,i)=>w.product_id===next[i].product_id&&(w.id||null)===(next[i].id||null));
+              return same?l:next;
+            });
+          }
+        }catch{/* chup-chaap: purani haalat bani rehti hai */}
+      }
+      if(!alertBusyRef.current.size){
+        try{
+          const {data,error}=await supabase.from('price_alerts').select('product_id').eq('user_id',uid);
+          if(!cancelled&&!error&&currentUidRef.current===uid){
+            priceAlertsOwnerRef.current=uid;
+            const ids=(data||[]).map(d=>d.product_id);
+            setPriceAlerts(l=>l.length===ids.length&&l.every(id=>ids.includes(id))?l:ids);
+          }
+        }catch{/* chup-chaap: purani haalat bani rehti hai */}
+      }
+    };
+    document.addEventListener('visibilitychange',onVisible);
+    return()=>{cancelled=true;document.removeEventListener('visibilitychange',onVisible);};
   },[user]);
   const toggleAlert=async p=>{
     if(!user){openLogin();showToast('Price alerts ke liye login karein 🔐');return;}

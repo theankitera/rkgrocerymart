@@ -1853,6 +1853,21 @@ function SettingsTab({ switchTab, user, showToast }) {
     if (m) m.setAttribute('content',t==='dark'?'#0F1521':'#D32F2F');
     setDark(!dark);
   }
+  // Dusre tab (Account Settings) mein theme badle to ye tab bhi waisa
+  // ho jaye — warna page purane rang par atka rehta tha aur yahan ka
+  // switch ulta dikhta tha (ON matlab asal mein light). storage event
+  // sirf dusre tab mein chalta hai, isliye dobara save nahi hota.
+  useEffect(()=>{
+    const onStorage=e=>{
+      if(e.key!=='rk_theme'||(e.newValue!=='dark'&&e.newValue!=='light'))return;
+      document.documentElement.setAttribute('data-theme',e.newValue);
+      const m=document.querySelector('meta[name="theme-color"]');
+      if (m) m.setAttribute('content',e.newValue==='dark'?'#0F1521':'#D32F2F');
+      setDark(e.newValue==='dark');
+    };
+    window.addEventListener('storage',onStorage);
+    return()=>window.removeEventListener('storage',onStorage);
+  },[]);
 
   async function logout() {
     const confirmed = await askConfirm({
@@ -1966,6 +1981,10 @@ export default function AccountPage() {
     loadErrors:{}, // kis section ka load fail hua — khaali list ko jhootha empty na bolo
     cartCount:0, cartTotal:0,
   });
+  // Visibility refetch (neeche) ko loaded orders ki ginti chahiye taaki
+  // "Aur orders dikhayein" se load hue orders refetch mein gayab na hon.
+  const ordersLenRef = useRef(0);
+  ordersLenRef.current = state.orders.length;
 
   // Purana timer clear kiye bina har toast apna timer lagata tha — doosra
   // toast pehle ke 2.6s pure hote hi gayab ho jaata tha, chahe wo abhi
@@ -2145,6 +2164,104 @@ export default function AccountPage() {
       }));
     });
   },[]);
+
+  // Account page ki haalat sirf load par taaza hoti thi — tab khula chhod
+  // kar customer phone par order de de, dukaan order pack/deliver kar de,
+  // dusre tab mein wishlist/alert badal de ya nayi notification aa jaaye,
+  // to wapas aane par bhi purana status/count/hearts dikhte rehte the
+  // (home par ye visibility pattern pehle se hai, account bacha tha).
+  // Ab tab wapas dikhne par, haalat 60 second se zyada purani ho tabhi,
+  // orders+stats, wishlist, notifications+stats aur price-alerts
+  // chup-chaap DB se taaza padh liye jaate hain. Error par maujooda
+  // haalat bani rehti hai, toast nahi; alert toggle chalte samay alerts
+  // refetch nahi hote; load-more se aaye orders ki ginti bani rehti hai;
+  // wahi haalat dobara aaye to state nahi badalti. Pehla load kisi
+  // section ka fail hua ho to safal refetch uska load-error bhi hata
+  // deta hai. Profile/address yahan nahi hain — woh customer khud yahin
+  // edit karta hai, refetch aadhi edit ko nahi chhoona chahiye.
+  const accountUid = state.user?.id;
+  useEffect(()=>{
+    if(!accountUid)return;
+    let last=Date.now();
+    let cancelled=false;
+    const onVisible=async()=>{
+      if(document.visibilityState!=='visible')return;
+      const now=Date.now();
+      if(now-last<60000)return;
+      last=now;
+      const uid=accountUid;
+      const orderLimit=Math.max(25,ordersLenRef.current);
+      const [ordersR,statsR,wishR,notifR,alertR]=await Promise.allSettled([
+        (async()=>{ const {data,error}=await supabase.from('orders').select('*').neq('status','pending_payment').eq('user_id',uid).order('created_at',{ascending:false}).limit(orderLimit); if(error)throw error; return data||[]; })(),
+        (async()=>{
+          const [totR,delR,discR]=await Promise.all([
+            supabase.from('orders').select('id',{count:'exact',head:true}).neq('status','pending_payment').eq('user_id',uid),
+            supabase.from('orders').select('id',{count:'exact',head:true}).eq('status','delivered').eq('user_id',uid),
+            supabase.from('orders').select('discount').neq('status','pending_payment').eq('user_id',uid).limit(10000),
+          ]);
+          if(totR.error||delR.error) return null;
+          return {total:totR.count||0,delivered:delR.count||0,savings:discR.error?null:(discR.data||[]).reduce((s,o)=>s+(o.discount||0),0)};
+        })(),
+        (async()=>{ const {data,error}=await supabase.from('wishlist').select('*').eq('user_id',uid).order('created_at',{ascending:false}); if(error)throw error; return data||[]; })(),
+        (async()=>{
+          const [listR,totR,unreadR]=await Promise.all([
+            supabase.from('notifications').select('*').eq('user_id',uid).order('created_at',{ascending:false}).limit(30),
+            supabase.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',uid),
+            supabase.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',uid).eq('is_read',false),
+          ]);
+          if(listR.error)throw listR.error;
+          const items=listR.data||[];
+          const stats=(totR.error||unreadR.error)?null:{total:totR.count??items.length,unread:unreadR.count??items.filter(n=>!n.is_read).length};
+          return {items,stats};
+        })(),
+        (async()=>{
+          if(alertBusyRef.current.size) return null;
+          const {data,error}=await supabase.from('price_alerts').select('product_id').eq('user_id',uid);
+          if(error)throw error;
+          return (data||[]).map(d=>d.product_id);
+        })(),
+      ]);
+      if(cancelled)return;
+      setState(s=>{
+        if(s.user?.id!==uid)return s;
+        let next=s;
+        const patch=(p)=>{ next={...next,...p}; };
+        if(ordersR.status==='fulfilled'){
+          const rows=ordersR.value;
+          const same=s.orders.length===rows.length&&s.orders.every((o,i)=>o.id===rows[i].id&&o.status===rows[i].status&&(o.updated_at||null)===(rows[i].updated_at||null)&&o.final_amount===rows[i].final_amount);
+          if(!same)patch({orders:rows});
+          if(s.loadErrors?.orders)patch({loadErrors:{...next.loadErrors,orders:false}});
+        }
+        if(statsR.status==='fulfilled'&&statsR.value){
+          const v=statsR.value,cur=s.orderStats;
+          if(!cur||cur.total!==v.total||cur.delivered!==v.delivered||cur.savings!==v.savings)patch({orderStats:v});
+        }
+        if(wishR.status==='fulfilled'){
+          const rows=wishR.value;
+          const same=s.wishlist.length===rows.length&&s.wishlist.every((w,i)=>w.id===rows[i].id&&w.product_id===rows[i].product_id);
+          if(!same)patch({wishlist:rows});
+          if(s.loadErrors?.wishlist)patch({loadErrors:{...next.loadErrors,wishlist:false}});
+        }
+        if(notifR.status==='fulfilled'){
+          const {items,stats}=notifR.value;
+          const same=s.notifications.length===items.length&&s.notifications.every((n,i)=>n.id===items[i].id&&!!n.is_read===!!items[i].is_read);
+          if(!same)patch({notifications:items});
+          const cur=s.notificationStats;
+          if(stats&&(!cur||cur.total!==stats.total||cur.unread!==stats.unread))patch({notificationStats:stats});
+          if(s.loadErrors?.notifications)patch({loadErrors:{...next.loadErrors,notifications:false}});
+        }
+        if(alertR.status==='fulfilled'&&alertR.value){
+          const ids=alertR.value;
+          const same=s.priceAlerts.length===ids.length&&s.priceAlerts.every(id=>ids.includes(id));
+          if(!same)patch({priceAlerts:ids});
+          if(s.loadErrors?.priceAlerts)patch({loadErrors:{...next.loadErrors,priceAlerts:false}});
+        }
+        return next;
+      });
+    };
+    document.addEventListener('visibilitychange',onVisible);
+    return()=>{cancelled=true;document.removeEventListener('visibilitychange',onVisible);};
+  },[accountUid]);
 
   if (loading) return (
     /* role=status: pehle screen-reader customer ko account khulte hi

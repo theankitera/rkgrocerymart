@@ -256,6 +256,24 @@
 
   window.addEventListener('online', () => { flushQueue(); _registerSync(); });
 
+  // Do tab khule hon to guest cart dono mein ek jaisa rahe. Pehle har tab
+  // apni purani _cart copy rakhta tha: ek tab mein joda item dusre tab
+  // mein dikhta hi nahi tha, aur dusre tab mein kuch jodte hi lsSave uski
+  // purani copy se pehle tab wala item localStorage se mita deta tha —
+  // customer ko item gayab milta tha. 'storage' event sirf dusre tab mein
+  // chalta hai (jis tab ne likha usmein nahi), isliye yahan dobara save
+  // nahi karte. Logged-in cart DB se chalta hai, isliye wahan ye raasta
+  // band hai — dusre tab ke logout/merge ka lsClear logged-in tab ka
+  // cart nahi chhuega. e.key null = poora storage saaf hua.
+  window.addEventListener('storage', (e) => {
+    if (_userId) return;
+    if (e.key !== null && e.key !== LS_KEY) return;
+    const fresh = lsLoad();
+    if (JSON.stringify(fresh) === JSON.stringify(_cart)) return;
+    _cart = fresh;
+    notify(_cart);
+  });
+
   /**
    * BUG FIX (High #6): mergeGuestCart ab merged result return karta hai.
    * Pehle ye function sirf DB mein save karta tha, return kuch nahi karta tha.

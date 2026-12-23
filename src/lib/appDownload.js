@@ -18,8 +18,14 @@
 export async function openAppDownload(showToast) {
   const toast = typeof showToast === 'function' ? showToast : () => {};
 
+  // Manifest ka display_override pehle window-controls-overlay hai,
+  // isliye desktop par install ki hui app standalone mode mein khulti
+  // hi nahi — sirf standalone dekhne par app ke andar Get App dabane
+  // par "Browser menu (⋮)" wala galat hint milta tha (app window mein
+  // woh menu hota hi nahi). Dono manifest mode installed maano.
   const standalone =
-    window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+    window.matchMedia &&
+    window.matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)').matches;
   if (standalone || window.navigator.standalone) {
     toast('App already installed hai ✅');
     return;

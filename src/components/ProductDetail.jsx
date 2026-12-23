@@ -98,6 +98,31 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   },[selUnit]);
   const alerted=priceAlerts&&priceAlerts.includes(product.id);
 
+  // 📤 Product share — khule product ko ghar-walon/WhatsApp par bhejne ka
+  // raasta hi nahi tha; customer ko naam yaad karke batana padta tha aur
+  // dusra banda phir search mein dhoondhta tha. Ab share sheet khulti hai
+  // (na ho to link copy ho jaata hai), text mein chuna hua pack + usi ka
+  // daam hai, aur link ?q=<naam> hai — khulte hi shop search mein wahi
+  // product dikhta hai (App.jsx deep-link). Daam customer ko dikhne wala
+  // hi hai, kharid kabhi nahi jaata.
+  const [shareMsg,setShareMsg]=useState(null);
+  const handleShare=async()=>{
+    const displayName=(sel&&sel.title)||product.name;
+    const text=`${displayName}${unitLabel?` (${unitLabel})`:''} — ₹${price} mein RK Grocery Mart par!`;
+    const url=`${window.location.origin}/?q=${encodeURIComponent(product.name)}`;
+    if(navigator.share){
+      try{await navigator.share({title:'RK Grocery Mart',text,url});setShareMsg(null);return;}
+      catch(e){if(e&&e.name==='AbortError')return;/* share sheet fail — neeche copy wala raasta */}
+    }
+    try{
+      if(!navigator.clipboard?.writeText)throw new Error('clipboard unavailable');
+      await navigator.clipboard.writeText(`${text}\n${url}`);
+      setShareMsg('Link copy ho gaya — jahan chahein bhej dein');
+    }catch(e){
+      setShareMsg('Copy nahi ho paya — product ka naam search karke bhej dein');
+    }
+  };
+
   // Component is remounted (via key={product.id} at the call site) whenever a
   // different product is opened — e.g. from "Related products" below — so
   // this just scrolls back to the top on that fresh mount.
@@ -472,13 +497,22 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
           {/* 🔔 Price-drop / back-in-stock alert toggle (oos ho to bhi dikhta hai) */}
           {onToggleAlert&&(
             <button onClick={()=>onToggleAlert(product)} aria-pressed={!!alerted}
-              className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold font-poppins rounded-xl px-3.5 py-2 transition-colors"
+              className="mt-3 mr-2 inline-flex items-center gap-1.5 text-xs font-bold font-poppins rounded-xl px-3.5 py-2 transition-colors"
               style={alerted
                 ?{background:'var(--tint-yellow-bg)',color:'var(--tint-yellow-text)',border:'1.5px solid var(--tint-yellow-border)'}
                 :{background:'var(--light)',color:'var(--gray)',border:'1.5px solid var(--border)'}}>
               {alerted?<><span aria-hidden="true">🔔</span> Price alert ON — tap to hatao</>:<><span aria-hidden="true">🔔</span> Price drop par alert pao</>}
             </button>
           )}
+          {/* 📤 Share — upar handleShare dekho; feedback role=status se
+              screen reader ko bhi sunta hai. */}
+          <button onClick={handleShare}
+            aria-label={`${ariaName} share karein`}
+            className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold font-poppins rounded-xl px-3.5 py-2 transition-colors"
+            style={{background:'var(--light)',color:'var(--gray)',border:'1.5px solid var(--border)'}}>
+            <span aria-hidden="true">📤</span> Share karein
+          </button>
+          {shareMsg&&<div role="status" className="text-xs font-bold font-poppins mt-2" style={{color:'var(--primary)'}}>{shareMsg}</div>}
 
           {/* Add to cart — desktop inline. Cart mein qty ho aur stock 0
               ho jaaye to bhi stepper dikhe (plus atMax par band, minus se

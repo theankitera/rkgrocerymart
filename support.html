@@ -433,7 +433,11 @@ window.__RK_CONFIG__={
     </section>
   </main>
 
-  <footer class="sp-foot">© 2026 RK Grocery Mart · Aapki apni dukaan · Saare haq surakshit</footer>
+  <!-- Saal apne aap badle (home footer jaisa): pehle 2026 hardcode tha,
+       naya saal aate hi support par purana saal chipka reh jaata.
+       JS band ho to likha 2026 hi dikhta hai, page waisa hi chalta hai. -->
+  <footer class="sp-foot">© <span id="sp-year">2026</span> RK Grocery Mart · Aapki apni dukaan · Saare haq surakshit</footer>
+  <script>document.getElementById('sp-year').textContent=new Date().getFullYear();</script>
 
   <!-- RK Mart Assistant needs a Supabase client to detect the logged-in session. This
        CDN provides window.supabase, which public/js/ananya-ai.js uses as a

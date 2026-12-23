@@ -52,6 +52,13 @@ const PRECACHE_URLS = [
   "/pwa.css",
   "/pwa.js?v=1",
   "/icons/favicon-32.png",
+  // offline.html ab manifest/apple-touch-icon/favicon-16/ico bhi load
+  // karta hai (manifest upar pehle se hai) — ye teeno bhi precache mein,
+  // warna pehli baar aaya customer offline page se home-screen par
+  // jode to icon net bina milta hi nahi.
+  "/icons/apple-touch-icon.png",
+  "/icons/favicon-16.png",
+  "/icons/favicon.ico",
   "/icons/app-logo.png",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
@@ -159,12 +166,24 @@ self.addEventListener("push", (event) => {
   // aata tha aur notification dikhta hi nahi tha — object na ho to default lo.
   if (!payload || typeof payload !== "object") payload = {};
 
+  const title = payload.title || "RK Grocery Mart";
+  const body = payload.body || "";
+  // tag: ek hi khabar dobara aa jaaye (payment verify + webhook dono
+  // ek saath notify kar dein) to phone par dusra notification jamne
+  // aur dobara vibrate hone ke bajaye pehla hi chup-chaap badal
+  // jaata hai (renotify default false). Body mein order number hota
+  // hai, isliye alag order ki khabar ka tag alag banta hai aur woh
+  // dabti nahi. Server aage kabhi apna tag bheje to wahi chalega.
+  const tag = (typeof payload.tag === "string" && payload.tag)
+    ? payload.tag.slice(0, 120)
+    : `rk-${title}-${body}`.slice(0, 200);
   event.waitUntil(
-    self.registration.showNotification(payload.title || "RK Grocery Mart", {
-      body: payload.body || "",
+    self.registration.showNotification(title, {
+      body,
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-96.png",
       vibrate: [200, 100, 200],
+      tag,
       data: payload.url || "/index.html",
     })
   );
@@ -172,7 +191,15 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = event.notification.data || "/index.html";
+  // Notification ke data wala URL sirf apni site ka ho tabhi khule —
+  // bahari URL aa jaaye (galat/kharab payload) to click customer ko
+  // dusri site par le jaata tha, kyunki neeche wala openWindow bina
+  // jaanch ke wahi URL kholta tha. Bahari/galat URL par home khulta hai.
+  let url = "/index.html";
+  try {
+    const parsed = new URL(event.notification.data || "/index.html", self.location.origin);
+    if (parsed.origin === self.location.origin) url = parsed.href;
+  } catch (e) { /* galat URL — home hi khulega */ }
   event.waitUntil((async () => {
     // Site pehle se khuli ho to naya tab mat kholo — wahi tab focus karke
     // notification wale page par le jao (har tap par duplicate tab banta tha).

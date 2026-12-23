@@ -21,6 +21,11 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-c
 /* Text select par browser ki neeli highlight ki jagah brand laal halki highlight — palette se bahar ka neela khalta tha; text ka rang waisa hi rehta hai isliye light/dark dono mein padhna aasan. */
 ::selection{background:rgba(211,47,47,.25);}
 ::-moz-selection{background:rgba(211,47,47,.25);}
+/* Tez-tez tap par browser double-tap zoom na samjhe aur button-jaise
+   CTA par long-press se text select/copy popup na khule — baaki saat
+   page par ye rule pehle se tha, sirf ye teen static page bache the. */
+a,button{touch-action:manipulation;}
+button,.btn-primary,.btn-secondary{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
 :root{--green:#D32F2F;--green-dark:#B71C1C;--green-light:#FDECEA;--green-ring:#F5C6CB;--text-dark:#1f2937;--text-mid:#4b5563;--text-soft:#9ca3af;--bg:#F4F6F8;--white:#ffffff;--shadow:0 20px 60px rgba(211,47,47,.10),0 4px 16px rgba(0,0,0,.07);}
 body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#FDECEA 0%,#F4F6F8 45%,#FDECEA 100%);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--text-dark);padding:24px 16px;overflow-wrap:break-word;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;}
   /* Heading/paragraph ki aakhri line mein akela shabd na latke. */
