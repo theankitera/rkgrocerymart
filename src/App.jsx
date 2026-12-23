@@ -2408,6 +2408,29 @@ export default function App(){
     all.forEach(p=>{ if(p&&p.id) productById.current[p.id]=p; });
   },[shopProds,featuredProds,sectionProds]);
 
+  // Khula product detail bhi taaza rakho — lists (shop/search/featured/
+  // home rails) realtime se taaza ho jaati thi lekin detailProduct khulte
+  // samay ka snapshot tha: Admin daam badle, stock khatm ho ya photo
+  // badle to khula detail purana daam/stock dikhata rehta tha aur
+  // customer purane daam par add karne ki koshish karta tha. Ab kisi
+  // taaza list mein wahi product mile to detail usi se badal jaata hai.
+  // _cardKey/_searchUnit purane wale hi rehte hain taaki ProductDetail
+  // remount na ho — chuna pack, photo slide aur review draft bane
+  // rehte hain. List mein na mile (dusra page/category) to kuch nahi
+  // badalta; gayab hona band hone ka saboot nahi hai.
+  useEffect(()=>{
+    if(page!=='detail'||!detailProduct)return;
+    const all=[...shopProds,...searchResults,...featuredProds,...Object.values(sectionProds).flat()];
+    const same=all.filter(p=>p&&String(p.id)===String(detailProduct.id));
+    if(!same.length)return;
+    const fresh=(detailProduct._cardKey&&same.find(p=>p._cardKey===detailProduct._cardKey))
+      ||same.find(p=>(p._searchUnit||'')===(detailProduct._searchUnit||''))
+      ||same[0];
+    const pick=p=>JSON.stringify([p.name,p.selling_price,p.original_price,p.stock_quantity,p.unit_value,p.primary_image,p.units||null,p.images||null,p.description||null]);
+    if(pick(fresh)===pick(detailProduct))return;
+    setDetailProduct({...fresh,_cardKey:detailProduct._cardKey,_searchUnit:detailProduct._searchUnit});
+  },[page,detailProduct,shopProds,searchResults,featuredProds,sectionProds]);
+
   const addToCart=p=>{
     // Admin-only product customer ke cart mein kabhi na jaye (purana
     // card/cache pada ho tab bhi) — role wala login hi add kar sakta hai.
@@ -2885,6 +2908,88 @@ export default function App(){
   },[searchDisabled,cartOpen,filterDrawerOpen,authModal]);
 
   const goToCheckout=()=>{setCartOpen(false);if(user)setPage('checkout');else openLoginForCheckout();};
+
+  // Android/browser Back button: overlay (login modal, cart drawer,
+  // filter sheet) ya product detail khula ho to Back dabane par customer
+  // seedha site se bahar / pichli site par chala jaata tha, kyunki ye
+  // sab sirf React state the — history mein inki koi entry thi hi nahi.
+  // Har khuli parat ke liye history mein ek entry (wahi URL) jod do:
+  // Back dabane par browser woh entry khaata hai aur popstate par sabse
+  // upar wali parat band ho jaati hai (login > cart > filter > detail,
+  // screen par upar dikhne ka wahi kram). Parat screen ke button/Esc se
+  // band ho to uski entry history.go se kha lo, warna agla Back khaali
+  // jaata; us go ka popstate suppress hota hai. Cart se guest-checkout
+  // par login khulna parat-badlaav hai (ginti wahi), entry wahi rehti
+  // hai. Detail ke andar related product khulne par bhi ginti wahi —
+  // Back asal list par le jaata hai, "Wapas Jao" jaisa hi. Checkout/
+  // success par ye nahi lagta (form/order ki haalat Back se na bigde).
+  // Har entry ki apni pehchan (rkBackId) hai, Account page jaisi:
+  // detail+cart khula ho, cart button se band karke customer Forward
+  // dabaa de to woh band cart ki entry par aa jaata tha aur pehchan
+  // na hone se handler use Back samajhkar khula detail bhi band kar
+  // deta tha. Ab jis entry par pahunche uski pehchan zinda entryon
+  // mein na ho to woh Forward hai — wapas laut jao, parat band nahi.
+  const backPushedRef=useRef(0);
+  const backSuppressRef=useRef(0);
+  const backSeqRef=useRef(0);
+  const backIdsRef=useRef([]);
+  const backOpenRef=useRef({auth:false,cart:false,filter:false,detail:false,detailFrom:'shop'});
+  const backLayers=(authModal?1:0)+(cartOpen?1:0)+(filterDrawerOpen?1:0)+(page==='detail'?1:0);
+  useEffect(()=>{
+    backOpenRef.current={auth:!!authModal,cart:cartOpen,filter:filterDrawerOpen,detail:page==='detail',detailFrom};
+    if(backLayers>backPushedRef.current){
+      try{
+        for(let i=backPushedRef.current;i<backLayers;i++){
+          const id=++backSeqRef.current;
+          window.history.pushState({...(window.history.state||{}),rkBack:1,rkBackId:id},'',window.location.pathname+window.location.search+window.location.hash);
+          backIdsRef.current.push(id);
+        }
+        backPushedRef.current=backLayers;
+      }catch(e){/* history band ho to overlay pehle jaisa hi chalega */}
+    }else if(backLayers<backPushedRef.current){
+      const n=backPushedRef.current-backLayers;
+      backPushedRef.current=backLayers;
+      backIdsRef.current.length=Math.max(0,backIdsRef.current.length-n);
+      backSuppressRef.current+=1;
+      try{window.history.go(-n);}catch(e){backSuppressRef.current-=1;}
+    }
+  },[backLayers,authModal,cartOpen,filterDrawerOpen,page,detailFrom]);
+  useEffect(()=>{
+    const h=e=>{
+      if(backSuppressRef.current>0){backSuppressRef.current-=1;return;}
+      const o=backOpenRef.current;
+      const open=(o.auth?1:0)+(o.cart?1:0)+(o.filter?1:0)+(o.detail?1:0);
+      const landId=e.state?e.state.rkBackId:null;
+      if(landId!=null&&!backIdsRef.current.includes(landId)){
+        // Forward dabakar band ho chuki parat ki entry par aaye hain —
+        // wapas laut jao, khuli parat band mat karo. Warna woh entry
+        // khaali padi rehti aur agla Back bina kuch band kiye khaali
+        // jaata, ya khula detail/cart galti se band ho jaata.
+        backSuppressRef.current+=1;
+        try{window.history.go(-1);}catch(err){backSuppressRef.current-=1;}
+        return;
+      }
+      if(open===0){
+        // Purani (bina-pehchan wali) band entry par Forward se aaye
+        // hon to bhi wapas laut jao.
+        if(e.state&&e.state.rkBack){
+          backSuppressRef.current+=1;
+          try{window.history.go(-1);}catch(err){backSuppressRef.current-=1;}
+        }
+        return;
+      }
+      // Browser ne ek entry kha li hai; manager effect ko dobara go
+      // na karna pade isliye ginti yahin ghata do.
+      backPushedRef.current=Math.max(0,backPushedRef.current-1);
+      backIdsRef.current.pop();
+      if(o.auth)setAuthModal(null);
+      else if(o.cart)setCartOpen(false);
+      else if(o.filter)setFilterDrawerOpen(false);
+      else if(o.detail){detailBackRef.current=true;setPage(o.detailFrom);}
+    };
+    window.addEventListener('popstate',h);
+    return()=>window.removeEventListener('popstate',h);
+  },[]);
 
   const openDetail=p=>{
     if(isAdminOnlyProduct(p)&&!canSeeAdminOnly()){showToast('Ye product ab available nahi hai 🙏');return;}

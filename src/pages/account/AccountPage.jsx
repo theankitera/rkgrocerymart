@@ -86,6 +86,65 @@ const trapTabKey = (e, el) => {
   else if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length-1].focus(); }
   else if (!e.shiftKey && document.activeElement === f[f.length-1]) { e.preventDefault(); f[0].focus(); }
 };
+/* ─── Back button par sabse upar wala modal band ───────────
+   Shop page par ye bandobast aa gaya tha (login/cart/filter/detail),
+   lekin Account page ke modal (order detail, confirm, Change
+   Password) sirf React state the — history mein inki entry thi hi
+   nahi, isliye modal khula ho aur customer Android/browser Back
+   dabaa de to woh seedha Account page se bahar / pichli site par
+   chala jaata tha, jabki har badi dukaan-app mein Back pehle khula
+   modal band karta hai. Har khule modal ke liye history mein ek
+   entry (wahi URL, state mein us modal ki pehchan) judti hai; Back
+   par popstate sabse upar wala modal band karta hai — confirm
+   order-detail ke upar khula ho to pehla Back sirf confirm band
+   karega (cancel jaisa, promise false), dusra order detail.
+   Modal button/Esc/backdrop se band ho to uski entry history.go se
+   kha li jaati hai taaki agla Back khaali na jaaye, aur Forward
+   dabakar band modal ki entry par aane par wapas laut aata hai
+   (neeche wala modal galti se band nahi hota — pehchan se pata
+   chalta hai ki ye entry ab kisi khule modal ki nahi hai). */
+const backStack = [];
+let backSeq = 0;
+let backSuppress = 0;
+let backListening = false;
+function onBackPop(e) {
+  if (backSuppress > 0) { backSuppress -= 1; return; }
+  const landedId = e.state && e.state.rkBackId;
+  if (landedId && !backStack.some(en => en.id === landedId)) {
+    // Forward dabakar band ho chuke modal ki entry par aaye hain —
+    // wapas laut jao, warna ye entry khaali padi rehti aur agla
+    // Back bina kuch band kiye khaali jaata.
+    backSuppress += 1;
+    try { window.history.go(-1); } catch (err) { backSuppress -= 1; }
+    return;
+  }
+  // Browser ne ek entry kha li hai; sabse upar wala modal band karo.
+  // Uske effect-cleanup ko entry stack mein nahi milegi, isliye woh
+  // dobara history.go nahi karega.
+  const top = backStack.pop();
+  if (top) top.close();
+}
+function useBackLayer(open, close) {
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!open) return;
+    const entry = { id: ++backSeq, close: () => closeRef.current() };
+    backStack.push(entry);
+    try {
+      window.history.pushState({ ...(window.history.state || {}), rkBackId: entry.id }, '',
+        window.location.pathname + window.location.search + window.location.hash);
+    } catch (e) { /* history band ho to modal pehle jaisa hi chalega */ }
+    if (!backListening) { backListening = true; window.addEventListener('popstate', onBackPop); }
+    return () => {
+      const i = backStack.indexOf(entry);
+      if (i < 0) return; // Back ne pehle hi band kar diya tha
+      backStack.splice(i, 1);
+      backSuppress += 1;
+      try { window.history.go(-1); } catch (e) { backSuppress -= 1; }
+    };
+  }, [open]);
+}
 /* ─── Confirm modal (native confirm() ka badal) ───────────
    Pehle order cancel / address delete / logout par browser ka
    window.confirm() chalta tha — bina brand style ke, screen reader
@@ -104,6 +163,8 @@ function ConfirmModal({ title, message, confirmLabel='Haan, Pakka', cancelLabel=
   const [uid] = useState(() => ++confirmSeq);
   const titleId = `acc-confirm-title-${uid}`;
   const msgId = `acc-confirm-msg-${uid}`;
+  // Back dabane par confirm cancel jaisa band ho (promise false).
+  useBackLayer(true, onClose);
   // Capture phase + stopPropagation: neeche khula order-detail modal
   // apna Escape/Tab handler bhi chalata tha — bina iske Escape dabane
   // par dono band ho jaate the aur Tab focus order modal mein ghumta
@@ -352,6 +413,8 @@ function OrderRow({ o, onClick, onReorder, ariaLabel, dialogExpanded }) {
 function OrdersTab({ state, showToast, setState }) {
   const [modal, setModal] = useState(null);
   const orderModalRef = useRef(null);
+  // Back dabane par order-detail modal band ho, page se bahar nahi.
+  useBackLayer(!!modal, () => setModal(null));
   // A11y: order-detail modal Escape se band ho (baaki modals jaisa).
   // Modal khula ho to peeche ki page scroll na ho (AuthModal/cart drawer
   // jaisa) — mobile par modal scroll karte-karte background hil jaata tha.
@@ -1705,6 +1768,8 @@ function ChangePasswordModal({ onClose, showToast }) {
   const [err, setErr] = useState('');
   const [errField, setErrField] = useState(''); // 'cur' | 'pw' | 'pw2' (aria-invalid ke liye)
   const pwModalRef = useRef(null);
+  // Back dabane par password modal band ho (Escape/backdrop jaisa).
+  useBackLayer(true, onClose);
   // A11y: password modal Escape se band ho (baaki modals jaisa).
   // Modal khula ho to peeche ki page scroll na ho (AuthModal/cart drawer
   // jaisa); modal ke andar apna scroll hai isliye chhoti screen/keyboard

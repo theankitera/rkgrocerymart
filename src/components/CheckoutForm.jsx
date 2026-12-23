@@ -88,6 +88,56 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   // Dheema address-save pura hone tak account badal sakta hai — purane
   // account ka saved address naye account ki list/selection mein na aaye.
   const userUidRef=useRef(user?.uid||null);userUidRef.current=user?.uid||null;
+  // Naya-address draft isi tab ke sessionStorage mein: pura pata type
+  // karke page reload ho jaaye, galti se Back dab jaaye ya browser
+  // tab band-khol de to bhara hua form gayab ho jaata tha aur customer
+  // ko shuru se type karna padta tha (mobile par sabse lamba form yahi
+  // hai). Ab draft wapas aa jaata hai aur form khula milta hai. Draft
+  // account se bandha hai: dusre account ke login par purana draft
+  // saaf ho jaata hai, guest ka draft login par usi ka maana jaata hai
+  // (form bhi waisa hi bacha rehta hai). Address save ho jaane ya form
+  // khaali karne par draft saaf; tab band hote hi draft khatm isliye
+  // dusre customer ko nahi dikhta. Kharab/purana data mile to khaali
+  // form, har field ki seema input wali hi.
+  const addrDraftOwnerRef=useRef(user?.uid||null); // form abhi kis account ka hai
+  const addrDraftRestoredRef=useRef(false);
+  useEffect(()=>{
+    if(addrDraftRestoredRef.current)return;
+    const uid=user?.uid||null;
+    let d=null;
+    try{d=JSON.parse(sessionStorage.getItem('rk_addr_draft')||'null');}catch(e){/* storage band/kharab — khaali form pehle jaisa */}
+    if(!d||typeof d!=='object'){addrDraftRestoredRef.current=true;return;}
+    // Draft kisi account ka hai aur abhi guest dikh raha hai — auth load
+    // ho raha ho sakta hai, sahi account aane tak intezaar karo.
+    if(d.uid&&!uid)return;
+    addrDraftRestoredRef.current=true;
+    if(d.uid&&uid&&d.uid!==uid){
+      try{sessionStorage.removeItem('rk_addr_draft');}catch(e){}
+      return;
+    }
+    const typed=newAddrRef.current;
+    if(typed.line1.trim()||typed.line2.trim()||typed.city.trim()||typed.pincode.trim())return;
+    const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+    const draft={label:str(d.label,40)||'Home',line1:str(d.line1,200),line2:str(d.line2,200),city:str(d.city,60),pincode:str(d.pincode,20).replace(/\D/g,'').slice(0,6),is_default:d.is_default===true};
+    if(!draft.line1.trim()&&!draft.line2.trim()&&!draft.city.trim()&&!draft.pincode.trim())return;
+    addrDraftOwnerRef.current=uid;
+    setNewAddr(draft);
+    setShowNewForm(true);
+  },[user]);
+  useEffect(()=>{
+    const uid=user?.uid||null;
+    // Form purane account ka hai aur account badal chuka hai (ya logout
+    // ho raha hai) — purana pata naye/guest draft mein mat likho.
+    // Neeche wala account-badlaav effect form saaf karke owner badal
+    // deta hai, tab khaali form draft bhi saaf kar deta hai.
+    if(addrDraftOwnerRef.current&&addrDraftOwnerRef.current!==uid)return;
+    if(!addrDraftOwnerRef.current)addrDraftOwnerRef.current=uid;
+    try{
+      if(newAddr.line1.trim()||newAddr.line2.trim()||newAddr.city.trim()||newAddr.pincode.trim()){
+        sessionStorage.setItem('rk_addr_draft',JSON.stringify({uid,...newAddr}));
+      }else sessionStorage.removeItem('rk_addr_draft');
+    }catch(e){/* storage band ho to draft sirf state mein rahega */}
+  },[newAddr,user]);
   useEffect(()=>{rzpOrderRef.current=null;rzpKeyRef.current='';rzpPaidRef.current=false;},[cart]);
   // GPS / delivery-radius state — GPS stays OPTIONAL. If the user denies or
   // it fails, checkout still works with the manually-entered/saved address.
@@ -270,6 +320,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     setLoadingAddrs(true);setAddrLoadError(false);addrsLoadedRef.current=false;
     setShowNewForm(false);
     setNewAddr({label:'Home',line1:'',line2:'',city:'',pincode:'',is_default:false});
+    addrDraftOwnerRef.current=uid;addrDraftRestoredRef.current=false;
     setAddrErrField('');
     setAppliedCoupon(null);setCouponCode('');setCouponError('');
     setCouponCatState({key:'',ok:true});

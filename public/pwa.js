@@ -372,6 +372,79 @@
     }
   }
 
+  /* ========== OFFLINE / ONLINE BANNER ========== */
+  // Page khula ho aur beech mein net chala jaaye to customer ko koi
+  // ishara nahi milta tha — offline.html sirf naye navigation par
+  // aata hai. Khule page par Add/checkout dabane par ajeeb error ya
+  // atki hui haalat dikhti thi aur customer samajhta tha site kharab
+  // hai. Ab net jaate hi neeche ek pill banner aata hai ("Internet
+  // band hai"), wapas aane par "Internet wapas aa gaya" dikhakar
+  // khud hat jaata hai. Banner par tap nahi hota (pointer-events
+  // none, CSS mein) isliye neeche ka button/nav kabhi nahi rukta,
+  // aur screen-reader ko wahi announce() wala live region sunata
+  // hai. offline.html par ye nahi lagta — wahan page khud yahi
+  // baat bol raha hai.
+  var netBannerTimer = null;
+  var netWasOffline = false;
+  function showNetBanner(online) {
+    if (/offline\.html$/.test(window.location.pathname)) return;
+    var banner = document.getElementById("rkPwaNetBanner");
+    if (!banner) {
+      banner = el("div", "rk-pwa-net-banner");
+      banner.id = "rkPwaNetBanner";
+      banner.setAttribute("aria-hidden", "true");
+      document.body.appendChild(banner);
+    }
+    if (netBannerTimer) {
+      clearTimeout(netBannerTimer);
+      netBannerTimer = null;
+    }
+    banner.innerHTML = online
+      ? '<span aria-hidden="true">✅</span> Internet wapas aa gaya'
+      : '<span aria-hidden="true">📴</span> Internet band hai — connection wapas aate hi sab chalega';
+    banner.classList.toggle("rk-pwa-net-online", !!online);
+    // Dobara animation ke liye ek frame ruk kar show lagao.
+    banner.classList.remove("rk-pwa-show");
+    requestAnimationFrame(function () {
+      banner.classList.add("rk-pwa-show");
+    });
+    announce(
+      online
+        ? "Internet wapas aa gaya."
+        : "Internet band hai. Connection wapas aate hi sab chalega."
+    );
+    if (online) {
+      netBannerTimer = setTimeout(function () {
+        banner.classList.remove("rk-pwa-show");
+        netBannerTimer = setTimeout(function () {
+          banner.remove();
+          netBannerTimer = null;
+        }, 320);
+      }, 3000);
+    }
+  }
+  window.addEventListener("offline", function () {
+    netWasOffline = true;
+    showNetBanner(false);
+  });
+  window.addEventListener("online", function () {
+    // Bina offline hue aaya online event (kuch browser page khulte
+    // hi bhej dete hain) par "wapas aa gaya" bolna galat hoga.
+    if (!netWasOffline) return;
+    netWasOffline = false;
+    showNetBanner(true);
+  });
+  // Page pehle se offline haalat mein khula ho (cache se) to bhi
+  // banner dikhe; body abhi na bana ho to load par.
+  if (navigator.onLine === false) {
+    netWasOffline = true;
+    if (document.body) showNetBanner(false);
+    else
+      window.addEventListener("load", function () {
+        if (navigator.onLine === false) showNetBanner(false);
+      });
+  }
+
   /* ========== PUBLIC API ========== */
   window.RKPWA = {
     // returns true if a prompt/sheet was actually shown

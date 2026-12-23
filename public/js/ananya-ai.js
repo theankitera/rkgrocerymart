@@ -267,6 +267,45 @@
     userAvatar:    null,
   };
 
+
+  /* ══════════════════════════════════════════
+     CHAT DRAFT — likha hua message isi tab ke
+     sessionStorage mein, account se bandha.
+     Lamba sawaal type karke page reload ho jaaye,
+     galti se Back dab jaaye ya support page se
+     home hokar wapas aaye to poora likha message
+     gayab ho jaata tha aur shuru se type karna
+     padta tha (review/address draft jaisa hi).
+     Bhej dene ya khaali karne par draft saaf;
+     tab band hote hi draft khatm; dusre account
+     ka draft kabhi nahi dikhta — mismatch par
+     saaf ho jaata hai. Guest ka koi draft nahi
+     banta (chat login-gate ke peeche hai).
+  ══════════════════════════════════════════ */
+  function saveChatDraft(text) {
+    try {
+      if (!state.userId) return;
+      if (text) sessionStorage.setItem('rk_chat_draft', JSON.stringify({ uid: state.userId, text: String(text).slice(0, 800) }));
+      else sessionStorage.removeItem('rk_chat_draft');
+    } catch (e) { /* storage band — pehle jaisa bartav */ }
+  }
+  function clearChatDraft() {
+    try { sessionStorage.removeItem('rk_chat_draft'); } catch (e) { /* storage optional */ }
+  }
+  function restoreChatDraft() {
+    const input = document.getElementById('ananya-input');
+    if (!input || !state.userId || input.value) return;
+    let d = null;
+    try { d = JSON.parse(sessionStorage.getItem('rk_chat_draft') || 'null'); } catch (e) { /* kharab data — khaali box */ }
+    if (!d || d.uid !== state.userId || typeof d.text !== 'string' || !d.text) {
+      if (d) clearChatDraft();
+      return;
+    }
+    input.value = d.text.slice(0, 800);
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 100) + 'px';
+  }
+
   /* ══════════════════════════════════════════
      THEME
   ══════════════════════════════════════════ */
@@ -399,12 +438,22 @@
         // kuch nahi deta, to stale userId ke saath gate galat chhupa rehta.
         // Async check hi authoritative hai: login-gate sirf tabhi hatna
         // chahiye jab real session confirm ho.
+        const prevUid = state.userId;
         if (session?.user) {
           state.userId = session.user.id;
           state.accessToken = session.access_token;
         } else {
           state.userId = null;
           state.accessToken = null;
+        }
+        // Stored session se wapas aaya draft sirf usi account ka hai —
+        // authoritative check mein account badla ya session invalid
+        // nikla to draft aur box dono saaf, purana message kisi aur
+        // ko (ya guest ko) na dikhe.
+        if (prevUid && prevUid !== state.userId) {
+          clearChatDraft();
+          const draftInput = document.getElementById('ananya-input');
+          if (draftInput) { draftInput.value = ''; draftInput.style.height = 'auto'; }
         }
       }
     } catch (e) { /* supabase optional */ }
@@ -1082,7 +1131,7 @@
     // tha. Retry button (ya AnanyaAI.send) purana failed message dobara
     // bhejta hai — pehle woh input mein likha naya draft bhi mita deta tha.
     const input = document.getElementById('ananya-input');
-    if (input && input.value.trim() === rawText) { input.value = ''; input.style.height = 'auto'; }
+    if (input && input.value.trim() === rawText) { input.value = ''; input.style.height = 'auto'; clearChatDraft(); }
 
     document.querySelector('.ananya-retry-row')?.remove();
 
@@ -1397,7 +1446,12 @@
     document.getElementById('ananya-input').addEventListener('input', function () {
       this.style.height = 'auto';
       this.style.height = Math.min(this.scrollHeight, 100) + 'px';
+      saveChatDraft(this.value);
     });
+    // Reload/Back/support-se-wapas par likha message wapas (stored
+    // session ka uid yahan tak set ho chuka hota hai; authoritative
+    // check baad mein account badle to upar draft saaf kar deta hai).
+    restoreChatDraft();
 
     document.querySelectorAll('.ananya-faq-item').forEach(item => {
       item.querySelector('.ananya-faq-q').addEventListener('click', () => {

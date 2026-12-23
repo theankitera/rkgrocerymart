@@ -85,13 +85,24 @@ self.addEventListener("install", (event) => {
 // ── ACTIVATE — clean up old cache versions ────
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
+    (async () => {
+      // Navigation Preload: page khulne par browser network request
+      // service worker ke jaagne ke saath-saath hi bhej deta hai —
+      // pehle worker boot hone tak request ruki rehti thi, isliye
+      // har navigation par utni der faltu lagti thi (network-first
+      // raasta waisa hi hai, sirf request pehle shuru ho jaati hai).
+      // Jahan support nahi (Safari/Firefox ke kuch version) wahan
+      // ye hissa chup-chaap chhod diya jaata hai.
+      if (self.registration.navigationPreload) {
+        try { await self.registration.navigationPreload.enable(); } catch (e) {}
+      }
+      const keys = await caches.keys();
+      await Promise.all(
         keys
           .filter((k) => k.startsWith("rk-cache-") && k !== CACHE_NAME)
           .map((k) => caches.delete(k))
-      )
-    )
+      );
+    })()
   );
   self.clients.claim();
 });
@@ -122,7 +133,16 @@ self.addEventListener("fetch", (event) => {
   // Page navigations: network-first → cache → offline
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req)
+      // Preload response mile to wahi istemal karo (request worker
+      // jaagne se pehle hi chal padi thi); na mile ya fail ho to
+      // aam fetch — bartav bilkul pehle jaisa.
+      Promise.resolve()
+        .then(() => event.preloadResponse)
+        // Preload fail ho to seedha cache/offline par mat giro —
+        // aam fetch ek baar aur koshish kare, woh bhi fail ho tabhi
+        // neeche wala cache/offline raasta chalega.
+        .catch(() => null)
+        .then((preload) => preload || fetch(req))
         .then((res) => {
           // Sirf HTTP 200 navigation hi cache karo — 404/500 error page
           // cache ho gaya to user ko baar-baar wahi dikhega.

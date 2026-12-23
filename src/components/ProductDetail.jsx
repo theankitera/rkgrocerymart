@@ -143,8 +143,35 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   // ── Customer Reviews (list + submit) ───────────────────────────────
   const [reviews,setReviews]=useState([]);
   const [rvTotal,setRvTotal]=useState(null); // kul approved reviews (list sirf naye 20)
-  const [rvRating,setRvRating]=useState(5);
-  const [rvComment,setRvComment]=useState('');
+  // Review draft isi tab ke sessionStorage mein, per-product: likha hua
+  // review sirf React state tha — guest review likhkar bheje to login
+  // modal khulta hai, wahan se "Bhool gaye?"/Terms par jaaye, galti se
+  // Back dab jaaye (ab Back detail band karta hai), related product
+  // khul jaaye ya page reload ho jaaye to poora likha review aur star
+  // rating gayab ho jaata tha, dobara shuru se likhna padta tha. Ab
+  // draft wapas aata hai; safal bhejne ya comment khaali karne par
+  // draft saaf ho jaata hai. sessionStorage hai isliye tab band hote
+  // hi draft bhi khatm — dusre customer ko nahi dikhta. Kharab/
+  // purana data mile to chup-chaap khaali form, rating 1–5 mein bandha.
+  const rvDraftKey=`rk_review_draft_${product.id}`;
+  const [rvDraft]=useState(()=>{
+    try{
+      const d=JSON.parse(sessionStorage.getItem(rvDraftKey)||'null');
+      if(d&&typeof d.comment==='string'&&d.comment){
+        const r=Math.round(Number(d.rating));
+        return {rating:r>=1&&r<=5?r:5,comment:d.comment.slice(0,1000)};
+      }
+    }catch(e){/* storage band/kharab — khaali form pehle jaisa */}
+    return null;
+  });
+  const [rvRating,setRvRating]=useState(rvDraft?rvDraft.rating:5);
+  const [rvComment,setRvComment]=useState(rvDraft?rvDraft.comment:'');
+  useEffect(()=>{
+    try{
+      if(rvComment)sessionStorage.setItem(rvDraftKey,JSON.stringify({rating:rvRating,comment:rvComment.slice(0,1000)}));
+      else sessionStorage.removeItem(rvDraftKey);
+    }catch(e){/* storage band ho to draft sirf state mein rahega */}
+  },[rvDraftKey,rvRating,rvComment]);
   const [rvSending,setRvSending]=useState(false);
   const rvBusyRef=useRef(false); // double-click guard — state update se pehle dusra click bhi ruk jaye
   const [rvMsg,setRvMsg]=useState(null); // {ok,text} — submit ka success/error feedback
@@ -201,7 +228,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
       });
       if(error){ setRvMsg({ok:false,text:'Review nahi bheja gaya — dobara try karein.'}); return; }
       setRvMsg({ok:true,text:'Dhanyavaad! Review bhej diya gaya — admin approval ke baad public dikhega.'});
-      setRvComment('');
+      setRvComment(''); // draft bhi saaf — effect khaali comment par hata deta hai
       setTimeout(()=>loadReviews(product.id),2500);
     }catch(_){
       setRvMsg({ok:false,text:'Review nahi bheja gaya — dobara try karein.'});

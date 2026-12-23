@@ -173,9 +173,49 @@ html[data-theme="dark"] .rk-pwa-btn-ghost { color: #6B7280; }
   100% { background-position: 0 50%; }
 }
 
+/* ── Offline/online pill banner ────────────────
+   Page khula ho aur net jaaye/aaye tab neeche dikhta hai. Mobile par
+   bottom-nav ke upar rakha hai taaki nav dhaanke nahi; tap isse
+   paar jaata hai (pointer-events none) isliye koi button nahi
+   rukta. Dark theme mein install banner jaisa ulta rang. */
+.rk-pwa-net-banner {
+  position: fixed;
+  left: 50%;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  z-index: var(--z-pwa-banner);
+  transform: translateX(-50%) translateY(12px);
+  background: #111827;
+  color: #fff;
+  border-radius: 999px;
+  padding: 10px 16px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-family: inherit;
+  text-align: center;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.28);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease, transform 0.28s cubic-bezier(.22,1,.36,1);
+}
+@media (min-width: 768px) {
+  .rk-pwa-net-banner { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+}
+.rk-pwa-net-banner.rk-pwa-show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+html[data-theme="dark"] .rk-pwa-net-banner {
+  background: #FFFFFF;
+  color: #111827;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.5);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rk-pwa-skeleton { animation: none; }
-  .rk-pwa-install-banner, .rk-pwa-update-banner, .rk-pwa-ios-sheet, .rk-pwa-ios-card {
+  .rk-pwa-install-banner, .rk-pwa-update-banner, .rk-pwa-ios-sheet, .rk-pwa-ios-card,
+  .rk-pwa-net-banner {
     transition: none;
   }
 }
@@ -194,7 +234,7 @@ html[data-theme="dark"] .rk-pwa-btn-ghost { color: #6B7280; }
    screen par dikhna bilkul waisa hi. */
 @media print{
   .rk-pwa-install-banner,.rk-pwa-update-banner,.rk-pwa-ios-sheet,
-  .rk-pwa-skeleton{display:none!important;}
+  .rk-pwa-net-banner,.rk-pwa-skeleton{display:none!important;}
 }
 
 /* Forced-colors (Windows High Contrast) mein is file ke liye rule tha
@@ -209,7 +249,7 @@ html[data-theme="dark"] .rk-pwa-btn-ghost { color: #6B7280; }
    outline hai. Aam mode mein dikhna bilkul waisa hi. */
 @media (forced-colors:active){
   .rk-pwa-install-banner,.rk-pwa-update-banner,.rk-pwa-ios-card,
-  .rk-pwa-skeleton{border:1px solid CanvasText;}
+  .rk-pwa-net-banner,.rk-pwa-skeleton{border:1px solid CanvasText;}
   .rk-pwa-btn{border:1px solid ButtonText;}
   .rk-pwa-btn:focus-visible{outline:2px solid Highlight;outline-offset:2px;}
 }
