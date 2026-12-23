@@ -222,6 +222,24 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   const rewardBalance=(user&&rewardState.uid===user.uid)?rewardState.balance:0;   // redeemable points (server-computed)
   const rewardLoadError=!!(user&&rewardState.uid===user.uid&&rewardState.error);
   const [rewardApplied,setRewardApplied]=useState(0);   // user ne kitne points apply kiye
+  const rewardAppliedRef=useRef(rewardApplied);rewardAppliedRef.current=rewardApplied;
+  // Reward draft isi tab ke sessionStorage mein, account se bandha:
+  // coupon ki tarah apply kiye points bhi sirf React state the —
+  // points apply karke customer item jodne shop par wapas jaaye,
+  // page reload ho jaaye ya galti se Back dab jaaye to applied
+  // points chup-chaap gayab ho jaate the aur woh bina discount ke
+  // poora daam de sakta tha. Ab points checkout phir khulne par
+  // wapas lag jaate hain, lekin sirf tab jab usi account ka balance
+  // safal load ho chuka ho aur is order par utne points asal mein
+  // lag sakte hon — load fail ya chhote cart par draft bacha rehta
+  // hai, galat discount kabhi nahi dikhta; server ki aakhri jaanch
+  // bilkul waisi hi. Points 0/Clear, account badlaav/logout aur
+  // order safal (COD + Razorpay dono) par draft saaf; tab band
+  // hote hi draft khatm isliye dusre customer ko nahi dikhta.
+  // Dusre account ka draft kabhi nahi lagta, kharab data par 0.
+  const rewardDraftOwnerRef=useRef(user?.uid||null);
+  const rewardDraftRestoredRef=useRef(false);
+  const clearRewardDraft=()=>{try{sessionStorage.removeItem('rk_reward_draft');}catch(e){/* storage band — draft sirf state mein tha */}};
   // Coupon apply ke baad bhi cart badal sakta hai (checkout par "Cart
   // Dekhein" drawer se qty) — discount purane total par atka rehta tha:
   // percent coupon galat ₹ deta tha, aur total coupon ke min_order se
@@ -288,6 +306,51 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   // rahein aur 100 ke multiple mein hi rahein (clamp pehle 150 jaisi
   // beech ki value bhej deta tha jo stepper se kabhi banti hi nahi).
   useEffect(()=>{setRewardApplied(prev=>Math.min(Math.floor(prev/100)*100,usableRewardPts));},[usableRewardPts]);
+  useEffect(()=>{
+    if(rewardDraftRestoredRef.current)return;
+    const uid=user?.uid||null;
+    // Draft account-bandha hai — guest dikh raha ho to auth load ka
+    // intezaar karo, sahi account aane par hi faisla hoga.
+    if(!uid)return;
+    let d=null;
+    try{d=JSON.parse(sessionStorage.getItem('rk_reward_draft')||'null');}catch(e){/* storage band/kharab — 0 points pehle jaisa */}
+    if(!d||typeof d!=='object'||d.uid!==uid){
+      if(d)clearRewardDraft();
+      rewardDraftOwnerRef.current=uid;
+      rewardDraftRestoredRef.current=true;
+      return;
+    }
+    // Balance abhi load nahi hua ya load fail hai — draft bachaye
+    // rakho, Dobara try safal hone par points tab lagenge.
+    if(rewardState.uid!==uid||rewardState.error)return;
+    // Is order par abhi koi point lag hi nahi sakta (chhota cart ya
+    // balance 100 se kam) — cart badhne par draft phir jaancha
+    // jaayega, tab tak draft saaf mat karo.
+    if(usableRewardPts<100)return;
+    rewardDraftOwnerRef.current=uid;
+    rewardDraftRestoredRef.current=true;
+    // Customer ne khud points laga diye hon to unki pasand overwrite
+    // mat karo (balance load se pehle stepper chalta hi nahi, phir bhi).
+    if(rewardAppliedRef.current>0)return;
+    const pts=Number(d.points);
+    const clean=Number.isFinite(pts)&&pts>0?Math.min(Math.floor(pts/100)*100,10000000):0;
+    if(clean>0)setRewardApplied(Math.min(clean,usableRewardPts));
+    else clearRewardDraft();
+  },[user,rewardState,usableRewardPts]);
+  useEffect(()=>{
+    if(!rewardDraftRestoredRef.current)return;
+    const uid=user?.uid||null;
+    if(!uid)return;
+    // Points purane account ke hain aur account badal chuka hai —
+    // purane points naye account ke draft mein mat likho. Neeche
+    // wala account-badlaav effect state+draft saaf kar deta hai.
+    if(rewardDraftOwnerRef.current&&rewardDraftOwnerRef.current!==uid)return;
+    rewardDraftOwnerRef.current=uid;
+    try{
+      if(rewardApplied>0)sessionStorage.setItem('rk_reward_draft',JSON.stringify({uid,points:rewardApplied}));
+      else sessionStorage.removeItem('rk_reward_draft');
+    }catch(e){/* storage band ho to draft sirf state mein rahega */}
+  },[rewardApplied,user]);
   useEffect(()=>{
     let active=true;
     (async()=>{
@@ -382,6 +445,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     clearCouponDraft();couponDraftOwnerRef.current=uid;couponDraftRestoredRef.current=false;
     setCouponCatState({key:'',ok:true});
     setRewardApplied(0);setRewardState({uid:null,balance:0,error:false});
+    clearRewardDraft();rewardDraftOwnerRef.current=uid;rewardDraftRestoredRef.current=false;
     setOrderError('');
     rzpOrderRef.current=null;rzpKeyRef.current='';rzpPaidRef.current=false;
   },[user]);
@@ -616,7 +680,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
             // Cart sirf VERIFIED payment ke baad clear hota hai (pehle nahi)
             rzpOrderRef.current=null;rzpKeyRef.current='';
             if(window.RKCart)window.RKCart.clearCart();
-            clearCouponDraft();
+            clearCouponDraft();clearRewardDraft();
             setRzpBusy(false);
             onSuccess(orderNumber,'razorpay',locationPayload.admin_review_needed);
           } else {
@@ -752,7 +816,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
         const orderNumber=result.orderNumber;
         setPlacing(false);
         if(window.RKCart)window.RKCart.clearCart();
-        clearCouponDraft();
+        clearCouponDraft();clearRewardDraft();
         onSuccess(orderNumber,'cod',locationPayload.admin_review_needed);
       }catch(err){
         setPlacing(false);
