@@ -764,8 +764,72 @@ function OrdersTab({ state, showToast, setState }) {
 }
 
 /* ─── Addresses Tab ───────────────────────── */
+// Address form draft isi tab ke sessionStorage mein, account se bandha:
+// checkout ke naye-address form ka draft pichhle run mein bach gaya tha,
+// lekin Account page ka Add/Edit form sirf React state tha — pura pata
+// type karke reload, galti se Back, ya dusra tab kholkar wapas aane par
+// bhara form gayab ho jaata tha. Ab wahi form (Edit ho to usi address
+// ke saath) wapas khula milta hai. Save/Cancel par draft saaf, tab band
+// = draft khatm, dusre account ka draft kabhi nahi dikhta. Sirf form
+// wale field bachte hain (Edit par aaye DB ke baaki field nahi), har
+// field ki seema input wali hi, kharab data par form band hi rehta hai.
+const ACC_ADDR_DRAFT_KEY = 'rk_acc_addr_draft';
+function sanitizeAccAddrForm(v) {
+  if (!v || typeof v !== 'object') return null;
+  const str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
+  const form = {
+    label: str(v.label, 40),
+    line1: str(v.line1, 200),
+    line2: str(v.line2, 200),
+    city: str(v.city, 60),
+    pincode: str(v.pincode, 20).replace(/\D/g, '').slice(0, 6),
+    is_default: v.is_default === true,
+  };
+  if (typeof v.id === 'string' && v.id) form.id = v.id;
+  else if (typeof v.id === 'number' && Number.isFinite(v.id)) form.id = v.id;
+  const hasContent = form.id != null || form.label.trim() || form.line1.trim() || form.line2.trim() || form.city.trim() || form.pincode.trim();
+  return hasContent ? form : null;
+}
 function AddressesTab({ state, setState, showToast }) {
   const [form, setForm] = useState(null); // null = hidden, {} = new, {id,...} = edit
+  const accUid = state.user?.id || null;
+  const accFormRef = useRef(form); accFormRef.current = form;
+  const accDraftOwnerRef = useRef(null); // form abhi kis account ka hai
+  const accDraftRestoredRef = useRef(false);
+  useEffect(() => {
+    if (accDraftRestoredRef.current || !accUid) return; // auth load ka intezaar
+    accDraftRestoredRef.current = true;
+    accDraftOwnerRef.current = accUid;
+    let d = null;
+    try { d = JSON.parse(sessionStorage.getItem(ACC_ADDR_DRAFT_KEY) || 'null'); } catch (e) { /* kharab data — form band hi rahega */ }
+    if (!d || typeof d !== 'object') return;
+    if (d.uid !== accUid) {
+      try { sessionStorage.removeItem(ACC_ADDR_DRAFT_KEY); } catch (e) {}
+      return;
+    }
+    if (accFormRef.current) return; // customer pehle hi form khol chuka hai
+    const draft = sanitizeAccAddrForm(d.form);
+    if (draft) setForm(draft);
+  }, [accUid]);
+  useEffect(() => {
+    if (!accDraftRestoredRef.current || !accUid) return;
+    // Form purane account ka hai aur account badal chuka hai — purana
+    // pata naye account ke draft mein mat likho; neeche wala effect
+    // form+draft saaf karke owner badal deta hai.
+    if (accDraftOwnerRef.current && accDraftOwnerRef.current !== accUid) return;
+    accDraftOwnerRef.current = accUid;
+    try {
+      const clean = sanitizeAccAddrForm(form);
+      if (clean) sessionStorage.setItem(ACC_ADDR_DRAFT_KEY, JSON.stringify({ uid: accUid, form: clean }));
+      else sessionStorage.removeItem(ACC_ADDR_DRAFT_KEY);
+    } catch (e) { /* storage band ho to draft sirf state mein rahega */ }
+  }, [form, accUid]);
+  useEffect(() => {
+    if (!accUid || !accDraftOwnerRef.current || accDraftOwnerRef.current === accUid) return;
+    accDraftOwnerRef.current = accUid;
+    setForm(null);
+    try { sessionStorage.removeItem(ACC_ADDR_DRAFT_KEY); } catch (e) {}
+  }, [accUid]);
   const [addrErrField, setAddrErrField] = useState(''); // kis field ki galti hai (aria-invalid ke liye)
   const [addrBusy, setAddrBusy] = useState(false); // save/delete/default double-click guard (UI disabled ke liye)
   // Asli guard ref mein: state update render ke baad lagta hai, isliye tez
@@ -937,6 +1001,10 @@ function AddressesTab({ state, setState, showToast }) {
       // phir fail hota tha. Reload fail ho to list purani hai — toast mein
       // saaf bolo, warna delete hua address dikhne par user confuse hoga.
       const reloaded = await reloadAddrs();
+      // Jo address Edit form mein khula tha wahi delete ho gaya ho to
+      // form band karo — warna uska draft reload par wapas khulkar
+      // delete hue address ko save karne ki koshish karwata.
+      if (ok && accFormRef.current?.id === id) { setForm(null); setAddrErrField(''); }
       if (keyboard && ok) focusAddrAfter(idx);
       showToast(ok
         ? (reloaded?'Address delete ho gaya!':'Address delete ho gaya, lekin list refresh nahi hui — page dobara load karke check karein')
