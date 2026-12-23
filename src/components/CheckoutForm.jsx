@@ -151,7 +151,63 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
   const [couponCode,setCouponCode]=useState('');
   const couponCodeRef=useRef(couponCode);couponCodeRef.current=couponCode;
   const [appliedCoupon,setAppliedCoupon]=useState(null); // {code,type,value,max,min}
+  const appliedCouponRef=useRef(appliedCoupon);appliedCouponRef.current=appliedCoupon;
   const [couponError,setCouponError]=useState('');
+  // Coupon draft isi tab ke sessionStorage mein, account se bandha:
+  // coupon apply karke customer item jodne shop par wapas jaaye, page
+  // reload ho jaaye ya galti se Back dab jaaye to applied discount
+  // chup-chaap gayab ho jaata tha aur woh poora daam de sakta tha;
+  // likha hua code bhi gayab ho jaata tha. Ab code + applied haalat
+  // checkout phir khulne par wapas aa jaati hai (below-min/target
+  // wale niyam aur server ki aakhri jaanch bilkul waisi hi). Remove
+  // karne, code khaali karne, account badalne/logout aur order safal
+  // hone par draft saaf; tab band hote hi draft khatm isliye dusre
+  // customer ko nahi dikhta. Dusre account ka draft kabhi nahi
+  // dikhta, guest ka draft login par usi ka maana jaata hai, kharab
+  // data par khaali coupon.
+  const couponDraftOwnerRef=useRef(user?.uid||null);
+  const couponDraftRestoredRef=useRef(false);
+  const clearCouponDraft=()=>{try{sessionStorage.removeItem('rk_coupon_draft');}catch(e){/* storage band — draft sirf state mein tha */}};
+  useEffect(()=>{
+    if(couponDraftRestoredRef.current)return;
+    const uid=user?.uid||null;
+    let d=null;
+    try{d=JSON.parse(sessionStorage.getItem('rk_coupon_draft')||'null');}catch(e){/* storage band/kharab — khaali coupon pehle jaisa */}
+    if(!d||typeof d!=='object'){couponDraftRestoredRef.current=true;return;}
+    // Draft kisi account ka hai aur abhi guest dikh raha hai — auth load
+    // ho raha ho sakta hai, sahi account aane tak intezaar karo.
+    if(d.uid&&!uid)return;
+    couponDraftRestoredRef.current=true;
+    if(d.uid&&uid&&d.uid!==uid){clearCouponDraft();return;}
+    if(couponCodeRef.current.trim()||appliedCouponRef.current)return;
+    const code=typeof d.code==='string'?d.code.trim().toUpperCase().slice(0,64):'';
+    const a=d.applied&&typeof d.applied==='object'?d.applied:null;
+    const num=v=>{if(v==null||v==='')return null;const n=Number(v);return Number.isFinite(n)&&n>=0?n:null;};
+    const ids=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'&&x).slice(0,200).map(x=>x.slice(0,64)):[];
+    const aCode=a&&typeof a.code==='string'?a.code.trim().toUpperCase().slice(0,64):'';
+    const aValue=a?num(a.value):null;
+    if(a&&aCode&&(a.type==='percent'||a.type==='flat')&&aValue>0&&(a.type!=='percent'||aValue<=100)){
+      couponDraftOwnerRef.current=uid;
+      setCouponCode(aCode);
+      setAppliedCoupon({code:aCode,type:a.type,value:aValue,max:num(a.max),min:num(a.min),productIds:ids(a.productIds),customerIds:ids(a.customerIds),categoryIds:ids(a.categoryIds)});
+    }else if(code){
+      couponDraftOwnerRef.current=uid;
+      setCouponCode(code);
+    }
+  },[user]);
+  useEffect(()=>{
+    if(!couponDraftRestoredRef.current)return;
+    const uid=user?.uid||null;
+    // Coupon purane account ka hai aur account badal chuka hai — purana
+    // coupon naye/guest draft mein mat likho. Neeche wala
+    // account-badlaav effect state+draft saaf karke owner badal deta hai.
+    if(couponDraftOwnerRef.current&&couponDraftOwnerRef.current!==uid)return;
+    if(!couponDraftOwnerRef.current)couponDraftOwnerRef.current=uid;
+    try{
+      if(appliedCoupon||couponCode.trim())sessionStorage.setItem('rk_coupon_draft',JSON.stringify({uid,code:couponCode.slice(0,64),applied:appliedCoupon}));
+      else sessionStorage.removeItem('rk_coupon_draft');
+    }catch(e){/* storage band ho to draft sirf state mein rahega */}
+  },[couponCode,appliedCoupon,user]);
   // Category-specific coupon ki cart-se-match haalat: {key,ok} — key =
   // coupon code + cart ke product ids. Cart badle to key badal jaati hai
   // aur neeche wala effect category dobara jaanchta hai.
@@ -323,6 +379,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
     addrDraftOwnerRef.current=uid;addrDraftRestoredRef.current=false;
     setAddrErrField('');
     setAppliedCoupon(null);setCouponCode('');setCouponError('');
+    clearCouponDraft();couponDraftOwnerRef.current=uid;couponDraftRestoredRef.current=false;
     setCouponCatState({key:'',ok:true});
     setRewardApplied(0);setRewardState({uid:null,balance:0,error:false});
     setOrderError('');
@@ -559,6 +616,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
             // Cart sirf VERIFIED payment ke baad clear hota hai (pehle nahi)
             rzpOrderRef.current=null;rzpKeyRef.current='';
             if(window.RKCart)window.RKCart.clearCart();
+            clearCouponDraft();
             setRzpBusy(false);
             onSuccess(orderNumber,'razorpay',locationPayload.admin_review_needed);
           } else {
@@ -694,6 +752,7 @@ export function CheckoutForm({cart,total:cartTotal,showToast,onSuccess,user,onLo
         const orderNumber=result.orderNumber;
         setPlacing(false);
         if(window.RKCart)window.RKCart.clearCart();
+        clearCouponDraft();
         onSuccess(orderNumber,'cod',locationPayload.admin_review_needed);
       }catch(err){
         setPlacing(false);
