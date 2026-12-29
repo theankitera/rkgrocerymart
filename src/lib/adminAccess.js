@@ -33,10 +33,15 @@ export const isAdminOnlyProduct=p=>!!p&&p.admin_only===true;
 // Role wala login ho to list waisi hi; warna admin_only product hata do.
 // Column abhi DB mein na ho to admin_only undefined rahega — kuch nahi
 // hatega, purana behaviour bilkul waisa hi (select '*' isliye rakha hai).
+// Peti/box product Inactive rakhe jaate hain taaki graahak ko na dikhein,
+// par admin login par shop mein hi dikhne chahiye (kharid price ki tarah).
+export const isPetiProduct=p=>!!p&&/\b(peti|box)\b/i.test(p.name||'');
 export function visibleProducts(list){
   const arr=Array.isArray(list)?list:[];
-  if(canSeeAdminOnly())return arr;
-  return arr.filter(p=>!isAdminOnlyProduct(p));
+  if(canSeeAdminOnly())return arr
+    .filter(p=>p.is_active!==false||isAdminOnlyProduct(p)||isPetiProduct(p))
+    .map(p=>(p.is_active===false&&(isAdminOnlyProduct(p)||isPetiProduct(p)))?{...p,admin_only:true}:p);
+  return arr.filter(p=>p.is_active!==false&&!isAdminOnlyProduct(p));
 }
 
 export const isAdminOnlyCategory=c=>!!c&&c.admin_only===true;

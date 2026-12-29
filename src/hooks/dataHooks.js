@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { calcDiscount, cardDisplayStock, cardDisplayDiscount, cardDisplayPrice, expandPackCards } from '../lib/helpers';
-import { visibleProducts, visibleCategories, onAdminAccessChange } from '../lib/adminAccess';
+import { visibleProducts, visibleCategories, onAdminAccessChange, canSeeAdminOnly } from '../lib/adminAccess';
 
 // ── Data Hooks ────────────────────────────────────────────
 export function useCategories(){
@@ -124,8 +124,10 @@ export function useProducts(options={}){
     const key=JSON.stringify([categoryId||null,!!featured,search||'',page,pageSize,sort||'',!!inStockOnly,accessTick]);
     setLoading(true);
     let q=supabase.from('products')
-      .select('*,categories(id,name,slug),product_images(id,image_url,is_default,sort_order)',{count:'exact'})
-      .eq('is_active',true);
+      .select('*,categories(id,name,slug),product_images(id,image_url,is_default,sort_order)',{count:'exact'});
+    // Admin login par Inactive peti/box bhi aaye (visibleProducts chhaantega);
+    // graahak ke liye sirf active, pehle jaisa hi.
+    if(!canSeeAdminOnly())q=q.eq('is_active',true);
     // Price sort card par dikhne wale (default) pack ke daam se hona chahiye.
     // Server .order('selling_price') main product ka daam dekhta tha — default
     // pack chhota/sasta ho (jaise Mother Dairy 1/2L ₹38, main 1L zyada) to
@@ -146,7 +148,7 @@ export function useProducts(options={}){
     // engage ho) — discount pack-card par banta hai, server order nahi kar
     // sakta, isliye poori featured list laakar client par kram lagao.
     const featuredDealSort=!!featured&&!categoryId&&!search;
-    const fullList=priceSort||inStockOnly||featuredDealSort;
+    const fullList=priceSort||inStockOnly||featuredDealSort||canSeeAdminOnly();
     q=q.order('created_at',{ascending:false});
     if(categoryId&&categoryId!=='all') q=q.eq('category_id',categoryId);
     if(featured) q=q.eq('is_featured',true);
@@ -905,9 +907,10 @@ function getSearchIndex(){
   if(searchIndexCache) return Promise.resolve(searchIndexCache);
   if(!searchIndexPromise){
     const generation=searchIndexGeneration;
-    searchIndexPromise=supabase.from('products')
-      .select('*,categories(name),product_images(id,image_url,is_default,sort_order)')
-      .eq('is_active',true).order('created_at',{ascending:false}).limit(500)
+    let sq=supabase.from('products')
+      .select('*,categories(name),product_images(id,image_url,is_default,sort_order)');
+    if(!canSeeAdminOnly())sq=sq.eq('is_active',true);
+    searchIndexPromise=sq.order('created_at',{ascending:false}).limit(500)
       .then(({data,error})=>{
         if(error) throw error;
         const index=visibleProducts(data||[]).map(p=>({...enrichSearchProduct(p),_hay:normalizeSearchText(`${p.name||''} ${p.description||''} ${p.categories?.name||''} ${productPackTokens(p)} ${productPriceTokens(p)} ${(Array.isArray(p.units)?p.units.map(u=>u&&u.title||'').join(' '):'')}`)}));
