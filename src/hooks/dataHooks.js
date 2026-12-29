@@ -142,7 +142,11 @@ export function useProducts(options={}){
     // lagta tha. Stock card wale (default) pack ka hai, units JSON ke
     // andar — server filter nahi kar sakta, isliye price sort ki tarah
     // poori matching list laakar cardDisplayStock se filter karo.
-    const fullList=priceSort||inStockOnly;
+    // Featured rail: sabse zyada discount wala product pehle dikhe (user
+    // engage ho) — discount pack-card par banta hai, server order nahi kar
+    // sakta, isliye poori featured list laakar client par kram lagao.
+    const featuredDealSort=!!featured&&!categoryId&&!search;
+    const fullList=priceSort||inStockOnly||featuredDealSort;
     q=q.order('created_at',{ascending:false});
     if(categoryId&&categoryId!=='all') q=q.eq('category_id',categoryId);
     if(featured) q=q.eq('is_featured',true);
@@ -197,6 +201,14 @@ export function useProducts(options={}){
         list=[...list].sort((a,b)=>sort==='price-low'
           ?cardDisplayPrice(a)-cardDisplayPrice(b)
           :cardDisplayPrice(b)-cardDisplayPrice(a));
+      }
+      if(featuredDealSort){
+        // Stock wala pehle, phir sabse zyada % OFF, barabar par sasta pehle.
+        // UI bilkul waisa hi — sirf product ka kram badla hai.
+        list=[...list].sort((a,b)=>
+          ((cardDisplayStock(b)>0)-(cardDisplayStock(a)>0))
+          ||((b.discount||0)-(a.discount||0))
+          ||(cardDisplayPrice(a)-cardDisplayPrice(b)));
       }
       setProducts(list.slice(from,from+pageSize));
       setTotal(list.length);
@@ -452,9 +464,13 @@ export function useHomeSections(){
       const flashSource=flaggedFlash.length?flaggedFlash:inStock.filter(p=>p.discount>=20);
       const flaggedBest=inStock.filter(p=>p.is_bestseller||p.is_trending);
       const restBest=inStock.filter(p=>!p.is_bestseller&&!p.is_trending);
+      // Kram: sabse zyada % OFF pehle; barabar % par zyada ₹ bachat wala
+      // pehle. UI waisa hi, sirf product arrange hue hain.
+      const dealOrder=(a,b)=>(b.discount-a.discount)
+        ||((b.discount*cardDisplayPrice(b))-(a.discount*cardDisplayPrice(a)));
       setSections({
-        flash:flashSource.sort((a,b)=>b.discount-a.discount).slice(0,8),
-        deals:inStock.filter(p=>p.discount>0).sort((a,b)=>b.discount-a.discount).slice(0,8),
+        flash:flashSource.sort(dealOrder).slice(0,8),
+        deals:inStock.filter(p=>p.discount>0).sort(dealOrder).slice(0,8),
         bestSellers:flaggedBest.length?[...flaggedBest,...restBest].slice(0,8):inStock.slice(0,8),
         newArrivals:(packCards.some(p=>p.is_new_arrival)?packCards.filter(p=>p.is_new_arrival):packCards).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,8),
       });
