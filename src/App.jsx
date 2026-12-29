@@ -508,47 +508,38 @@ function TitlePill({children, icon}){
 
 // Category section titles: titlePill ho to sirf TITLE TEXT ke around designer
 // gradient pill (baki layout bilkul same — See All right, products neeche).
-function ProductRail({title,titleText,loading,products,onSeeAll,cart,addToCart,updQty,onDetail,titlePill,titleIcon,wishlistIds,onWishlist,variant,subtitle}){
-  const railRef=useRef(null);const [railProg,setRailProg]=useState(0);
-  const onRailScroll=()=>{const el=railRef.current;if(!el)return;const max=el.scrollWidth-el.clientWidth;setRailProg(max>0?Math.min(1,el.scrollLeft/max):0);};
-  const railBy=d=>railRef.current?.scrollBy({left:d*320,behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+function ProductRail({title,titleText,loading,products,onSeeAll,cart,addToCart,updQty,onDetail,titlePill,titleIcon,wishlistIds,onWishlist}){
   if(!loading&&(!products||products.length===0))return null;
   // Multi-pack: rail ke har product ke saare pack alag card (home category
   // rails, Today's Deals, Featured, Best Sellers, New Arrivals sab yahi
   // rail use karte hain). Pehle se expanded list par helper kuch nahi badalta.
   const cards=expandPackCards(products||[]);
-  const band=variant==='deals'?{background:'linear-gradient(120deg,#FFF3E0,#FFE0B2)',border:'1.5px solid #FFCC80'}:variant==='featured'?{background:'linear-gradient(120deg,#FFF8E1,#FFECB3)',border:'1.5px solid #FFE082'}:null;
-  const maxOff=cards.reduce((m,c)=>Math.max(m,Number(c.discount)||0),0);
   return(
-    <div className={band?'rounded-3xl p-3 md:p-5':''} style={band||undefined}>
-      <div className="flex items-center justify-between mb-3 gap-2">
+    <div>
+      <div className="flex items-center justify-between mb-3">
         {titlePill
           ?<h2><TitlePill icon={titleIcon}>{title}</TitlePill></h2>
           :<h2 className="text-base md:text-xl font-bold font-poppins" style={{color:'var(--dark)'}}>{title}</h2>}
-        {variant&&!loading&&cards.length>0&&<span className="hidden sm:inline-block text-[11px] md:text-xs font-bold font-poppins px-2.5 py-1 rounded-full text-white" style={{background:variant==='deals'?'#E65100':'#F9A825'}}>{variant==='deals'&&maxOff>0?`Sabse zyada ${maxOff}% OFF`:`${cards.length} khaas product`}</span>}
         {/* Naam mein rail ka title bhi (CategoryRail View All wala hi
             kaaran): har rail par sirf 'See All' sunta tha, kis section
             ke products khulenge ye pata nahi chalta tha. Title aksar emoji
             wala JSX hai, isliye saaf naam alag titleText se aata hai. */}
         <button onClick={onSeeAll} aria-label={`See All — ${titleText||(typeof title==='string'?title:'products')}`} className="text-xs md:text-sm font-semibold font-poppins flex items-center gap-0.5" style={{color:'var(--primary)'}}>See All <span aria-hidden="true">→</span></button>
       </div>
-      {subtitle&&<p className="text-[11px] md:text-xs font-poppins -mt-1.5 mb-3" style={{color:'var(--gray)'}}>{subtitle}</p>}
       {/* Skeleton aria-hidden hain — loading mein sr-only status na ho to
           heading ke baad screen reader ko khaali section milta tha (shop grid
           par aria-busy pehle se tha, rails reh gaye the) */}
-      <div ref={railRef} onScroll={onRailScroll} className="flex gap-3 md:gap-4 overflow-x-auto pb-1 snap-x scrollbar-hide" aria-busy={(loading||!products)||undefined}>
+      <div className="flex gap-3 md:gap-4 overflow-x-auto pb-1 snap-x scrollbar-hide" aria-busy={(loading||!products)||undefined}>
         {(loading||!products)&&<span className="sr-only" role="status" aria-live="polite">{title} load ho rahe hain…</span>}
         {loading||!products
           ?[...Array(4)].map((_,i)=><div key={i} className="flex-shrink-0 w-36 md:w-44 snap-start"><SkelCard/></div>)
-          :<>{cards.map(p=>(
+          :cards.map(p=>(
             <div key={p._cardKey||p.id} className="flex-shrink-0 w-36 md:w-44 snap-start">
               <PCard p={p} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>
             </div>
-          ))}
-          {variant&&<button onClick={onSeeAll} aria-label={`See All — ${titleText||'products'}`} className="flex-shrink-0 w-28 md:w-36 snap-start rounded-2xl flex flex-col items-center justify-center gap-1 font-bold font-poppins text-sm" style={{background:'var(--primary-dark)',color:'#fff',minHeight:180}}><span className="text-2xl" aria-hidden="true">→</span>See All<span className="text-[10px] font-semibold opacity-90">Saare dekho</span></button>}</>
+          ))
         }
       </div>
-      {variant&&!loading&&cards.length>2&&<div className="flex items-center gap-2 mt-2.5"><button onClick={()=>railBy(-1)} aria-label={`${titleText||'Products'} peeche`} className="w-7 h-7 rounded-full bg-white font-bold shadow" style={{color:'var(--primary-dark)'}}>‹</button><div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{background:'rgba(0,0,0,0.12)'}} aria-hidden="true"><div className="h-full rounded-full transition-all" style={{width:`${18+railProg*82}%`,background:'var(--primary)'}}/></div><button onClick={()=>railBy(1)} aria-label={`${titleText||'Products'} aage`} className="w-7 h-7 rounded-full bg-white font-bold shadow" style={{color:'var(--primary-dark)'}}>›</button></div>}
     </div>
   );
 }
@@ -735,9 +726,9 @@ function HomeContent({homepageSections,banners,bannersLoading,bannerIdx,setBanne
         const sectionsMap = {
           hero: <HeroBanner banners={banners} bannersLoading={bannersLoading} bannerIdx={bannerIdx} setBannerIdx={setBannerIdx} wrapRef={bannerWrapRef} heroRef={bannerHeroRef} handleBannerClick={handleBannerClick}/>,
           flash_sale: <FlashSale prods={homeSections.flash} loading={homeLoading} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
-          today_deals: <ProductRail variant="deals" subtitle="Aaj ki sabse tagadi bachat — daam kam, stock seemit!" title={<><span aria-hidden="true">🔥</span> Today's Deals</>} titleText="Today's Deals" loading={homeLoading} products={homeSections.deals} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
+          today_deals: <ProductRail title={<><span aria-hidden="true">🔥</span> Today's Deals</>} titleText="Today's Deals" loading={homeLoading} products={homeSections.deals} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
           categories: <CategoryRail heading="Shop by Category" cats={cats} catsLoading={catsLoading} catEmoji={catEmoji} onClick={onPickCategory} onSeeAll={onSeeAllShop} tileClass="w-20 md:w-24"/>,
-          featured: <ProductRail variant="featured" subtitle="Dukaan ke chune hue khaas product, aapke liye" title={<><span aria-hidden="true">⭐</span> Featured Products</>} titleText="Featured Products" loading={featLoading} products={featuredProds} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
+          featured: <ProductRail title={<><span aria-hidden="true">⭐</span> Featured Products</>} titleText="Featured Products" loading={featLoading} products={featuredProds} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
           best_sellers: <ProductRail title={<><span aria-hidden="true">🏆</span> Best Sellers</>} titleText="Best Sellers" loading={homeLoading} products={homeSections.bestSellers} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
           new_arrivals: <ProductRail title={<><span aria-hidden="true">✨</span> New Arrivals</>} titleText="New Arrivals" loading={homeLoading} products={homeSections.newArrivals} onSeeAll={onSeeAllShop} cart={cart} addToCart={addToCart} updQty={updQty} onDetail={onDetail} wishlistIds={wishlistIds} onWishlist={onWishlist}/>,
           // Aggregate fallback: sirf wo categories jinka apna Section Order row
@@ -961,7 +952,6 @@ function FlashSale({prods,loading,cart,addToCart,updQty,onDetail,wishlistIds,onW
           <span className="text-xl md:text-2xl animate-pulse" aria-hidden="true">⚡</span>
           <h2 className="text-white font-extrabold font-poppins text-base md:text-xl">Flash Sale</h2>
           <span className="hidden sm:inline-block text-white/90 text-xs font-poppins">Roz naye deals!</span>
-          {!loading&&prods.length>0&&<span className="text-[11px] md:text-xs font-black font-poppins px-2.5 py-1 rounded-full" style={{background:'#FFD54F',color:'#7F1D1D'}}>{Math.max(...prods.map(x=>Number(x.discount)||0))}% tak OFF</span>}
         </div>
         <FlashCountdown/>
       </div>
@@ -1042,11 +1032,9 @@ function CustomerReviews({reviews=[],reviewStats=null,loading=false}){
       </div>
     );
   }
-  const band=variant==='deals'?{background:'linear-gradient(120deg,#FFF3E0,#FFE0B2)',border:'1.5px solid #FFCC80'}:variant==='featured'?{background:'linear-gradient(120deg,#FFF8E1,#FFECB3)',border:'1.5px solid #FFE082'}:null;
-  const maxOff=cards.reduce((m,c)=>Math.max(m,Number(c.discount)||0),0);
   return(
-    <div className={band?'rounded-3xl p-3 md:p-5':''} style={band||undefined}>
-      <div className="flex items-center justify-between mb-3 gap-2">
+    <div>
+      <div className="flex items-center justify-between mb-3">
         <h2 className="text-base md:text-xl font-bold font-poppins" style={{color:'var(--dark)'}}>Kya Kehte Hain <span style={{color:'var(--primary)'}}>Hamare Customers?</span></h2>
         {realAvg&&(
           <span className="flex items-center gap-1 text-[10px] md:text-xs font-bold font-poppins px-2 md:px-3 py-1 md:py-1.5 rounded-full" style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}><span aria-hidden="true">⭐</span> {realAvg}/5<span className="hidden sm:inline"> average ({totalLabel} reviews)</span><span className="sm:hidden"> ({totalLabel})</span></span>
