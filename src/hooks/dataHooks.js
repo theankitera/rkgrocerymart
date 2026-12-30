@@ -213,7 +213,7 @@ export function useProducts(options={}){
       // price sort default pack ke daam se hota tha jabki card dusre pack
       // ka daam dikhata tha. total bhi ab pack-cards ki ginti hai.
       let list=expandPackCards(petiSearch
-        ?enrichedAll.filter(p=>(Array.isArray(p.units)&&p.units.some(u=>u&&u.admin_only))||String(p.name||'').toLowerCase().includes(String(search).toLowerCase().trim()))
+        ?enrichedAll.filter(p=>{const words=String(search).toLowerCase().split(/\s+/).filter(w=>w&&!/^(peti|bori|box)$/.test(w));const nm=String(p.name||'').toLowerCase();return (Array.isArray(p.units)&&p.units.some(u=>u&&u.admin_only)&&words.every(w=>nm.includes(w)))||words.every(w=>nm.includes(w));})
         :enrichedAll);
       if(inStockOnly) list=list.filter(p=>!(cardDisplayStock(p)<=0));
       if(priceSort){
