@@ -4,7 +4,7 @@ import { supabase } from './lib/supabaseClient';
 import { TICKER, calcDiscount, catEmoji, cardDisplayStock, cardDisplayPrice, cardDisplayUnit, expandPackCards, packImageUrl, ariaPackName } from './lib/helpers';
 import { openAppDownload } from './lib/appDownload';
 import { ADMIN_ONLY_ROLES, canSeeAdminOnly, setAdminOnlyAccess, onAdminAccessChange, visibleProducts, isAdminOnlyProduct } from './lib/adminAccess';
-import { useCategories, useBanners, useProducts, useSearch, useHomeSections, useHomepageConfig, useReviews, useAdStrips, useShopSettings, DEFAULT_HOMEPAGE_SECTIONS } from './hooks/dataHooks';
+import { useCategories, useBanners, useProducts, useSearch, useHomeSections, useHomepageConfig, useReviews, useAdStrips, useShopSettings, DEFAULT_HOMEPAGE_SECTIONS, withPetiUnits } from './hooks/dataHooks';
 import { SkelCard, SkelBanner } from './components/Skeletons';
 import { PCard } from './components/PCard';
 import { SafeImg } from './components/ProdImg';
@@ -2025,9 +2025,10 @@ export default function App(){
         else if(!data||(isAdminOnlyProduct(data)&&!canSeeAdminOnly()))showToast('Ye product ab available nahi hai 🙏');
         if(data&&!(isAdminOnlyProduct(data)&&!canSeeAdminOnly())){
           const imgs=(data.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);
+          const merged=(await withPetiUnits([data]))[0]||data;
           // Ad strip home par hai — back bhi home par hi jaye (openDetail jaisa)
           if(page!=='detail'){const from=(page==='home'||page==='shop')?page:'shop';setDetailFrom(from);detailScrollRef.current={page:from,y:window.scrollY};}
-          setDetailProduct({...data,discount:calcDiscount(data.selling_price,data.original_price),images:imgs,primary_image:(imgs.find(i=>i.is_default)||imgs[0])?.image_url||null});
+          setDetailProduct({...merged,discount:calcDiscount(data.selling_price,data.original_price),images:imgs,primary_image:(imgs.find(i=>i.is_default)||imgs[0])?.image_url||null});
           setPage('detail');
           window.scrollTo(0,0);
         }
@@ -2101,7 +2102,7 @@ export default function App(){
       if(cancelled||seq!==loadSeq)return;
       const map={};
       // Category rails + sidebar counts: admin_only customer ko nahi.
-      for(const pr of visibleProducts(data||[])){
+      for(const pr of await withPetiUnits(visibleProducts(data||[]))){
         // BUG FIX: images sorted by sort_order; primary_image = admin ka ⭐ DEFAULT
         // (is_default flag) — dataHooks.js jaisa hi shape. Default nahi hai to
         // pehli sorted image fallback.

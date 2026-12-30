@@ -12,9 +12,9 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
   // cart line (id::label) par chalta hai aur click par detail mein wahi
   // pack selected khulta hai. Bina _searchUnit ke (purana raasta) default
   // pack dikhta hai.
-  const units=(p.units&&Array.isArray(p.units)&&p.units.length>1)?p.units:null;
+  const units=(p.units&&Array.isArray(p.units))?p.units.filter(u=>u&&u.label&&!u.admin_only):null;
   const first=cardDisplayUnit(p); // is card ka pack, warna default pack
-  const lineKey=first?`${p.id}::${first.label}`:p.id;
+  const lineKey=(first&&!first._main)?`${p.id}::${first.label}`:p.id;
   const inC=cart.find(i=>(i.k||i.id)===lineKey);
   const displayPrice=first?(first.price??p.selling_price):p.selling_price;
   const displayUnit=first?first.label:p.unit_value;
@@ -39,7 +39,7 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
   // koi discount nahi dikhata, lekin purana payload p.original_price le
   // leta tha, isliye cart mein jhoothi (ya ulti) bachat record hoti thi.
   // MRP na ho to old = pack price hi hai, matlab bachat 0 — dikhne jaisa.
-  const addPayload=first?{...p,_variant:first.label,selling_price:first.price??p.selling_price,unit_value:first.label,original_price:first.mrp??first.price??p.selling_price,stock_quantity:displayStock,primary_image:boundImg,name:displayName}:p;
+  const addPayload=(first&&!first._main)?{...p,_variant:first.label,selling_price:first.price??p.selling_price,unit_value:first.label,original_price:first.mrp??first.price??p.selling_price,stock_quantity:displayStock,primary_image:boundImg,name:displayName}:p;
   const openDetail=()=>onDetail&&onDetail(p);
   // Keyboard focus ADD ↔ stepper badalne par na khoye: ADD dabate hi woh
   // button DOM se hatkar stepper aa jaata tha (aur quantity 1 se kam karne
@@ -152,7 +152,7 @@ export function PCard({p,cart,addToCart,updQty,onDetail,wishlistIds,onWishlist})
           {/* Split tick wale product ke alag cards par "2 sizes" badge nahi
               (user 2026-12-11) — har card khud ek size hai. Badge sirf
               untick wale ek card par, andar options hain ye batane ke liye. */}
-          {units&&!isSplitCards(p)&&<span className="ml-1.5 font-bold px-1.5 py-0.5 rounded-md" style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>• {units.length} sizes</span>}
+          {units&&units.length>1&&!isSplitCards(p)&&<span className="ml-1.5 font-bold px-1.5 py-0.5 rounded-md" style={{background:'var(--primary-light)',color:'var(--primary-dark)'}}>• {units.length} sizes</span>}
         </div>
         <div className="flex items-end justify-between mt-auto pt-2 gap-1">
           <div className="min-w-0">

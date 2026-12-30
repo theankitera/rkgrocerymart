@@ -1,7 +1,22 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { calcDiscount, cardDisplayStock, cardDisplayDiscount, cardDisplayPrice, expandPackCards } from '../lib/helpers';
-import { visibleProducts, visibleCategories, onAdminAccessChange, canSeeAdminOnly } from '../lib/adminAccess';
+import { visibleProducts, visibleCategories, onAdminAccessChange, canSeeAdminOnly, mergePetiUnits, isPetiProduct } from '../lib/adminAccess';
+
+// Peti/bori/box rows sirf admin login par aati hain (RLS + inactive);
+// unhe alag product nahi, parent item ke multi-unit mein merge karte
+// hain. Graahak ke liye ye query chalti hi nahi.
+export async function withPetiUnits(products){
+  if(!canSeeAdminOnly()||!Array.isArray(products)||!products.length)return products;
+  try{
+    const {data,error}=await supabase.from('products')
+      .select('*,product_images(id,image_url,is_default,sort_order)')
+      .or('name.ilike.%peti%,name.ilike.%bori%,name.ilike.%box%')
+      .limit(200);
+    if(error||!data)return products;
+    return mergePetiUnits(products,data.filter(isPetiProduct));
+  }catch{return products;}
+}
 
 // ── Data Hooks ────────────────────────────────────────────
 export function useCategories(){
@@ -152,7 +167,8 @@ export function useProducts(options={}){
     q=q.order('created_at',{ascending:false});
     if(categoryId&&categoryId!=='all') q=q.eq('category_id',categoryId);
     if(featured) q=q.eq('is_featured',true);
-    if(search&&sanitizeSearch(search).length>=1)
+    const petiSearch=canSeeAdminOnly()&&/peti|bori|box/i.test(search||'');
+    if(search&&sanitizeSearch(search).length>=1&&!petiSearch)
       // BUG FIX: double-quote wrap (PostgREST) — parentheses wale naam (e.g. "Adrak (Ginger)")
       // pehle or() parser ko tod dete the → product search me nahi aata tha.
       // sanitizeSearch: `%`/`_`/`"`/`,`/`(`/`)` se query tootne se bachao.
@@ -179,7 +195,7 @@ export function useProducts(options={}){
     lastOkKey.current=key;setError(false);
     // RLS ke upar client filter: admin_only product customer ko kahin na
     // dikhe (category/featured/related sab yahi hook use karte hain).
-    const visibleData=visibleProducts(data||[]);
+    const visibleData=await withPetiUnits(visibleProducts(data||[]));
     const hiddenRemoved=(data||[]).length-visibleData.length;
     const enrichedAll=visibleData.map(p=>({
       ...p,
@@ -196,7 +212,9 @@ export function useProducts(options={}){
       // jaata tha, kharidne layak pack wala product chhup jaata tha aur
       // price sort default pack ke daam se hota tha jabki card dusre pack
       // ka daam dikhata tha. total bhi ab pack-cards ki ginti hai.
-      let list=expandPackCards(enrichedAll);
+      let list=expandPackCards(petiSearch
+        ?enrichedAll.filter(p=>(Array.isArray(p.units)&&p.units.some(u=>u&&u.admin_only))||String(p.name||'').toLowerCase().includes(String(search).toLowerCase().trim()))
+        :enrichedAll);
       if(inStockOnly) list=list.filter(p=>!(cardDisplayStock(p)<=0));
       if(priceSort){
         // Barabar daam par created_at desc wala order bana rahe (stable sort).
@@ -441,7 +459,7 @@ export function useHomeSections(){
       if(error)throw error;
       clearTimeout(retryTimer.current);
       // Flash Sale/Deals/Best Sellers/New Arrivals — admin_only customer ko nahi.
-      const enriched=visibleProducts(data||[]).map(p=>{
+      const enriched=(await withPetiUnits(visibleProducts(data||[]))).map(p=>{
         const imgs=(p.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);
         return{
           ...p,
@@ -913,7 +931,7 @@ function getSearchIndex(){
     searchIndexPromise=sq.order('created_at',{ascending:false}).limit(500)
       .then(({data,error})=>{
         if(error) throw error;
-        const index=visibleProducts(data||[]).map(p=>({...enrichSearchProduct(p),_hay:normalizeSearchText(`${p.name||''} ${p.description||''} ${p.categories?.name||''} ${productPackTokens(p)} ${productPriceTokens(p)} ${(Array.isArray(p.units)?p.units.map(u=>u&&u.title||'').join(' '):'')}`)}));
+        const index=mergePetiUnits(visibleProducts(data||[]),data||[]).map(p=>({...enrichSearchProduct(p),_hay:normalizeSearchText(`${p.name||''} ${p.description||''} ${p.categories?.name||''} ${productPackTokens(p)} ${productPriceTokens(p)} ${(Array.isArray(p.units)?p.units.map(u=>u&&u.title||'').join(' '):'')}`)}));
         // Fetch chalte waqt realtime change aaya ho to purana response cache
         // mat karo; refresh wala naya search fresh index layega.
         if(generation===searchIndexGeneration){

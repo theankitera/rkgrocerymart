@@ -16,9 +16,12 @@ export const calcDiscount=(sp,op)=>op&&op>sp?Math.round((1-sp/op)*100):null;
 // card kisi aur pack ka stock dikha raha ho (in-stock list mein Out of
 // Stock card aa jaata tha, aur kharidne layak pack wala card chhup jaata tha).
 export const cardDisplayUnit=(p)=>{
-  const units=(p&&Array.isArray(p.units)&&p.units.length>1)?p.units:null;
-  if(!units)return null;
-  return units.find(u=>u&&p._searchUnit&&u.label===p._searchUnit)||units.find(u=>u&&u.default)||units[0]||null;
+  const all=(p&&Array.isArray(p.units))?p.units.filter(u=>u&&u.label):[];
+  // Peti/bori admin_only unit sirf detail ke multi-unit chip mein hai —
+  // card par kabhi nahi, search se bhi card usi ka nahi banta.
+  const units=all.filter(u=>!u.admin_only);
+  if(all.length<2||!units.length)return null;
+  return units.find(u=>p._searchUnit&&u.label===p._searchUnit)||units.find(u=>u.default)||units[0]||null;
 };
 // Multi-pack listing niyam (user, 2026-12-09): jis product ke 2+ pack
 // hain, uska HAR pack har customer listing jagah (home sections, category/
@@ -43,7 +46,7 @@ export const cardDisplayUnit=(p)=>{
 // card), warna tick (alag card) — data change kiye bina kg wale item
 // turant ek card mein aa jaate hain.
 export const isSplitCards=(p)=>{
-  const units=(p&&Array.isArray(p.units))?p.units.filter(u=>u&&u.label):[];
+  const units=(p&&Array.isArray(p.units))?p.units.filter(u=>u&&u.label&&!u.admin_only):[];
   if(units.length<2)return false;
   const saved=units.find(u=>typeof u.split==='boolean');
   if(saved)return saved.split;
@@ -76,6 +79,8 @@ export const packSizeValue=(label)=>{
 export const sortPacks=(units)=>{
   if(!Array.isArray(units))return units;
   return units.map((u,i)=>({u,i})).sort((a,b)=>{
+    const adm=(a.u&&a.u.admin_only?1:0)-(b.u&&b.u.admin_only?1:0);
+    if(adm)return adm;
     const sa=packSizeValue(a.u&&a.u.label),sb=packSizeValue(b.u&&b.u.label);
     if(sa&&sb&&sa.dim===sb.dim&&sa.val!==sb.val)return sa.val-sb.val;
     const pa=Number(a.u&&a.u.price),pb=Number(b.u&&b.u.price);
@@ -86,7 +91,7 @@ export const sortPacks=(units)=>{
 export const expandPackCards=(list)=>{
   if(!Array.isArray(list))return[];
   return list.flatMap(p=>{
-    const units=(p&&Array.isArray(p.units))?p.units.filter(u=>u&&u.label):[];
+    const units=(p&&Array.isArray(p.units))?p.units.filter(u=>u&&u.label&&!u.admin_only):[];
     if(units.length<2)return[p];
     if(!isSplitCards(p))return[p];
     if(p._searchUnit&&units.some(u=>u.label===p._searchUnit))return[p];

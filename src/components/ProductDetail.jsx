@@ -48,7 +48,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   // switch karke chune ja sakte hain.
   const [selUnit,setSelUnit]=useState(()=>{if(!units)return 0;const i=units.indexOf(cardDisplayUnit(product));return i>=0?i:0;});
   const sel=units&&units[selUnit]?units[selUnit]:null;
-  const lineKey=sel?`${product.id}::${sel.label}`:product.id;
+  const lineKey=(sel&&!sel._main)?`${product.id}::${sel.label}`:product.id;
   const inC=cart.find(i=>(i.k||i.id)===lineKey);
   const price=sel?(sel.price??product.selling_price):product.selling_price;
   const mrp=sel?sel.mrp:product.original_price;
@@ -67,7 +67,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   // jaisa hi niyam) — detail koi discount nahi dikhata, purana payload
   // product.original_price lekar cart mein jhoothi/ulti bachat daal deta
   // tha. MRP na ho to old = pack price, bachat 0.
-  const addPayload=sel?{...product,_variant:sel.label,selling_price:sel.price??product.selling_price,unit_value:sel.label,original_price:sel.mrp??sel.price??product.selling_price,stock_quantity:stockQty,primary_image:packImageUrl(product,sel),name:sel.title||product.name}:product;
+  const addPayload=(sel&&!sel._main)?{...product,_variant:sel.label,selling_price:sel.price??product.selling_price,unit_value:sel.label,original_price:sel.mrp??sel.price??product.selling_price,stock_quantity:stockQty,primary_image:packImageUrl(product,sel),name:sel.title||product.name,admin_only:(sel.admin_only||product.admin_only)||undefined}:product;
   const titleRef=useRef(null); // mount par focus yahan — neeche effect dekho
   const touchStartX=useRef(null);
   const touchStartY=useRef(null);
@@ -107,8 +107,8 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
   // hi hai, kharid kabhi nahi jaata.
   const [shareMsg,setShareMsg]=useState(null);
   const handleShare=async()=>{
-    const displayName=(sel&&sel.title)||product.name;
-    const text=`${displayName}${unitLabel?` (${unitLabel})`:''} — ₹${price} mein RK Grocery Mart par!`;
+    const displayName=(sel&&!sel.admin_only&&sel.title)||product.name;
+    const text=(sel&&sel.admin_only)?`${product.name} — ₹${product.selling_price} mein RK Grocery Mart par!`:`${displayName}${unitLabel?` (${unitLabel})`:''} — ₹${price} mein RK Grocery Mart par!`;
     const url=`${window.location.origin}/?q=${encodeURIComponent(product.name)}`;
     if(navigator.share){
       try{await navigator.share({title:'RK Grocery Mart',text,url});setShareMsg(null);return;}
@@ -426,9 +426,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
           <h1 ref={titleRef} tabIndex={-1} className="text-xl md:text-2xl font-extrabold font-poppins leading-snug focus:outline-none" style={{color:'var(--dark)'}}>{(sel&&sel.title)||product.name}</h1>
           {product.admin_only===true&&<div className="mt-1.5"><span className="inline-block text-[10px] font-bold font-poppins px-2 py-1 rounded-md" style={{background:'rgba(16,32,39,0.92)',color:'#fff'}}><span aria-hidden="true">🔒</span> Sirf Admin — customer ko nahi dikhta</span></div>}
           <div className="text-xs font-poppins mt-1" style={{color:'var(--gray)'}}>{unitLabel}</div>
-          {typeof window!=='undefined'&&window.__rkCanSeeCost&&window.__rkUnitCosts&&window.__rkUnitCosts[`${product.id}::${sel?sel.label:(product.unit_value||'1 pack')}`]!=null&&(
-            <div className="text-xs font-bold font-poppins mt-1" style={{color:'#6d4c00'}}><span aria-hidden="true">🔐</span> Kharid price: ₹{window.__rkUnitCosts[`${product.id}::${sel?sel.label:(product.unit_value||'1 pack')}`]}</div>
-          )}
+          {typeof window!=='undefined'&&window.__rkCanSeeCost&&window.__rkUnitCosts&&(()=>{const c=window.__rkUnitCosts[`${product.id}::${sel?sel.label:(product.unit_value||'1 pack')}`]??(sel&&sel._petiProductId?window.__rkUnitCosts[`${sel._petiProductId}::${sel._petiUnitLabel||'1 pack'}`]:undefined);return c!=null?<div className="text-xs font-bold font-poppins mt-1" style={{color:'#6d4c00'}}><span aria-hidden="true">🔐</span> Kharid price: ₹{c}</div>:null;})()}
 
           {/* Unit selector — multi-unit products ke liye chips */}
           {units&&units.length>1&&(

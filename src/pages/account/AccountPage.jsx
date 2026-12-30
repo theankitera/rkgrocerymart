@@ -4,7 +4,7 @@ import { useShopSettings } from '../../hooks/dataHooks';
 import { uploadToCloudinary } from '../../lib/cloudinary';
 import { cardDisplayUnit, cardDisplayStock, expandPackCards, packImageUrl, normalizePhone, phoneInputValue, isValidPersonName, isValidPlaceText } from '../../lib/helpers';
 import { SafeImg } from '../../components/ProdImg';
-import { ADMIN_ONLY_ROLES, canSeeAdminOnly, isAdminOnlyProduct } from '../../lib/adminAccess';
+import { ADMIN_ONLY_ROLES, canSeeAdminOnly, isAdminOnlyProduct, isPetiProduct } from '../../lib/adminAccess';
 
 // Web push VAPID public key (browser-safe) — push.js ise read karta hai.
 // Public key hi yahan aata hai; private key sirf server-side (Vercel env) hoti hai.
@@ -1489,7 +1489,7 @@ function WishlistTab({ state, setState, showToast, priceAlerts, toggleAlert }) {
           // Admin-only product role bina snapshot se bhi na dikhe —
           // fresh load ke baad naam/daam/photo sab chhupao, sirf
           // unavailable row rahe (Remove ke liye).
-          if(f&&isAdminOnlyProduct(f)&&!canSeeAdminOnly())return [{w,f:null,card:null,hiddenAdmin:true}];
+          if(f&&(isPetiProduct(f)||(isAdminOnlyProduct(f)&&!canSeeAdminOnly())))return [{w,f:null,card:null,hiddenAdmin:true}];
           if(f&&f.is_active)return expandPackCards([f]).map(card=>({w,f,card}));
           return [{w,f,card:null}];
         }).map(({w,f,card,hiddenAdmin})=>{
