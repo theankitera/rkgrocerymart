@@ -100,14 +100,19 @@ function findPetiParent(products,peti){
   }
   return bestScore>=2?best:null;
 }
-// Chip ka label peti ke naam se: "1 Peti (144 pc) 🔒" jaisa.
+// Chip ka label peti ke naam se, pc ginti saaf dikhe (user
+// 2026-12-30): "1 Peti — 144 pc 🔒", "1 Peti — 30 pc 🔒" jaisa.
+// Ginti naam, unit_value ya description — jahan bhi "144 pc /
+// 30 piece" likha ho wahan se lo; bracket ho ya na ho, chalega.
 function petiUnitLabel(peti){
   const name=String(peti.name||'');
   const kind=/\bbori\b/i.test(name)?'Bori':/\bbox\b/i.test(name)?'Box':'Peti';
-  const count=name.match(/\(\s*(\d+)\s*(?:pc|pcs|piece|pieces)\s*\)/i);
+  const hay=`${name} ${peti.unit_value||''} ${peti.description||''}`;
+  const count=hay.match(/(\d+)\s*(?:pc|pcs|piece|pieces)\b/i)
+    ||hay.match(/(?:peti|bori|box)\D{0,12}?(\d+)\s*(?:packets?|packs?)\b/i);
   const size=name.match(/(\d+(?:\.\d+)?\s*(?:kg|g|gm|ml|l))\s*(?:peti|bori|box)/i);
   const base=size?`${size[1].replace(/\s+/g,'')} ${kind}`:`1 ${kind}`;
-  return count?`${base} (${count[1]} pc) 🔒`:`${base} 🔒`;
+  return count?`${base} — ${count[1]} pc 🔒`:`${base} 🔒`;
 }
 export function mergePetiUnits(products,petiList){
   const arr=Array.isArray(products)?products:[];
