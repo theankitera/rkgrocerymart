@@ -474,17 +474,17 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
                         :{background:'var(--light)',color:'var(--dark)',border:'1.5px solid var(--border)'}}>
                       <div className="text-xs font-extrabold font-poppins">{u.label}</div>
                       <div className="text-[11px] font-bold font-poppins" style={{color:active?'rgba(255,255,255,0.9)':'var(--primary)'}}>
-                        ₹{u.price}{u.mrp&&u.mrp>u.price?<span className="line-through ml-1 font-normal" style={{color:active?'rgba(255,255,255,0.7)':'var(--gray)'}}><span className="sr-only">MRP </span>₹{u.mrp}</span>:null}
+                        ₹{u.price}{!u.admin_only&&u.mrp&&u.mrp>u.price?<span className="line-through ml-1 font-normal" style={{color:active?'rgba(255,255,255,0.7)':'var(--gray)'}}><span className="sr-only">MRP </span>₹{u.mrp}</span>:null}
                       </div>
                       {/* Peti/bori chip (sirf admin) par poori detail ek saath
                           (user 2026-12-30): quantity label mein hai, yahan
-                          MRP (rate ke barabar ho tab bhi — kata hua MRP sirf
-                          zyada hone par dikhta tha, isliye peti ka MRP gayab
-                          lagta tha), stock aur kharid. Kharid wahi surakshit
-                          product_unit_costs se, sirf admin login par. */}
+                          print MRP per pc (jaise Wheel 1kg print ₹93 —
+                          poori bori ka MRP nahi dikhana), stock aur kharid.
+                          Kharid wahi surakshit product_unit_costs se, sirf
+                          admin login par. */}
                       {u.admin_only&&(()=>{const c=(typeof window!=='undefined'&&window.__rkCanSeeCost&&window.__rkUnitCosts&&u._petiProductId)?window.__rkUnitCosts[`${u._petiProductId}::${u._petiUnitLabel||'1 pack'}`]:undefined;return(
                         <div className="text-[10px] font-bold font-poppins mt-0.5" style={{color:active?'rgba(255,255,255,0.85)':'var(--gray)'}}>
-                          MRP ₹{u.mrp??u.price} • Stock {uStock}{c!=null&&c!==''?<> • <span aria-hidden="true">🔐</span> Kharid ₹{c}</>:null}
+                          {u._printMrpPerPc!=null?<>Print MRP ₹{u._printMrpPerPc}/pc • </>:null}Stock {uStock}{c!=null&&c!==''?<> • <span aria-hidden="true">🔐</span> Kharid ₹{c}</>:null}
                         </div>);})()}
                       {uOos&&<div className="text-[9px] font-bold mt-0.5" style={{color:active?'rgba(255,255,255,0.85)':'var(--red)'}}>Out of stock</div>}
                     </button>
@@ -496,7 +496,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
 
           <div className="flex items-baseline gap-2 mt-4 flex-wrap">
             <span className="text-2xl md:text-3xl font-extrabold font-poppins" style={{color:'var(--dark)'}}>₹{price}</span>
-            {mrp&&mrp>price&&(
+            {!(sel&&sel.admin_only)&&mrp&&mrp>price&&(
               <>
                 <span className="text-sm font-poppins line-through" style={{color:'var(--gray)'}}><span className="sr-only">MRP </span>₹{mrp}</span>
                 {savings>0&&<span className="text-sm font-bold font-poppins" style={{color:'var(--primary)'}}>Save ₹{savings}</span>}
@@ -504,9 +504,10 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
             )}
           </div>
           <p className="text-xs font-poppins mt-1" style={{color:'var(--gray)'}}>Sabhi taxes included</p>
-          {/* Chuni hui peti/bori (sirf admin) ka MRP yahan bhi saaf —
-              rate aur MRP barabar hon to upar kata hua MRP nahi aata. */}
-          {sel&&sel.admin_only&&<p className="text-xs font-bold font-poppins mt-1" style={{color:'var(--gray)'}}>MRP ₹{mrp??price} • Stock {stockQty}</p>}
+          {/* Chuni hui peti/bori (sirf admin) ka print MRP per pc yahan
+              bhi saaf — poori bori ka MRP kata hua upar nahi dikhana
+              (user 2026-12-30, Wheel 1kg print ₹93 jaisa). */}
+          {sel&&sel.admin_only&&<p className="text-xs font-bold font-poppins mt-1" style={{color:'var(--gray)'}}>{sel._printMrpPerPc!=null?<>Print MRP ₹{sel._printMrpPerPc}/pc • </>:null}Stock {stockQty}</p>}
 
           <div className="mt-3">
             {oos
@@ -709,7 +710,7 @@ export function ProductDetail({product,cart,addToCart,updQty,onBack,onDetail,wis
           {renderAddToCartControl(true,'mobile')}
           <div className="text-right flex-shrink-0">
             <div className="font-extrabold font-poppins text-base" style={{color:'var(--primary)'}}>₹{price}</div>
-            {mrp&&mrp>price&&
+            {!(sel&&sel.admin_only)&&mrp&&mrp>price&&
               <div className="text-[10px] font-poppins line-through" style={{color:'var(--gray)'}}><span className="sr-only">MRP </span>₹{mrp}</div>}
             {atMax&&!oos&&<div role="status" className="text-[10px] font-bold font-poppins" style={{color:'var(--red)'}}>Sirf {stockQty} stock mein hai</div>}
           </div>

@@ -104,15 +104,40 @@ function findPetiParent(products,peti){
 // 2026-12-30): "1 Peti — 144 pc 🔒", "1 Peti — 30 pc 🔒" jaisa.
 // Ginti naam, unit_value ya description — jahan bhi "144 pc /
 // 30 piece" likha ho wahan se lo; bracket ho ya na ho, chalega.
+function petiPcCount(peti){
+  const hay=`${peti.name||''} ${peti.unit_value||''} ${peti.description||''}`;
+  const count=hay.match(/(\d+)\s*(?:pc|pcs|piece|pieces)\b/i)
+    ||hay.match(/(?:peti|bori|box)\D{0,12}?(\d+)\s*(?:packets?|packs?)\b/i);
+  return count?Number(count[1]):null;
+}
 function petiUnitLabel(peti){
   const name=String(peti.name||'');
   const kind=/\bbori\b/i.test(name)?'Bori':/\bbox\b/i.test(name)?'Box':'Peti';
-  const hay=`${name} ${peti.unit_value||''} ${peti.description||''}`;
-  const count=hay.match(/(\d+)\s*(?:pc|pcs|piece|pieces)\b/i)
-    ||hay.match(/(?:peti|bori|box)\D{0,12}?(\d+)\s*(?:packets?|packs?)\b/i);
+  const count=petiPcCount(peti);
   const size=name.match(/(\d+(?:\.\d+)?\s*(?:kg|g|gm|ml|l))\s*(?:peti|bori|box)/i);
   const base=size?`${size[1].replace(/\s+/g,'')} ${kind}`:`1 ${kind}`;
-  return count?`${base} — ${count[1]} pc 🔒`:`${base} 🔒`;
+  return count?`${base} — ${count} pc 🔒`:`${base} 🔒`;
+}
+// Chip par print MRP per pc dikhe, poori bori ka MRP nahi (user
+// 2026-12-30, jaise Wheel 1kg print ₹93 tha). DB mein peti ka
+// original_price poori peti ka hai (Maggi ₹15 peti ₹1,440), isliye
+// pc ginti se bhaag dekar per pc print nikaalo. Kabhi original_price
+// per pc hi bhara ho (poori peti ke selling rate se kam) to wahi
+// print hai. Ginti na mile to parent ke usi size wale pack ka MRP.
+// Sirf display badalta hai — selling rate/kharid data waisa hi.
+function petiPrintMrpPerPc(peti,parent){
+  const mrp=Number(peti.original_price??peti.selling_price);
+  const price=Number(peti.selling_price);
+  const count=petiPcCount(peti);
+  if(Number.isFinite(mrp)&&mrp>0){
+    if(count&&count>1&&mrp>=price)return Math.round((mrp/count)*100)/100;
+    if(count&&count>1&&mrp<price)return mrp;
+  }
+  const size=String(peti.name||'').match(/(\d+(?:\.\d+)?\s*(?:kg|g|gm|ml|l))\s*(?:peti|bori|box)/i);
+  const units=(parent&&Array.isArray(parent.units))?parent.units:[];
+  const hit=size?units.find(u=>u&&u.label&&String(u.label).toLowerCase().replace(/\s+/g,'').includes(size[1].toLowerCase().replace(/\s+/g,''))):null;
+  const pm=hit?Number(hit.mrp??hit.price):NaN;
+  return Number.isFinite(pm)&&pm>0?pm:null;
 }
 export function mergePetiUnits(products,petiList){
   const arr=Array.isArray(products)?products:[];
@@ -132,6 +157,7 @@ export function mergePetiUnits(products,petiList){
       stock:typeof peti.stock_quantity==='number'?peti.stock_quantity:0,
       image_url:(imgs.find(i=>i.is_default)||imgs[0])?.image_url||peti.primary_image||null,
       admin_only:true,
+      _printMrpPerPc:petiPrintMrpPerPc(peti,parent),
       _petiProductId:peti.id,
       _petiUnitLabel:peti.unit_value||'1 pack',
     });
